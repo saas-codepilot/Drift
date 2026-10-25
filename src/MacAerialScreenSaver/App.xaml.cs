@@ -36,7 +36,7 @@ public partial class App : Application
                 break;
 
             default:
-                ShowConfigurePlaceholder();
+                ShowSettings();
                 break;
         }
     }
@@ -58,11 +58,20 @@ public partial class App : Application
         }
 
         SaverSettings settings = SettingsStore.Load();
+        VideoSelection video = VideoSupport.Select(settings);
+        AppLog.Info(video.IsPlayable
+            ? $"Selected video: {video.FilePath}"
+            : $"No playable video: {video.Problem}");
+
+        IReadOnlyList<Rect> monitors = MonitorHelper.GetMonitorBoundsInPixels();
+        AppLog.Info($"Found {monitors.Count} monitor(s).");
 
         var windows = new List<ScreenSaverWindow>();
-        foreach (Rect bounds in MonitorHelper.GetMonitorBoundsInPixels())
+        foreach (Rect bounds in monitors)
         {
-            var window = new ScreenSaverWindow(bounds, settings);
+            // Every monitor shows the video, but only the first window plays sound.
+            bool playAudio = windows.Count == 0;
+            var window = new ScreenSaverWindow(bounds, settings, video, playAudio);
             window.Show();
             windows.Add(window);
         }
@@ -71,17 +80,10 @@ public partial class App : Application
         windows[0].Activate();
     }
 
-    private void ShowConfigurePlaceholder()
+    private void ShowSettings()
     {
-        MessageBox.Show(
-            "The settings window is not built yet (planned for milestone 4).\n\n" +
-            $"Settings file: {SettingsStore.FilePath}\n" +
-            $"Log file: {AppLog.LogFilePath}\n\n" +
-            "To test the saver, run this program with the argument /s.",
-            "MacAerialScreenSaver",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-
-        Shutdown();
+        var window = new SettingsWindow();
+        window.Closed += (_, _) => Shutdown();
+        window.Show();
     }
 }

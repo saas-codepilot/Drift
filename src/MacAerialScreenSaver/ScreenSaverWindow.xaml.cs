@@ -3,12 +3,14 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace MacAerialScreenSaver;
 
 /// <summary>
-/// One borderless, topmost, black window covering exactly one monitor.
-/// Any key press, mouse click, mouse wheel, touch, or meaningful mouse movement ends the saver.
+/// One borderless, topmost window covering exactly one monitor. It plays the chosen video
+/// in a loop. Any key press, mouse click, mouse wheel, touch, or meaningful mouse movement
+/// ends the saver.
 /// </summary>
 public partial class ScreenSaverWindow : Window
 {
@@ -17,26 +19,49 @@ public partial class ScreenSaverWindow : Window
     private const double MouseMoveThresholdDips = 8;
     private static readonly TimeSpan InputGracePeriod = TimeSpan.FromMilliseconds(600);
 
+    // If the video has not opened after this long, tell the user instead of showing a silent black screen.
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
+
     private static bool s_exitRequested;
 
     private readonly Rect _boundsInPixels;
-    private readonly SaverSettings _settings;
+    private readonly VideoSelection _video;
+    private readonly string _label;
     private readonly Stopwatch _sinceCreated = Stopwatch.StartNew();
     private Point? _mouseBaseline;
+    private DispatcherTimer? _openTimer;
+    private int _loopCount;
 
-    internal ScreenSaverWindow(Rect boundsInPixels, SaverSettings settings)
+    /// <param name="boundsInPixels">The monitor area this window covers, in physical pixels.</param>
+    /// <param name="settings">User settings (mute and volume are used here).</param>
+    /// <param name="video">The video to play, or the reason there is none.</param>
+    /// <param name="playAudio">
+    /// Only one window should play sound. Every window plays the same video, so audio
+    /// from all of them would be several overlapping copies.
+    /// </param>
+    internal ScreenSaverWindow(Rect boundsInPixels, SaverSettings settings, VideoSelection video, bool playAudio)
     {
         InitializeComponent();
 
         _boundsInPixels = boundsInPixels;
-        _settings = settings;
+        _video = video;
+        _label = $"monitor {boundsInPixels.X:0},{boundsInPixels.Y:0} ({boundsInPixels.Width:0}x{boundsInPixels.Height:0})";
+
+        Player.IsMuted = settings.Muted || !playAudio;
+        Player.Volume = settings.Volume;
 
         PreviewKeyDown += (_, _) => ExitIfArmed();
         PreviewMouseDown += (_, _) => ExitIfArmed();
         PreviewMouseWheel += (_, _) => ExitIfArmed();
         PreviewTouchDown += (_, _) => ExitIfArmed();
         PreviewMouseMove += OnPreviewMouseMove;
-        Closed += (_, _) => RequestExit();
+
+        Player.MediaOpened += OnMediaOpened;
+        Player.MediaEnded += OnMediaEnded;
+        Player.MediaFailed += OnMediaFailed;
+
+        Loaded += OnLoaded;
+        Closed += OnClosed;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -61,6 +86,131 @@ public partial class ScreenSaverWindow : Window
             WindowState = WindowState.Maximized;
         }
     }
+
+    // ---- video playback ----
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_video.IsPlayable)
+        {
+            string problem = _video.Problem ?? "No video has been selected.";
+            AppLog.Info($"[{_label}] Nothing to play: {problem}");
+            ShowStatus($"{problem}\n\nOpen the settings (run this program without arguments) to choose a video.");
+            return;
+        }
+
+        try
+        {
+            _openTimer = new DispatcherTimer { Interval = OpenTimeout };
+            _openTimer.Tick += OnOpenTimeout;
+            _openTimer.Start();
+
+            AppLog.Info($"[{_label}] Loading video: {_video.FilePath}");
+            Player.Source = new Uri(_video.FilePath!, UriKind.Absolute);
+            Player.Play();
+        }
+        catch (Exception ex)
+        {
+            // A screen saver must never crash while starting; log and show a message instead.
+            AppLog.Error($"[{_label}] Could not start playback", ex);
+            ShowStatus(MediaErrorText.Describe(ex));
+        }
+    }
+
+    private void OnMediaOpened(object sender, RoutedEventArgs e)
+    {
+        StopOpenTimer();
+        StatusText.Visibility = Visibility.Collapsed;
+
+        string duration = Player.NaturalDuration.HasTimeSpan
+            ? Player.NaturalDuration.TimeSpan.ToString()
+            : "unknown";
+
+        AppLog.Info(
+            $"[{_label}] Video opened: {Player.NaturalVideoWidth}x{Player.NaturalVideoHeight}, " +
+            $"duration {duration}, has video: {Player.HasVideo}, has audio: {Player.HasAudio}, " +
+            $"muted: {Player.IsMuted}, volume: {Player.Volume:0.00}");
+
+        if (!Player.HasVideo)
+        {
+            AppLog.Error($"[{_label}] The file opened but contains no video track.");
+            ShowStatus("This file does not contain a video track.");
+        }
+    }
+
+    /// <summary>Restart from the beginning when the video ends, so it loops forever.</summary>
+    private void OnMediaEnded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Player.Position = TimeSpan.Zero;
+            Player.Play();
+
+            _loopCount++;
+            if (_loopCount == 1)
+            {
+                AppLog.Info($"[{_label}] Video reached the end and restarted (looping works). Further loops are not logged.");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"[{_label}] Could not restart the video for looping", ex);
+            ShowStatus(MediaErrorText.Describe(ex));
+        }
+    }
+
+    private void OnMediaFailed(object? sender, ExceptionRoutedEventArgs e)
+    {
+        StopOpenTimer();
+
+        AppLog.Error(
+            $"[{_label}] Video failed to play (HRESULT {MediaErrorText.FormatHResult(e.ErrorException)}) " +
+            $"for {_video.FilePath}",
+            e.ErrorException);
+
+        ShowStatus(MediaErrorText.Describe(e.ErrorException));
+    }
+
+    private void OnOpenTimeout(object? sender, EventArgs e)
+    {
+        StopOpenTimer();
+        AppLog.Error($"[{_label}] The video had not opened after {OpenTimeout.TotalSeconds:0} seconds: {_video.FilePath}");
+        ShowStatus("The video is taking too long to load. It may be very large, on a slow drive, or in a format Windows cannot open.");
+    }
+
+    private void StopOpenTimer()
+    {
+        if (_openTimer is not null)
+        {
+            _openTimer.Stop();
+            _openTimer.Tick -= OnOpenTimeout;
+            _openTimer = null;
+        }
+    }
+
+    private void ShowStatus(string text)
+    {
+        StatusText.Text = text;
+        StatusText.Visibility = Visibility.Visible;
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        StopOpenTimer();
+
+        try
+        {
+            Player.Close();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"[{_label}] Error while releasing the video player", ex);
+        }
+
+        RequestExit();
+    }
+
+    // ---- exit on input ----
 
     private bool IsArmed => _sinceCreated.Elapsed >= InputGracePeriod;
 

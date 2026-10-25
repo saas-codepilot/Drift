@@ -1,5 +1,14 @@
 name: Build and test
 
+# What this workflow checks:
+#   - the solution restores, builds in Release, and the unit tests pass
+#   - the published app contains MacAerialScreenSaver.exe
+#   - the app starts in preview mode (/p) and exits cleanly (a launch smoke test)
+#
+# What it does NOT check: fullscreen display, video playback, looping, or exit-on-input.
+# A hosted CI runner has no real monitor, sound device, or user input, so those must be
+# tested by hand on a Windows PC (see the README).
+
 on:
   push:
     branches: [main]
@@ -24,10 +33,42 @@ jobs:
       - name: Test
         run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
 
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/**/TestResults/*.trx
+          if-no-files-found: warn
+
       - name: Publish app
         run: dotnet publish src/MacAerialScreenSaver/MacAerialScreenSaver.csproj -c Release -o publish
 
-      - uses: actions/upload-artifact@v4
+      - name: Check published output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "publish/MacAerialScreenSaver.exe")) {
+            throw "MacAerialScreenSaver.exe is missing from the publish output"
+          }
+          Get-ChildItem publish | Select-Object Name, Length
+
+      - name: Smoke test - preview mode starts and exits cleanly
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "publish/MacAerialScreenSaver.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "/p", "0" -PassThru
+          $null = $p.Handle   # keeps the exit code available after the process ends
+          if (-not $p.WaitForExit(30000)) {
+            $p.Kill()
+            throw "Preview mode did not exit within 30 seconds"
+          }
+          if ($p.ExitCode -ne 0) {
+            throw "Preview mode exited with code $($p.ExitCode)"
+          }
+          Write-Host "Preview mode exited cleanly (exit code 0)."
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
         with:
           name: MacAerialScreenSaver-win
           path: publish/

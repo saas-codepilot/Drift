@@ -7,7 +7,8 @@ internal static class SettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static string FolderPath { get; } = Path.Combine(
+    /// <summary>Settings and log folder. Settable so automated tests can use a temporary folder.</summary>
+    public static string FolderPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "MacAerialScreenSaver");
 

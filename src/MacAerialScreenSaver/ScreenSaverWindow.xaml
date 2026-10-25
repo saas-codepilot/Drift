@@ -11,10 +11,24 @@
         WindowStartupLocation="Manual"
         Left="0" Top="0" Width="400" Height="300">
     <Grid>
-        <!-- Milestone 1 placeholder. Milestone 2 replaces this with video playback. -->
-        <TextBlock Text="Milestone 1: fullscreen window works. Move the mouse or press a key to exit."
-                   Foreground="#80FFFFFF"
+        <!-- Stretch="Uniform" keeps the video's aspect ratio: it is scaled to fit and never distorted.
+             Any space left over (letterbox or pillarbox bars) stays black. -->
+        <MediaElement x:Name="Player"
+                      LoadedBehavior="Manual"
+                      UnloadedBehavior="Manual"
+                      Stretch="Uniform"
+                      StretchDirection="Both"
+                      ScrubbingEnabled="False" />
+
+        <!-- Shown only when something goes wrong, so a failure is never a silent black screen. -->
+        <TextBlock x:Name="StatusText"
+                   Visibility="Collapsed"
+                   Foreground="#B0FFFFFF"
                    FontSize="20"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   MaxWidth="900"
+                   Margin="40"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center" />
     </Grid>
