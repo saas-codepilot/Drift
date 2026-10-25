@@ -14,9 +14,11 @@ Built with .NET 8 and WPF.
 - Settings file load/save with safe fallbacks, and a log file for errors
 - A GitHub Actions workflow that builds and tests on a Windows runner
 
-**Verification status:** this code was written without access to a .NET SDK or a Windows machine.
-It has **not** been compiled or run by its author. The GitHub Actions run is the first real build check;
-see "Check that it works" below.
+**Verification status:**
+- Verified: the solution restores, builds in Release, and passes its 11 unit tests on a GitHub-hosted
+  Windows runner (GitHub Actions run #2).
+- Not yet verified: the fullscreen window and exit-on-input behavior on a real desktop.
+  Follow "Check that it works" below on a Windows PC to confirm it.
 
 ## Requirements
 
@@ -60,7 +62,7 @@ If any step fails, copy the exact error text into an issue or message.
 
 | Milestone | Goal | Done |
 | --- | --- | --- |
-| 1 | Skeleton, fullscreen window, exit on input, settings store, CI | code written, awaiting first CI run |
+| 1 | Skeleton, fullscreen window, exit on input, settings store, CI | builds and passes tests in CI; on-screen behavior awaiting manual check |
 | 2 | Play one local video fullscreen, with clear errors for missing or unsupported files | no |
 | 3 | Looping, playlist, shuffle, smoother loop transitions | no |
 | 4 | Settings window: choose videos or a folder, mute/volume | no |
