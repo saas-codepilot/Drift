@@ -1,0 +1,33 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore MacAerialScreenSaver.sln
+
+      - name: Build
+        run: dotnet build MacAerialScreenSaver.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
+
+      - name: Publish app
+        run: dotnet publish src/MacAerialScreenSaver/MacAerialScreenSaver.csproj -c Release -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MacAerialScreenSaver-win
+          path: publish/
