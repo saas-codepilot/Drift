@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>MacAerialScreenSaver</RootNamespace>
+    <AssemblyName>MacAerialScreenSaver</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the test project see internal classes such as LaunchOptions. -->
+    <InternalsVisibleTo Include="MacAerialScreenSaver.Tests" />
+  </ItemGroup>
+
+</Project>
