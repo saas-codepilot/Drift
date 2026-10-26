@@ -109,6 +109,12 @@ public partial class SettingsWindow : Window
         Close();
     }
 
+    private void OnTrialClick(object sender, RoutedEventArgs e)
+    {
+        var window = new Trial.TrialWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private bool TrySave()
     {
         VideoCheckResult result = VideoSupport.Check(_selectedPath);

@@ -1,37 +1,104 @@
 # MacAerialScreenSaver
 
-A Windows screen saver, inspired by the macOS Aerial screen savers, that plays your own local video fullscreen.
+A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
 Built with .NET 8 and WPF.
 
-## Status: Milestone 2 (local video playback)
+## Status: Milestone 3 (playback engine trial)
 
-What works in the code today:
-
-- **Choose a video** in a small settings window (file picker, mute, volume, "Save and test")
-- **Fullscreen playback** on every monitor, looping forever
-- **Aspect ratio preserved**: the video is scaled to fit and never stretched; leftover space stays black
-- **Exit on input**: a key press, click, scroll, touch, or real mouse movement ends the saver (unchanged from Milestone 1)
-- **Error handling**: missing file, unsupported file type, unreadable or undecodable video, and videos that take
-  too long to open all show a message on screen instead of a silent black screen, and are written to the log
-- Windows screen saver arguments `/s`, `/c`, `/p` (see below)
+**The screen saver itself is unchanged since Milestone 2.** It still plays your chosen local video with the
+WPF `MediaElement`. Milestone 3 only adds a **test tool** that shows the same video with two engines so we can
+choose the right engine with evidence before changing anything.
 
 ### What has been verified, and what has not
 
 | Item | Status |
 | --- | --- |
-| Solution builds and unit tests pass on a GitHub-hosted Windows runner | Checked by CI on every push |
+| Solution builds, 131 unit tests pass, publish output contains the WebView2 files | Checked by GitHub Actions on every push |
 | Preview mode (`/p`) starts and exits cleanly | Checked by a CI smoke test |
 | Milestone 1 fullscreen window and exit-on-input | Tested by hand on a Windows PC |
-| Settings window, file picker, **video playback, looping, aspect ratio, error messages** | **Not yet tested on a real desktop** |
+| Milestone 2 video playback | Tested by hand on a Windows PC (picture quality and looping were judged poor) |
+| The trial's web page (JavaScript) | Run once in headless Chromium on Linux with a generated clip. It posted the expected messages and had no errors. This is a logic check only, **not** a performance measurement. |
+| **The trial window on Windows (WebView2 start-up, both engines, fullscreen, numbers)** | **Not yet tested.** That is what the steps below are for. |
 
-CI cannot test playback. A hosted runner has no real monitor, sound device, or user input,
-so the video features need the manual checklist below.
+CI cannot judge picture quality, smoothness or looping: a hosted runner has no real monitor or graphics card.
+
+## Run the playback trial
+
+1. In GitHub, open the **Actions** tab, open the latest green run, and download the **MacAerialScreenSaver-win**
+   artifact. Unzip it to a normal folder (for example `C:\Trial`).
+2. Run `MacAerialScreenSaver.exe`. In the settings window click **Playback trial (compare video engines)...**
+   (or run `MacAerialScreenSaver.exe /trial`).
+3. The trial opens with the video you already chose in settings, which is the file that looked poor.
+   Use **Choose video...** to test another file. The same file must be used for both engines.
+4. **Engine 1, MediaElement (current), Fit screen**
+   1. Wait for the picture to appear. The report on the right fills in.
+   2. Press **F11** for fullscreen and watch for about 20 seconds. Note how sharp it is and whether motion is smooth.
+      Press **H** to show or hide the numbers on screen, and **Esc** to leave fullscreen.
+   3. Click **Jump near the end** and watch the loop point. Note whether the picture freezes, jumps or goes black.
+5. **Engine 2, WebView2, Fit screen:** click the **WebView2** option and repeat steps 4.1 to 4.3 exactly.
+   The first start takes a few seconds while WebView2 starts.
+6. **Pixel-exact test:** choose **1:1 pixels** and compare both engines again, in fullscreen. Here each video pixel
+   is drawn on one screen pixel with no scaling. If 1:1 looks sharp but **Fit screen** looks soft, the cause is
+   scaling (video smaller than the screen). If both look soft, the cause is the file itself or the display settings below.
+7. Click **Copy report** and paste it into your reply, together with a few words on what you saw for each engine.
+   The report keeps the last result of each engine, so one paste covers both.
+
+### What the numbers mean
+
+| Line | Meaning |
+| --- | --- |
+| `VIDEO` | Size, frame rate, length, file size, average data rate, and a **guess** of the codec from the file header |
+| `SHOWN AT` | How big the picture is drawn compared with the video's own size. **UPSCALED** means stretched, which softens it |
+| `STARTUP` | Time from setting the source until the engine reported the video open (MediaElement) or drew its first frame (WebView2). The two are **not strictly comparable**; treat them as rough |
+| `LOOPING` | WebView2: measured from frame timestamps, the extra time the last frame stayed on screen. MediaElement: **approximate** (about 20 ms accuracy), from how long the playback position took to restart |
+| `STUTTER` | WebView2 only: frames skipped or shown late, plus the browser's own dropped-frame count. Variable-frame-rate videos (many phone clips) can show a few false skips |
+| `DECODE CHECK` | The browser's estimate for H.264, HEVC, VP9 and AV1 at this video size. "Power-efficient: yes" usually means hardware decoding. It is an estimate, not a guarantee |
+
+### What is NOT measured
+
+- **Sharpness** is judged by eye only. No number is produced.
+- **MediaElement stutter** cannot be measured, because MediaElement exposes no frame information. Judge by eye.
+- Whether hardware decoding is really in use. Use Task Manager (see below) to confirm.
+- **Refresh rate, HDR, colour depth and the graphics card.** Windows settings, listed below.
+
+The plain HTML5 `loop` attribute is tested for WebView2 as the simplest possible loop. A seamless loop or crossfade
+between two players is a later milestone and is not part of this trial.
+
+## Why does my picture look poor? Check these
+
+**The decisive test first:** play the same file fullscreen in another player, such as Windows "Movies & TV" or VLC.
+If it looks equally poor there, the cause is the file or the display, not this program. If it looks clearly better,
+the playback engine is the problem.
+
+**Video properties** (right-click the file, Properties, Details tab, or use the free MediaInfo tool):
+
+| Property | What to look for |
+| --- | --- |
+| Frame width and height | Lower than your screen (for example 1280x720 on a 1920x1080 or 4K screen) means it is enlarged and will look soft |
+| Data rate or total bitrate | Very low for the size (roughly under 8 Mbps at 1080p, under 25 Mbps at 4K) means visible compression blur and blocks |
+| Frame rate | 24, 25, 30, 50 or 60 are normal. Odd values or "variable" can cause judder |
+| Codec | H.264 plays everywhere. HEVC (H.265), AV1, 10-bit or HDR files are the usual cause of washed-out colour or choppy playback on some PCs |
+| Source | Was it downloaded from a video site? Those files are heavily compressed. Screen recordings are often low quality |
+
+**Windows display settings** (Settings, System, Display):
+
+| Setting | What to look for |
+| --- | --- |
+| Display resolution | Must be the one marked **Recommended**. Anything lower makes everything blurry |
+| Scale | 125%, 150% and similar are fine. The trial report shows your value |
+| Advanced display, Refresh rate | Should be the monitor's normal rate, for example 60 Hz or more. 30 Hz (often a cable or HDMI limit at 4K) looks choppy |
+| HDR, "Use HDR" | If it is on, ordinary video can look washed out. Test with it off |
+| Night light and colour filters | Turn off for the test, they change colour |
+| Monitor's own menu | Sharpness or "picture mode" settings (such as game or movie mode) can soften or over-sharpen. Try the standard mode |
+| Task Manager, Performance, GPU | While a video plays, look at the "Video Decode" graph. Activity there means hardware decoding. Flat at zero with a busy CPU means software decoding |
 
 ## Requirements
 
 - Windows 10 or 11
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build from source
   (the .NET 8 Desktop Runtime is enough to run a published build)
+- The **WebView2 Runtime** for the trial's WebView2 side only. It is part of Windows 11 and already on most
+  Windows 10 PCs. The saver itself does not need it.
 
 ## Build and run
 
@@ -40,45 +107,26 @@ dotnet build MacAerialScreenSaver.sln -c Release
 dotnet test MacAerialScreenSaver.sln -c Release
 dotnet run --project src/MacAerialScreenSaver              # opens settings
 dotnet run --project src/MacAerialScreenSaver -- /s        # runs the saver
+dotnet run --project src/MacAerialScreenSaver -- /trial    # opens the playback trial
 ```
 
-## Manual test checklist (Milestone 2)
+## Using the screen saver (unchanged since Milestone 2)
 
-Use a short MP4 (H.264 video, AAC audio) for the first run.
+- Run the exe with no arguments to open settings: choose a video, mute or volume, **Save** or **Save and test**.
+- `/s` plays the video fullscreen on every monitor, looping. A key press, click, scroll, touch or real mouse
+  movement exits (not during the first 0.6 seconds).
+- Missing files, unsupported types and playback failures show a message on screen and are written to the log.
 
-1. **Settings opens.** Run `MacAerialScreenSaver.exe` with no arguments. A settings window appears.
-2. **Video selection.** Click **Choose video...**, pick an MP4. The path appears and the line below turns green ("Ready (... MB)").
-3. **Save and test.** Leave "Mute audio" ticked and click **Save and test**.
-   - The video should fill every monitor, with black bars if the shape differs (never stretched).
-4. **Looping.** Wait for the video to end. It should restart by itself. A very short pause or hitch at the
-   restart point is expected in this milestone (see limitations).
-5. **Exit on input.** Moving the mouse right at the start does nothing for about 0.6 seconds. After that,
-   move the mouse, press a key, click, or scroll: the saver should close. Repeat once per input type.
-6. **Settings persist.** Close the settings window, reopen it: your video and mute choice should still be there.
-7. **Audio (optional).** Untick mute, move the volume slider, **Save and test**. Sound should play once, not doubled.
-8. **Error handling.** Try both of these, each with **Save and test** or `/s`:
-   - Save a good video, then rename or delete the file. You should see an on-screen "not found" message.
-   - Make a fake video: create a text file and rename it `fake.mp4`, then choose it. Settings accepts it
-     (only the name and size are checked), but playback should show an on-screen "could not be played" message.
-
-   In both cases the screen must not stay plain black, and moving the mouse still exits.
-9. **Log.** Open `%AppData%\MacAerialScreenSaver\app.log` and check it records the video path, the monitors,
-   and `Video opened: ...` with the size and duration.
-
-If anything looks wrong, send the last ~30 lines of `app.log` along with a description.
-
-## Supported video files
+### Supported video files
 
 | Extension | Notes |
 | --- | --- |
-| `.mp4`, `.m4v` | **Best choice.** H.264 video with AAC audio plays on any current Windows. |
-| `.mov` | Works when the video inside is H.264. |
-| `.wmv`, `.avi` | Work when Windows has the matching codec. |
-| `.mkv` | Works when the video inside is a codec Windows supports (usually H.264). |
+| `.mp4`, `.m4v` | **Best choice.** H.264 video with AAC audio plays on any current Windows |
+| `.mov` | Works when the video inside is H.264 |
+| `.wmv`, `.avi` | Work when Windows has the matching codec |
+| `.mkv` | Works when the video inside is a codec Windows supports (usually H.264) |
 
-Not supported: `.webm` and anything else not listed. Playback uses the codecs built into Windows.
-A file with a supported extension can still fail if it uses a codec Windows lacks (for example some HEVC/H.265
-files). In that case the saver shows a message and logs the error code. Re-encoding to H.264 MP4 solves it.
+Not supported: `.webm` and anything else not listed.
 
 ## Command-line arguments
 
@@ -87,42 +135,46 @@ files). In that case the saver shows a message and logs the error code. Re-encod
 | `/s` | Run the screen saver fullscreen |
 | `/c` | Open the settings window |
 | `/p <handle>` | Preview in the Windows settings dialog (not supported yet; exits quietly) |
+| `/trial` | Open the playback trial (a test tool, not a Windows screen saver argument) |
 | none | Same as `/c` |
 
 ## Files the app creates
 
 - Settings: `%AppData%\MacAerialScreenSaver\settings.json`
 - Log: `%AppData%\MacAerialScreenSaver\app.log` (trimmed automatically when it grows large)
+- WebView2 working data, created only by the trial: `%AppData%\MacAerialScreenSaver\webview2\`
+  (safe to delete)
+
+The trial never changes `settings.json`.
 
 ## Automated tests
 
-57 xUnit tests cover argument parsing, settings load/save (including damaged files), video file checks,
-file-size text, and playback error messages. They run in CI on every push.
+131 xUnit tests cover argument parsing, settings load/save (including damaged files), video file checks,
+playback error messages, and the trial's logic: frame timing and loop-gap analysis (with simulated frame data),
+scaling text, report text (it never prints a number it did not measure), codec guessing from file headers,
+and parsing of the messages the web page sends. They run in CI on every push. They do not test any video
+actually playing.
 
 ## Roadmap
 
 | Milestone | Goal | Status |
 | --- | --- | --- |
 | 1 | Skeleton, fullscreen window, exit on input, settings store, CI | Done, tested by hand |
-| 2 | Play one local video fullscreen with clear errors | Code and unit tests done; awaiting manual test |
-| 3 | Playlist of several videos, shuffle, smoother loop transitions | Not started |
-| 4 | Settings for folders and multiple videos | Not started |
-| 5 | Idle watcher (starts the saver after N minutes of inactivity), build a `.scr`, install instructions | Not started |
-| 6 | Multi-monitor and DPI polish, more tests | Not started |
-
-### Notes on inactivity
-
-When installed as a `.scr` file, Windows itself starts the saver after the idle time chosen in
-Screen Saver Settings. The idle watcher in milestone 5 is for running the program as a normal app
-without installing it as a system screen saver.
+| 2 | Play one local video fullscreen with clear errors | Done, tested by hand. Quality and looping judged poor |
+| 3 | Engine trial: MediaElement vs WebView2 | Code and unit tests done. **Awaiting your manual trial** |
+| 4 | Move the saver to the chosen engine; system-level exit-on-input; quality settings | Not started, needs your approval after the trial |
+| 5 | Continuous playback: playlists, preloading, crossfades | Not started |
+| 6 | Video catalog and offline cache (download, checksum, disk space, resume) | Not started |
+| 7 | Library screen with thumbnails and downloads | Not started |
+| 8 | Starter content, only with verified licences | Not started |
+| 9 | `.scr` build and installer, `/p` preview, per-monitor scenes, idle watcher | Not started |
 
 ## Known limitations
 
-- **Looping has a small restart gap.** The video restarts when it ends, which can cause a brief pause or flicker.
-  A seamless loop is planned for Milestone 3.
-- **One video, same on every monitor.** Each monitor decodes the video separately, so a 4K video on several
-  monitors needs a capable PC. Only the first monitor's window plays sound.
-- **Only one video** can be chosen at the moment.
-- **No Windows preview thumbnail** (`/p`) yet.
-- **Not yet installable as a real `.scr`.** Until Milestone 5, start it with `/s` or "Save and test".
+- The screen saver still loops with a visible restart gap, because it still uses MediaElement. This is what the
+  trial is meant to measure and then fix.
+- LibVLCSharp is not part of the trial: it adds a roughly 138 MB native package and its WPF video control sits in
+  a native window, which makes overlays and crossfades hard. It remains the fallback if WebView2 disappoints.
+- The trial reads files from the folder you choose through a local virtual address (`trial.local`) that only the
+  trial page can use.
 - Mixed-DPI multi-monitor setups need testing on real hardware.

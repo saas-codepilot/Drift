@@ -2,12 +2,12 @@ name: Build and test
 
 # What this workflow checks:
 #   - the solution restores, builds in Release, and the unit tests pass
-#   - the published app contains MacAerialScreenSaver.exe
+#   - the published app contains MacAerialScreenSaver.exe and the WebView2 files the playback trial needs
 #   - the app starts in preview mode (/p) and exits cleanly (a launch smoke test)
 #
-# What it does NOT check: fullscreen display, video playback, looping, or exit-on-input.
-# A hosted CI runner has no real monitor, sound device, or user input, so those must be
-# tested by hand on a Windows PC (see the README).
+# What it does NOT check: fullscreen display, video playback, looping, exit-on-input, or anything
+# in the playback trial (MediaElement vs WebView2). A hosted CI runner has no real monitor, sound
+# device, or user input, so those must be tested by hand on a Windows PC (see the README).
 
 on:
   push:
@@ -50,6 +50,17 @@ jobs:
           if (-not (Test-Path "publish/MacAerialScreenSaver.exe")) {
             throw "MacAerialScreenSaver.exe is missing from the publish output"
           }
+          # The playback trial window needs the WebView2 libraries next to the exe.
+          foreach ($name in @("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.Wpf.dll")) {
+            if (-not (Test-Path (Join-Path "publish" $name))) {
+              throw "$name is missing from the publish output"
+            }
+          }
+          $loader = Get-ChildItem -Path publish -Recurse -Filter "WebView2Loader.dll" -ErrorAction SilentlyContinue
+          if (-not $loader) {
+            throw "WebView2Loader.dll is missing from the publish output"
+          }
+          Write-Host "WebView2 loader found at: $($loader[0].FullName)"
           Get-ChildItem publish | Select-Object Name, Length
 
       - name: Smoke test - preview mode starts and exits cleanly

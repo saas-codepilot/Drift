@@ -36,6 +36,22 @@ public class LaunchOptionsTests
         Assert.Equal(new IntPtr(6789), options.ParentWindow);
     }
 
+    [Theory]
+    [InlineData("/trial")]
+    [InlineData("-TRIAL")]
+    public void Trial_OpensTheTrial(string arg)
+    {
+        Assert.Equal(LaunchMode.Trial, LaunchOptions.Parse(new[] { arg }).Mode);
+    }
+
+    [Fact]
+    public void TheThreeWindowsArguments_AreUnchangedByTheTrial()
+    {
+        Assert.Equal(LaunchMode.Run, LaunchOptions.Parse(new[] { "/s" }).Mode);
+        Assert.Equal(LaunchMode.Preview, LaunchOptions.Parse(new[] { "/p", "1" }).Mode);
+        Assert.Equal(LaunchMode.Configure, LaunchOptions.Parse(new[] { "/c" }).Mode);
+    }
+
     [Fact]
     public void UnknownArgument_FallsBackToConfigure()
     {

@@ -9,8 +9,13 @@
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
     <AssemblyName>MacAerialScreenSaver</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Used only by the playback trial window. The screen saver itself still plays video with MediaElement. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Lets the test project see internal classes such as LaunchOptions. -->

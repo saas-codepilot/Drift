@@ -10,6 +10,9 @@ internal enum LaunchMode
 
     /// <summary>/p HWND - render inside the tiny preview window in Windows' settings dialog.</summary>
     Preview,
+
+    /// <summary>/trial - open the playback trial that compares MediaElement and WebView2. Not a Windows argument.</summary>
+    Trial,
 }
 
 /// <summary>
@@ -48,6 +51,7 @@ internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow)
         {
             "/s" or "-s" => LaunchMode.Run,
             "/p" or "-p" => LaunchMode.Preview,
+            "/trial" or "-trial" => LaunchMode.Trial,
             _ => LaunchMode.Configure, // "/c", "-c", or anything unknown
         };
 

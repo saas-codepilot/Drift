@@ -33,6 +33,10 @@
                     TickFrequency="0.1" IsSnapToTickEnabled="False" VerticalAlignment="Center" />
         </StackPanel>
 
+        <Button Content="Playback trial (compare video engines)..." HorizontalAlignment="Left" Padding="12,5"
+                Margin="0,20,0,0" Click="OnTrialClick"
+                ToolTip="A test tool that plays your video with two different engines so we can compare quality. It does not change your settings." />
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
             <Button Content="Save and test" Padding="14,6" Margin="0,0,8,0" Click="OnSaveAndTestClick"
                     ToolTip="Saves, then starts the screen saver so you can try it. Move the mouse or press a key to stop it." />

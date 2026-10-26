@@ -35,6 +35,10 @@ public partial class App : Application
                 Shutdown();
                 break;
 
+            case LaunchMode.Trial:
+                ShowTrial();
+                break;
+
             default:
                 ShowSettings();
                 break;
@@ -78,6 +82,13 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[0].Activate();
+    }
+
+    private void ShowTrial()
+    {
+        var window = new Trial.TrialWindow();
+        window.Closed += (_, _) => Shutdown();
+        window.Show();
     }
 
     private void ShowSettings()
