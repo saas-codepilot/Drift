@@ -31,7 +31,33 @@ jobs:
         run: dotnet build MacAerialScreenSaver.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
+        run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --filter "Category!=Live" --logger "trx;LogFileName=results.trx"
+
+      # Real network test on Windows: resolves the whole catalogue against Wikimedia, downloads two real clips
+      # (with cancel, resume, checksum) and builds an offline playlist from them. The reports appear as annotations.
+      - name: Live test - real Wikimedia connection and downloads
+        id: live
+        continue-on-error: true
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: dotnet test tests/MacAerialScreenSaver.Tests/MacAerialScreenSaver.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=detailed"
+
+      - name: Live test - show reports
+        if: always()
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          if (Test-Path $env:MAS_LIVE_DIR) {
+            foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -Filter "[0-9]-*.txt" | Sort-Object Name)) {
+              $text = Get-Content $f.FullName -Raw
+              Write-Host $text
+              $enc = $text -replace '%','%25' -replace "`r",'%0D' -replace "`n",'%0A'
+              Write-Host "::notice title=LIVE $($f.Name)::$enc"
+            }
+          } else {
+            Write-Host "::warning title=LIVE::no live reports were written"
+          }
 
       - name: Upload test results
         if: always()
