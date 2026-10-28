@@ -53,7 +53,7 @@ jobs:
           MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
         run: |
           if (Test-Path $env:MAS_LIVE_DIR) {
-            foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -Filter "[0-9]-*.txt" | Sort-Object Name)) {
+            foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -File | Where-Object { $_.Name -match '^[0-9]-.*\.txt$' } | Sort-Object Name)) {
               $text = Get-Content $f.FullName -Raw
               if ($text.Length -gt 30000) { $text = $text.Substring($text.Length - 30000) }
               Write-Host $text
