@@ -1,0 +1,20 @@
+name: Discover catalogue candidates
+
+# Developer-only: runs when tools/discover/queries.txt changes. Searches Wikimedia Commons from a runner that can reach it
+# and prints matching 1080p/4K freely licensed videos as annotations. It does not touch the app.
+on:
+  push:
+    paths:
+      - tools/discover/**
+      - .github/workflows/discover.yml
+
+jobs:
+  discover:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Search Commons
+        shell: pwsh
+        run: |
+          $q = Get-Content tools/discover/queries.txt | Where-Object { $_.Trim() -ne "" }
+          ./tools/discover/discover.ps1 -Queries $q
