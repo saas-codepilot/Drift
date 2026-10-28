@@ -10,10 +10,11 @@
         Cursor="None"
         WindowStartupLocation="Manual"
         Left="0" Top="0" Width="400" Height="300">
-    <Grid>
-        <!-- Stretch="Uniform" keeps the video's aspect ratio: it is scaled to fit and never distorted.
-             Any space left over (letterbox or pillarbox bars) stays black. -->
+    <Grid x:Name="Root">
+        <!-- The crossfade player (WebView2) is added here in code. This MediaElement is only the fallback engine
+             that is used when WebView2 is not available. Stretch="Uniform" keeps the aspect ratio. -->
         <MediaElement x:Name="Player"
+                      Visibility="Collapsed"
                       LoadedBehavior="Manual"
                       UnloadedBehavior="Manual"
                       Stretch="Uniform"

@@ -1,16 +1,25 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using MacAerialScreenSaver.Library;
+using MacAerialScreenSaver.Playback;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace MacAerialScreenSaver;
 
 /// <summary>
-/// One borderless, topmost window covering exactly one monitor. It plays the chosen video
-/// in a loop. Any key press, mouse click, mouse wheel, touch, or meaningful mouse movement
-/// ends the saver.
+/// One borderless, topmost window covering exactly one monitor. A window with a playlist shows the crossfade player
+/// (WebView2 + HTML5 video: next video preloaded, dissolve between videos). If WebView2 is missing or fails, it plays the
+/// same playlist with MediaElement, one video after another with a plain cut. A window without a playlist stays black
+/// and only waits for input, so every monitor ends the saver. Any key press, mouse click, mouse wheel, touch, or
+/// meaningful mouse movement ends the saver.
 /// </summary>
 public partial class ScreenSaverWindow : Window
 {
@@ -19,36 +28,47 @@ public partial class ScreenSaverWindow : Window
     private const double MouseMoveThresholdDips = 8;
     private static readonly TimeSpan InputGracePeriod = TimeSpan.FromMilliseconds(600);
 
-    // If the video has not opened after this long, tell the user instead of showing a silent black screen.
-    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
+    // If nothing is playing after this long, tell the user instead of showing a silent black screen.
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(20);
 
     private static bool s_exitRequested;
 
     private readonly Rect _boundsInPixels;
-    private readonly VideoSelection _video;
+    private readonly SaverSettings _settings;
+    private readonly PlaylistController? _playlist;
+    private readonly string? _problem;
+    private readonly bool _playAudio;
     private readonly string _label;
     private readonly Stopwatch _sinceCreated = Stopwatch.StartNew();
+    private readonly Dictionary<string, string> _hostByFolder = new(StringComparer.OrdinalIgnoreCase);
+
     private Point? _mouseBaseline;
     private DispatcherTimer? _openTimer;
-    private int _loopCount;
+    private WebView2? _web;
+    private bool _usingFallback;
+    private bool _firstPlayingLogged;
+    private PlaylistController? _fallbackList;
+    private PlaylistEntry? _fallbackCurrent;
 
     /// <param name="boundsInPixels">The monitor area this window covers, in physical pixels.</param>
-    /// <param name="settings">User settings (mute and volume are used here).</param>
-    /// <param name="video">The video to play, or the reason there is none.</param>
-    /// <param name="playAudio">
-    /// Only one window should play sound. Every window plays the same video, so audio
-    /// from all of them would be several overlapping copies.
-    /// </param>
-    internal ScreenSaverWindow(Rect boundsInPixels, SaverSettings settings, VideoSelection video, bool playAudio)
+    /// <param name="settings">User settings (mute, volume, fade and fit are used here).</param>
+    /// <param name="playlist">What to play, or null for a black window that only watches for input.</param>
+    /// <param name="problem">Shown on screen when there is nothing to play.</param>
+    /// <param name="playAudio">Only one window should play sound; several would play overlapping copies.</param>
+    internal ScreenSaverWindow(Rect boundsInPixels, SaverSettings settings, PlaylistController? playlist, string? problem, bool playAudio)
     {
         InitializeComponent();
 
         _boundsInPixels = boundsInPixels;
-        _video = video;
+        _settings = settings;
+        _playlist = playlist;
+        _problem = problem;
+        _playAudio = playAudio;
         _label = $"monitor {boundsInPixels.X:0},{boundsInPixels.Y:0} ({boundsInPixels.Width:0}x{boundsInPixels.Height:0})";
 
         Player.IsMuted = settings.Muted || !playAudio;
         Player.Volume = settings.Volume;
+        Player.Stretch = settings.FillScreen ? System.Windows.Media.Stretch.UniformToFill : System.Windows.Media.Stretch.Uniform;
 
         PreviewKeyDown += (_, _) => ExitIfArmed();
         PreviewMouseDown += (_, _) => ExitIfArmed();
@@ -63,6 +83,9 @@ public partial class ScreenSaverWindow : Window
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
+
+    /// <summary>True when this window shows videos (as opposed to a black input-catching window).</summary>
+    internal bool PlaysVideo => _playlist is not null;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -87,31 +110,260 @@ public partial class ScreenSaverWindow : Window
         }
     }
 
-    // ---- video playback ----
+    // ---- start ----
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_video.IsPlayable)
+        if (_playlist is null)
         {
-            string problem = _video.Problem ?? "No video has been selected.";
-            AppLog.Info($"[{_label}] Nothing to play: {problem}");
-            ShowStatus($"{problem}\n\nOpen the settings (run this program without arguments) to choose a video.");
+            if (_problem is not null)
+            {
+                AppLog.Info($"[{_label}] Nothing to play: {_problem}");
+                ShowStatus($"{_problem}\n\nOpen the settings (run this program without arguments) to choose videos.");
+            }
+
+            return; // Otherwise: a plain black window that only waits for input.
+        }
+
+        try
+        {
+            StartOpenTimer();
+            await StartWebPlayerAsync();
+        }
+        catch (Exception ex)
+        {
+            // A screen saver must never crash while starting.
+            AppLog.Error($"[{_label}] The crossfade player could not start", ex);
+            StartFallback("the crossfade player failed to start: " + ex.Message);
+        }
+    }
+
+    // ---- WebView2 crossfade player ----
+
+    private async Task StartWebPlayerAsync()
+    {
+        string dataFolder = Path.Combine(SettingsStore.FolderPath, "webview2");
+        var options = new CoreWebView2EnvironmentOptions
+        {
+            AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required",
+        };
+
+        var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.Black };
+        Root.Children.Insert(0, view);
+        _web = view;
+
+        try
+        {
+            CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, dataFolder, options);
+            await view.EnsureCoreWebView2Async(environment);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"[{_label}] WebView2 could not start", ex);
+            StartFallback("WebView2 could not start (" + ex.Message + "). The WebView2 Runtime is free from Microsoft");
+            return;
+        }
+
+        CoreWebView2 core = view.CoreWebView2;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.WebMessageReceived += OnWebMessage;
+        core.ProcessFailed += (_, args) =>
+        {
+            AppLog.Error($"[{_label}] WebView2 process failed: {args.ProcessFailedKind}");
+            if (!_usingFallback)
+            {
+                StartFallback($"the web player stopped working ({args.ProcessFailedKind})");
+            }
+        };
+
+        // Lets the page load local files as https://aerialN.example/<file name>.
+        foreach (string folder in FoldersOf(_playlist!))
+        {
+            core.SetVirtualHostNameToFolderMapping(HostFor(folder), folder, CoreWebView2HostResourceAccessKind.Allow);
+        }
+
+        string config = JsonSerializer.Serialize(new
+        {
+            fade = _settings.FadeSeconds,
+            fill = _settings.FillScreen,
+            muted = _settings.Muted || !_playAudio,
+            volume = _settings.Volume,
+            threshold = MouseMoveThresholdDips,
+            creditSeconds = 8,
+        });
+
+        AppLog.Info($"[{_label}] Starting the crossfade player (WebView2 {SafeVersion()}), {_playlist!.Count} video(s), fade {_settings.FadeSeconds:0.0}s.");
+        core.NavigateToString(PlayerHtml.Page.Replace(PlayerHtml.ConfigToken, config));
+        view.Focus();
+    }
+
+    private static IEnumerable<string> FoldersOf(PlaylistController playlist) =>
+        playlist.Entries.Select(e => Path.GetDirectoryName(e.FilePath) ?? "").Where(f => f.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private string HostFor(string folder)
+    {
+        if (!_hostByFolder.TryGetValue(folder, out string? host))
+        {
+            host = $"aerial{_hostByFolder.Count + 1}.example";
+            _hostByFolder[folder] = host;
+        }
+
+        return host;
+    }
+
+    private static string SafeVersion()
+    {
+        try
+        {
+            return CoreWebView2Environment.GetAvailableBrowserVersionString();
+        }
+        catch (Exception)
+        {
+            return "version unknown";
+        }
+    }
+
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        string? json;
+        try
+        {
+            json = e.TryGetWebMessageAsString();
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        PlayerMessage? message = PlayerMessageParser.Parse(json);
+        if (message is null || _usingFallback || _playlist is null)
+        {
+            return;
+        }
+
+        switch (message)
+        {
+            case NeedMessage need:
+                SendNextItem(need.Purpose);
+                break;
+
+            case PlayingMessage playing:
+                StopOpenTimer();
+                _playlist.ReportPlaying(playing.Id);
+                if (!_firstPlayingLogged)
+                {
+                    _firstPlayingLogged = true;
+                    AppLog.Info($"[{_label}] First video is playing: {_playlist.Find(playing.Id)?.Title}");
+                }
+
+                break;
+
+            case ItemErrorMessage error:
+                AppLog.Error($"[{_label}] Video error in the web player (code {error.Code}): {error.Text} - {_playlist.Find(error.Id)?.FilePath}");
+                if (_playlist.ReportError(error.Id, error.Text))
+                {
+                    StartFallback("none of the videos could be played by the web player");
+                }
+
+                break;
+
+            case InputMessage:
+                ExitIfArmed();
+                break;
+
+            case LogMessage log:
+                AppLog.Info($"[{_label}] player: {log.Text}");
+                break;
+
+            case FatalMessage fatal:
+                AppLog.Error($"[{_label}] The player page crashed: {fatal.Text}");
+                StartFallback("the web player page failed: " + fatal.Text);
+                break;
+        }
+    }
+
+    private void SendNextItem(string purpose)
+    {
+        PlaylistEntry? entry = _playlist!.NextEntry();
+        if (entry is null || _web?.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        string folder = Path.GetDirectoryName(entry.FilePath) ?? "";
+        string src = $"https://{HostFor(folder)}/{Uri.EscapeDataString(Path.GetFileName(entry.FilePath))}";
+        string json = JsonSerializer.Serialize(new
+        {
+            cmd = "item",
+            purpose,
+            id = entry.Id,
+            src,
+            title = entry.Title,
+            credit = entry.Credit,
+        });
+        _web.CoreWebView2.PostWebMessageAsJson(json);
+    }
+
+    // ---- MediaElement fallback (no crossfade) ----
+
+    private void StartFallback(string reason)
+    {
+        if (_usingFallback)
+        {
+            return;
+        }
+
+        _usingFallback = true;
+        AppLog.Info($"[{_label}] Switching to the basic MediaElement player: {reason}");
+
+        if (_web is not null)
+        {
+            // Removed after the current event returns: the web view must not be disposed from inside its own event.
+            WebView2 old = _web;
+            _web = null;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Root.Children.Remove(old);
+                old.Dispose();
+            }));
+        }
+
+        var usable = _playlist!.Entries.Where(e => MediaFormats.CanPlayWithMediaElement(e.FilePath) && File.Exists(e.FilePath)).ToList();
+        if (usable.Count == 0)
+        {
+            StopOpenTimer();
+            string detail = _playlist.RecentFailures.Count > 0 ? "\n\n" + string.Join("\n", _playlist.RecentFailures.Take(3)) : "";
+            ShowStatus("The videos could not be played: " + reason + ".\nWebM videos need the Microsoft WebView2 Runtime (free, already part of Windows 11)." + detail);
+            return;
+        }
+
+        _fallbackList = new PlaylistController(usable, _settings.Shuffle);
+        Player.Visibility = Visibility.Visible;
+        StartOpenTimer();
+        PlayNextFallback();
+    }
+
+    private void PlayNextFallback()
+    {
+        _fallbackCurrent = _fallbackList!.NextEntry();
+        if (_fallbackCurrent is null)
+        {
             return;
         }
 
         try
         {
-            _openTimer = new DispatcherTimer { Interval = OpenTimeout };
-            _openTimer.Tick += OnOpenTimeout;
-            _openTimer.Start();
-
-            AppLog.Info($"[{_label}] Loading video: {_video.FilePath}");
-            Player.Source = new Uri(_video.FilePath!, UriKind.Absolute);
+            AppLog.Info($"[{_label}] Loading video: {_fallbackCurrent.FilePath}");
+            Player.Source = new Uri(_fallbackCurrent.FilePath, UriKind.Absolute);
             Player.Play();
         }
         catch (Exception ex)
         {
-            // A screen saver must never crash while starting; log and show a message instead.
             AppLog.Error($"[{_label}] Could not start playback", ex);
             ShowStatus(MediaErrorText.Describe(ex));
         }
@@ -121,15 +373,11 @@ public partial class ScreenSaverWindow : Window
     {
         StopOpenTimer();
         StatusText.Visibility = Visibility.Collapsed;
-
-        string duration = Player.NaturalDuration.HasTimeSpan
-            ? Player.NaturalDuration.TimeSpan.ToString()
-            : "unknown";
+        _fallbackList?.ReportPlaying(_fallbackCurrent?.Id ?? "");
 
         AppLog.Info(
             $"[{_label}] Video opened: {Player.NaturalVideoWidth}x{Player.NaturalVideoHeight}, " +
-            $"duration {duration}, has video: {Player.HasVideo}, has audio: {Player.HasAudio}, " +
-            $"muted: {Player.IsMuted}, volume: {Player.Volume:0.00}");
+            $"has video: {Player.HasVideo}, has audio: {Player.HasAudio}, muted: {Player.IsMuted}");
 
         if (!Player.HasVideo)
         {
@@ -138,23 +386,24 @@ public partial class ScreenSaverWindow : Window
         }
     }
 
-    /// <summary>Restart from the beginning when the video ends, so it loops forever.</summary>
+    /// <summary>Plays the next video (a plain cut; the crossfade needs the web player). With one video, restarts it.</summary>
     private void OnMediaEnded(object sender, RoutedEventArgs e)
     {
         try
         {
-            Player.Position = TimeSpan.Zero;
-            Player.Play();
-
-            _loopCount++;
-            if (_loopCount == 1)
+            if (_fallbackList is { Count: > 1 })
             {
-                AppLog.Info($"[{_label}] Video reached the end and restarted (looping works). Further loops are not logged.");
+                PlayNextFallback();
+            }
+            else
+            {
+                Player.Position = TimeSpan.Zero;
+                Player.Play();
             }
         }
         catch (Exception ex)
         {
-            AppLog.Error($"[{_label}] Could not restart the video for looping", ex);
+            AppLog.Error($"[{_label}] Could not continue to the next video", ex);
             ShowStatus(MediaErrorText.Describe(ex));
         }
     }
@@ -164,17 +413,40 @@ public partial class ScreenSaverWindow : Window
         StopOpenTimer();
 
         AppLog.Error(
-            $"[{_label}] Video failed to play (HRESULT {MediaErrorText.FormatHResult(e.ErrorException)}) " +
-            $"for {_video.FilePath}",
+            $"[{_label}] Video failed to play (HRESULT {MediaErrorText.FormatHResult(e.ErrorException)}) for {_fallbackCurrent?.FilePath}",
             e.ErrorException);
 
-        ShowStatus(MediaErrorText.Describe(e.ErrorException));
+        string text = MediaErrorText.Describe(e.ErrorException);
+        if (_fallbackList is not null && _fallbackCurrent is not null && _fallbackList.Count > 1
+            && !_fallbackList.ReportError(_fallbackCurrent.Id, text))
+        {
+            PlayNextFallback();
+            return;
+        }
+
+        ShowStatus(text);
+    }
+
+    // ---- timers and status ----
+
+    private void StartOpenTimer()
+    {
+        StopOpenTimer();
+        _openTimer = new DispatcherTimer { Interval = OpenTimeout };
+        _openTimer.Tick += OnOpenTimeout;
+        _openTimer.Start();
     }
 
     private void OnOpenTimeout(object? sender, EventArgs e)
     {
         StopOpenTimer();
-        AppLog.Error($"[{_label}] The video had not opened after {OpenTimeout.TotalSeconds:0} seconds: {_video.FilePath}");
+        AppLog.Error($"[{_label}] Nothing was playing after {OpenTimeout.TotalSeconds:0} seconds.");
+        if (!_usingFallback && _playlist is not null)
+        {
+            StartFallback("the web player did not start playing in time");
+            return;
+        }
+
         ShowStatus("The video is taking too long to load. It may be very large, on a slow drive, or in a format Windows cannot open.");
     }
 
@@ -201,6 +473,7 @@ public partial class ScreenSaverWindow : Window
         try
         {
             Player.Close();
+            _web?.Dispose();
         }
         catch (Exception ex)
         {

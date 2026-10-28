@@ -1,5 +1,7 @@
 using System.Threading;
 using System.Windows;
+using MacAerialScreenSaver.Library;
+using MacAerialScreenSaver.Playback;
 
 namespace MacAerialScreenSaver;
 
@@ -62,26 +64,49 @@ public partial class App : Application
         }
 
         SaverSettings settings = SettingsStore.Load();
-        VideoSelection video = VideoSupport.Select(settings);
-        AppLog.Info(video.IsPlayable
-            ? $"Selected video: {video.FilePath}"
-            : $"No playable video: {video.Problem}");
+        Catalog catalog = CatalogLoader.Load();
+        var store = new LibraryStore(LibraryStore.DefaultFolder);
+        PlaylistResult playlist = PlaylistBuilder.Build(settings, store, catalog);
+        foreach (string problem in playlist.Problems)
+        {
+            AppLog.Info("Playlist: " + problem);
+        }
+
+        AppLog.Info($"Playlist has {playlist.Entries.Count} video(s): " + string.Join("; ", playlist.Entries.Select(e => e.Title)));
+
+        string? noVideoMessage = null;
+        if (playlist.Entries.Count == 0)
+        {
+            noVideoMessage = playlist.Problems.Count > 0
+                ? string.Join("\n", playlist.Problems.Take(3))
+                : "No videos have been selected.";
+        }
 
         IReadOnlyList<Rect> monitors = MonitorHelper.GetMonitorBoundsInPixels();
-        AppLog.Info($"Found {monitors.Count} monitor(s).");
+        AppLog.Info($"Found {monitors.Count} monitor(s); video on {(settings.AllMonitors ? "all of them" : "the main one")}.");
+
+        // The main monitor has its top-left corner at (0, 0) in virtual-desktop pixels.
+        int videoMonitor = MonitorSelector.PickPrimary(monitors.Select(m => m.X == 0 && m.Y == 0).ToList());
 
         var windows = new List<ScreenSaverWindow>();
-        foreach (Rect bounds in monitors)
+        for (int i = 0; i < monitors.Count; i++)
         {
-            // Every monitor shows the video, but only the first window plays sound.
-            bool playAudio = windows.Count == 0;
-            var window = new ScreenSaverWindow(bounds, settings, video, playAudio);
+            bool showsVideo = settings.AllMonitors || i == videoMonitor;
+            bool playAudio = showsVideo && !windows.Any(w => w.PlaysVideo);
+
+            // Each monitor with video gets its own order, so with several monitors they show different videos.
+            PlaylistController? controller = showsVideo && playlist.Entries.Count > 0
+                ? new PlaylistController(playlist.Entries, settings.Shuffle)
+                : null;
+            string? message = showsVideo ? noVideoMessage : null;
+
+            var window = new ScreenSaverWindow(monitors[i], settings, controller, message, playAudio);
             window.Show();
             windows.Add(window);
         }
 
         // Make sure keyboard input reaches one of our windows.
-        windows[0].Activate();
+        windows[Math.Max(0, videoMonitor)].Activate();
     }
 
     private void ShowTrial()
