@@ -6,6 +6,21 @@ internal sealed class SaverSettings
     /// <summary>Full paths of the local video files to play.</summary>
     public List<string> VideoPaths { get; set; } = new();
 
+    /// <summary>Ids of downloaded library videos that take part in playback.</summary>
+    public List<string> LibraryVideoIds { get; set; } = new();
+
+    /// <summary>Also play the files in <see cref="VideoPaths"/>.</summary>
+    public bool IncludeCustomVideos { get; set; } = true;
+
+    /// <summary>Length of the dissolve between videos, in seconds. 0 means a plain cut.</summary>
+    public double FadeSeconds { get; set; } = 2.0;
+
+    /// <summary>True fills the screen (edges may be cropped); false shows the whole picture with black bars.</summary>
+    public bool FillScreen { get; set; } = true;
+
+    /// <summary>False plays video on the main monitor only; other monitors stay black.</summary>
+    public bool AllMonitors { get; set; } = false;
+
     /// <summary>Play videos in random order instead of list order.</summary>
     public bool Shuffle { get; set; } = true;
 
@@ -23,6 +38,9 @@ internal sealed class SaverSettings
     {
         VideoPaths ??= new List<string>();
         VideoPaths = VideoPaths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        LibraryVideoIds ??= new List<string>();
+        LibraryVideoIds = LibraryVideoIds.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        FadeSeconds = double.IsNaN(FadeSeconds) ? 2.0 : Math.Clamp(FadeSeconds, 0.0, 8.0);
         Volume = double.IsNaN(Volume) ? 0.5 : Math.Clamp(Volume, 0.0, 1.0);
         IdleMinutes = Math.Clamp(IdleMinutes, 1, 240);
     }

@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "commons",
+      "name": "Wikimedia Commons",
+      "kind": "commons",
+      "url": "https://commons.wikimedia.org/",
+      "termsUrl": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
+      "notes": "Freely licensed media. Each file has its own licence (public domain, CC0, CC BY or CC BY-SA are accepted); the app checks it live before downloading and shows the author."
+    }
+  ],
+  "items": [
+    {
+      "id": "earth-4k-extended",
+      "title": "The Earth - 4K Extended Edition",
+      "category": "Space",
+      "sourceId": "commons",
+      "sourceKey": "File:The Earth - 4K Extended Edition.webm",
+      "description": "NASA footage of Earth from orbit. Very large file (about 3 GB, one hour)."
+    },
+    {
+      "id": "earth-day-2017-4k",
+      "title": "Earth Day 2017 - 4K Earth Views From Space",
+      "category": "Space",
+      "sourceId": "commons",
+      "sourceKey": "File:Earth Day 2017 - 4K Earth Views From Space.webm",
+      "description": "NASA 4K views of Earth from the space station."
+    },
+    {
+      "id": "iss-4k-crew-earth",
+      "title": "ISS 4K Crew Earth Observations",
+      "category": "Space",
+      "sourceId": "commons",
+      "sourceKey": "File:ISS 4K Crew Earth Observations.webm",
+      "description": "NASA 4K Earth observations by the station crew."
+    },
+    {
+      "id": "night-view-chicago",
+      "title": "Night view of Chicago",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "File:Night view of Chicago.webm",
+      "description": "Chicago skyline at night, 1080p."
+    },
+    {
+      "id": "aurora-borealis-timelapse",
+      "title": "Aurora borealis timelapse",
+      "category": "Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Aurora borealis timelapse.webm",
+      "description": "Northern lights timelapse, 1080p."
+    },
+    {
+      "id": "bednarski-park-krakow",
+      "title": "Aerial imagery of Bednarski Park in Kraków Poland",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "Aerial imagery of Bednarski Park in Kraków Poland",
+      "description": "Drone footage over a park in Kraków."
+    },
+    {
+      "id": "snow-forest-drive",
+      "title": "Aerial views of a car driving in snow through a forest",
+      "category": "Nature",
+      "sourceId": "commons",
+      "sourceKey": "Aerial views of a car driving in snow through a forest",
+      "description": "Drone footage of a snowy forest road."
+    },
+    {
+      "id": "madeira-welcome-paradise",
+      "title": "MADEIRA - Welcome to Paradise - 4K Drone Video",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "MADEIRA - Welcome to Paradise - 4K Drone Video",
+      "description": "Drone footage of Madeira."
+    },
+    {
+      "id": "nicosia-buffer-zone",
+      "title": "Central Nicosia drone footage overlooking UN buffer zone",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "Central Nicosia drone footage overlooking UN buffer zone",
+      "description": "Drone footage over central Nicosia."
+    },
+    {
+      "id": "varosha-famagusta",
+      "title": "Varosha, Famagusta, Cyprus - Abandoned city drone footage",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "Varosha, Famagusta, Cyprus - Abandoned city drone footage",
+      "description": "Drone footage of the abandoned seaside district."
+    },
+    {
+      "id": "nes-kirkeruiner",
+      "title": "Nes kirkeruiner",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "Nes kirkeruiner",
+      "description": "Drone footage of church ruins in Norway."
+    },
+    {
+      "id": "cork-container-terminal",
+      "title": "Aerial views at night of Cork Container Terminal",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "Aerial views at night of Cork Container Terminal",
+      "description": "Night drone footage of a harbour terminal."
+    },
+    {
+      "id": "stanley-hong-kong",
+      "title": "Stanley Hong Kong Drone 2020",
+      "category": "Cities",
+      "sourceId": "commons",
+      "sourceKey": "Stanley Hong Kong Drone 2020",
+      "description": "Drone footage of the Stanley coast, Hong Kong."
+    },
+    {
+      "id": "sava-confluence-slovenia",
+      "title": "Confluence the meeting of the Sava Bohinjka and Dolinka in Slovenia",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "Confluence the meeting of the Sava Bohinjka and Dolinka in Slovenia",
+      "description": "Drone footage of two Alpine rivers meeting."
+    },
+    {
+      "id": "porto-santo-2019",
+      "title": "Porto Santo - 2019",
+      "category": "Oceans",
+      "sourceId": "commons",
+      "sourceKey": "Porto Santo - 2019",
+      "description": "Drone footage of the island of Porto Santo and its beach."
+    },
+    {
+      "id": "greenland-summit-camp",
+      "title": "Summit Camp Greenland aerial video",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "Summit Camp Greenland aerial video",
+      "description": "Aerial footage of the Greenland ice sheet."
+    },
+    {
+      "id": "greenland-swiss-camp",
+      "title": "Swiss Camp (Greenland) aerial video",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "Swiss Camp (Greenland) aerial video",
+      "description": "Aerial footage of the Greenland ice sheet."
+    },
+    {
+      "id": "manila-bay-white-sand",
+      "title": "Aerial view of White Sand in MANILA BAY",
+      "category": "Oceans",
+      "sourceId": "commons",
+      "sourceKey": "Aerial view of White Sand in MANILA BAY",
+      "description": "Drone footage of a bay shoreline."
+    },
+    {
+      "id": "zajeci-vineyards",
+      "title": "Wineyards at Zaječí",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "Wineyards at Zaječí",
+      "description": "Short drone footage of vineyards."
+    }
+  ]
+}

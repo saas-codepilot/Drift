@@ -9,12 +9,17 @@
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
     <AssemblyName>MacAerialScreenSaver</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Used only by the playback trial window. The screen saver itself still plays video with MediaElement. -->
+    <!-- Web video engine: the trial window and the screen saver's crossfade player. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The built-in video library list (titles, sources, keys). No video files are embedded. -->
+    <EmbeddedResource Include="Library\catalog.json" LogicalName="catalog.json" />
   </ItemGroup>
 
   <ItemGroup>
