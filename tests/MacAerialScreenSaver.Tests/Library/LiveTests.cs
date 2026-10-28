@@ -31,7 +31,17 @@ public class LiveTests
     {
         Catalog catalog = CatalogLoader.Load();
         string sample = catalog.Items.First(i => i.SourceId == "commons").SourceKey;
-        DiagnosticsResult r = await NetworkDiagnostics.RunAsync(sample, null, CancellationToken.None);
+        DiagnosticsResult r;
+        try
+        {
+            r = await NetworkDiagnostics.RunAsync(sample, null, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Report("1-connection.txt", "The connection test itself threw:\n" + ex);
+            throw;
+        }
+
         Report("1-connection.txt", r.Report);
         Assert.True(r.InternetOk && r.ApiOk && r.FileOk, r.Verdict);
     }
@@ -44,7 +54,16 @@ public class LiveTests
         using HttpClient http = NetClient.Create();
         var source = new CommonsSource(http);
         var items = catalog.Items.Where(i => i.SourceId == "commons").ToList();
-        var found = await source.ResolveManyAsync(items, CancellationToken.None);
+        IReadOnlyDictionary<string, ResolvedVideo> found;
+        try
+        {
+            found = await source.ResolveManyAsync(items, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Report("2-catalog.txt", "Resolving the catalogue threw:\n" + NetworkErrorText.Technical(ex) + "\n" + ex.Message);
+            throw;
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine($"{found.Count} of {items.Count} catalogue items resolved at the source.");
@@ -153,6 +172,11 @@ public class LiveTests
 
             Directory.CreateDirectory(Path.Combine(ReportDir, "clips"));
             File.WriteAllText(Path.Combine(ReportDir, "clips", "paths.txt"), string.Join(Environment.NewLine, playlist.Entries.Select(e => e.FilePath)));
+        }
+        catch (Exception ex)
+        {
+            log.AppendLine("FAILED: " + ex);
+            throw;
         }
         finally
         {

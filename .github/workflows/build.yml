@@ -38,9 +38,13 @@ jobs:
       - name: Live test - real Wikimedia connection and downloads
         id: live
         continue-on-error: true
+        shell: pwsh
         env:
           MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
-        run: dotnet test tests/MacAerialScreenSaver.Tests/MacAerialScreenSaver.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=detailed"
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
+          dotnet test tests/MacAerialScreenSaver.Tests/MacAerialScreenSaver.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath (Join-Path $env:MAS_LIVE_DIR "0-testlog.txt")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Live test - show reports
         if: always()
@@ -51,6 +55,7 @@ jobs:
           if (Test-Path $env:MAS_LIVE_DIR) {
             foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -Filter "[0-9]-*.txt" | Sort-Object Name)) {
               $text = Get-Content $f.FullName -Raw
+              if ($text.Length -gt 30000) { $text = $text.Substring($text.Length - 30000) }
               Write-Host $text
               $enc = $text -replace '%','%25' -replace "`r",'%0D' -replace "`n",'%0A'
               Write-Host "::notice title=LIVE $($f.Name)::$enc"
