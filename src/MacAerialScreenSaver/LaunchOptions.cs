@@ -13,6 +13,12 @@ internal enum LaunchMode
 
     /// <summary>/trial - open the playback trial that compares MediaElement and WebView2. Not a Windows argument.</summary>
     Trial,
+
+    /// <summary>/diagnose [file] - test the connection to the video source without opening a window, write a report. Not a Windows argument.</summary>
+    Diagnose,
+
+    /// <summary>/selftest folder - play downloaded videos in the real player and report what happened. For CI and support. Not a Windows argument.</summary>
+    SelfTest,
 }
 
 /// <summary>
@@ -22,7 +28,10 @@ internal enum LaunchMode
 ///   /p 1234       preview inside window handle 1234
 /// Matching is case-insensitive and "-" is accepted instead of "/".
 /// </summary>
-internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow)
+///
+/// "/s /test" is the same as "/s" but marks the run as a manual test started from the settings window (it only changes
+/// the log text), so a test is never confused with a run started by Windows after the idle time.
+internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow, bool IsManualTest = false, string? Extra = null)
 {
     public static LaunchOptions Parse(string[] args)
     {
@@ -52,9 +61,13 @@ internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow)
             "/s" or "-s" => LaunchMode.Run,
             "/p" or "-p" => LaunchMode.Preview,
             "/trial" or "-trial" => LaunchMode.Trial,
+            "/diagnose" or "-diagnose" => LaunchMode.Diagnose,
+            "/selftest" or "-selftest" => LaunchMode.SelfTest,
             _ => LaunchMode.Configure, // "/c", "-c", or anything unknown
         };
 
-        return new LaunchOptions(mode, handle);
+        bool manualTest = mode == LaunchMode.Run && args.Skip(1).Any(a => string.Equals(a?.Trim(), "/test", StringComparison.OrdinalIgnoreCase));
+        string? extra = mode is LaunchMode.Diagnose or LaunchMode.SelfTest && args.Length > 1 ? args[1] : null;
+        return new LaunchOptions(mode, handle, manualTest, extra);
     }
 }

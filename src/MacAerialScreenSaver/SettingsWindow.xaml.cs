@@ -79,6 +79,11 @@ public partial class SettingsWindow : Window
 
     private void UpdateStorageText() => StorageText.Text = _library.StorageText;
 
+    private void OnTestConnectionClick(object sender, RoutedEventArgs e)
+    {
+        new DiagnosticsWindow { Owner = this }.ShowDialog();
+    }
+
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshInfoAsync();
 
     private async Task RefreshInfoAsync()
@@ -89,7 +94,7 @@ public partial class SettingsWindow : Window
             bool reached = await _library.RefreshInfoAsync(_refreshCts.Token);
             RefreshNote.Text = reached
                 ? "Information is up to date."
-                : "Could not reach the source (offline?). Showing saved information; downloaded videos still play.";
+                : "Could not get information from the source: " + _library.LastRefreshError + " (Saved information is shown; downloaded videos still play.)";
         }
         catch (OperationCanceledException)
         {
@@ -320,7 +325,7 @@ public partial class SettingsWindow : Window
 
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = exePath, Arguments = "/s", UseShellExecute = false })?.Dispose();
+            Process.Start(new ProcessStartInfo { FileName = exePath, Arguments = "/s /test", UseShellExecute = false })?.Dispose();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {

@@ -1,4 +1,6 @@
+using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using MacAerialScreenSaver.Library;
 using MacAerialScreenSaver.Playback;
@@ -24,7 +26,11 @@ public partial class App : Application
             AppLog.Error("Unhandled exception", args.ExceptionObject as Exception);
 
         LaunchOptions options = LaunchOptions.Parse(e.Args);
-        AppLog.Info($"Started in {options.Mode} mode.");
+        AppLog.Info(options.Mode == LaunchMode.Run
+            ? (options.IsManualTest
+                ? "Started in screen saver mode as a manual TEST from the settings window."
+                : "Started in screen saver mode (from Windows after the idle time, or from a command line with /s).")
+            : $"Started in {options.Mode} mode.");
 
         switch (options.Mode)
         {
@@ -39,6 +45,10 @@ public partial class App : Application
 
             case LaunchMode.Trial:
                 ShowTrial();
+                break;
+
+            case LaunchMode.Diagnose:
+                _ = RunDiagnoseAsync(options.Extra);
                 break;
 
             default:
@@ -107,6 +117,34 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[Math.Max(0, videoMonitor)].Activate();
+    }
+
+    /// <summary>/diagnose [file]: no window. Writes the connection report and exits 0 only if everything works.</summary>
+    private async Task RunDiagnoseAsync(string? path)
+    {
+        int exitCode = 1;
+        try
+        {
+            path ??= DiagnosticsWindow.ReportPath;
+            Catalog catalog = CatalogLoader.Load();
+            string sample = catalog.Items.FirstOrDefault(i => i.SourceId == "commons")?.SourceKey ?? "File:Night view of Chicago.webm";
+            DiagnosticsResult result = await NetworkDiagnostics.RunAsync(sample, null, CancellationToken.None);
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            File.WriteAllText(path, result.Report);
+            AppLog.Info("Diagnose: " + result.Verdict);
+            exitCode = result.InternetOk && result.ApiOk && result.FileOk ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Diagnose failed", ex);
+        }
+
+        Shutdown(exitCode);
     }
 
     private void ShowTrial()

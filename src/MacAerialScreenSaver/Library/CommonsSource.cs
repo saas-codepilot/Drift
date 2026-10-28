@@ -121,19 +121,21 @@ internal sealed class CommonsSource : IVideoSource
             using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new LibraryException(LibraryErrorKind.Http,
-                    $"Wikimedia Commons answered {(int)response.StatusCode}. Try again later.");
+                AppLog.Info($"Commons API answered {(int)response.StatusCode} {response.ReasonPhrase} for a request of {url.Length} characters.");
+                throw new LibraryException(LibraryErrorKind.Http, NetworkErrorText.DescribeStatus(response.StatusCode, "commons.wikimedia.org"));
             }
 
             return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
         {
-            throw new LibraryException(LibraryErrorKind.Network, "Could not reach Wikimedia Commons. Check the internet connection.", ex);
+            AppLog.Error("Commons API request failed:" + Environment.NewLine + NetworkErrorText.Technical(ex), ex);
+            throw new LibraryException(LibraryErrorKind.Network, NetworkErrorText.Describe(ex, "commons.wikimedia.org"), ex);
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new LibraryException(LibraryErrorKind.Network, "Wikimedia Commons took too long to answer.", ex);
+            AppLog.Error("Commons API request timed out", ex);
+            throw new LibraryException(LibraryErrorKind.Network, "commons.wikimedia.org did not answer within 60 seconds. The site may be blocked or the connection is very slow. Press 'Test connection' for details.", ex);
         }
     }
 

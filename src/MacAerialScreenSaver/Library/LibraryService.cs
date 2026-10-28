@@ -43,8 +43,7 @@ internal sealed class LibraryService
         var store = new LibraryStore(LibraryStore.DefaultFolder);
 
         // Timeout covers waiting for the server's answer, not the length of a download (which has its own stall check).
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", CommonsSource.UserAgent);
+        HttpClient http = NetClient.Create();
 
         var sources = new SourceRegistry(catalog, new IVideoSource[] { new CommonsSource(http), new DirectUrlSource(http) });
         return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds);
@@ -91,11 +90,15 @@ internal sealed class LibraryService
         }
     }
 
+    /// <summary>The reason the last refresh failed, in plain words, or null.</summary>
+    public string? LastRefreshError { get; private set; }
+
     /// <summary>Asks every source for the current size, resolution and licence of its items. Offline is not an error:
     /// the saved information stays on the cards and false is returned.</summary>
     public async Task<bool> RefreshInfoAsync(CancellationToken ct)
     {
         bool allReached = true;
+        LastRefreshError = null;
         foreach (var group in Items.GroupBy(i => _sources.For(i.Item)).Where(g => g.Key is not null))
         {
             IVideoSource source = group.Key!;
@@ -118,6 +121,7 @@ internal sealed class LibraryService
             catch (LibraryException ex)
             {
                 allReached = false;
+                LastRefreshError = ex.Message;
                 AppLog.Error("Could not refresh library information: " + ex.Message, ex);
             }
         }

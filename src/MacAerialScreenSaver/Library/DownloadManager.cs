@@ -176,11 +176,14 @@ internal sealed class DownloadManager
         }
         catch (HttpRequestException ex)
         {
-            throw new LibraryException(LibraryErrorKind.Network, "Could not reach the server. Check the internet connection and try again. Progress so far is kept.", ex);
+            string host = new Uri(video.DownloadUrl).Host;
+            AppLog.Error($"Video request to {host} failed:" + Environment.NewLine + NetworkErrorText.Technical(ex), ex);
+            throw new LibraryException(LibraryErrorKind.Network, NetworkErrorText.Describe(ex, host) + " Progress so far is kept.", ex);
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new LibraryException(LibraryErrorKind.Network, "The server took too long to answer. Try again.", ex);
+            AppLog.Error("Video request timed out", ex);
+            throw new LibraryException(LibraryErrorKind.Network, $"{new Uri(video.DownloadUrl).Host} did not start sending the video within 60 seconds. Try again; if it keeps happening press 'Test connection'.", ex);
         }
 
         using (response)
@@ -202,7 +205,8 @@ internal sealed class DownloadManager
             }
             else
             {
-                throw new LibraryException(LibraryErrorKind.Http, $"The server answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+                AppLog.Info($"Video request answered {(int)response.StatusCode} {response.ReasonPhrase} for {video.DownloadUrl}");
+                throw new LibraryException(LibraryErrorKind.Http, NetworkErrorText.DescribeStatus(response.StatusCode, new Uri(video.DownloadUrl).Host));
             }
 
             long total = video.SizeBytes > 0 ? video.SizeBytes : (response.Content.Headers.ContentLength ?? 0) + existing;
@@ -260,9 +264,11 @@ internal sealed class DownloadManager
 
                 await output.FlushAsync(ct).ConfigureAwait(false);
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex) when (ex is HttpRequestException or HttpIOException || (ex is IOException && ex.InnerException is System.Net.Sockets.SocketException))
             {
-                throw new LibraryException(LibraryErrorKind.Network, "The connection was lost during the download. Try again; progress so far is kept.", ex);
+                string host = new Uri(video.DownloadUrl).Host;
+                AppLog.Error($"Connection to {host} lost during the download:" + Environment.NewLine + NetworkErrorText.Technical(ex), ex);
+                throw new LibraryException(LibraryErrorKind.Network, "The connection was lost during the download. " + NetworkErrorText.Describe(ex, host) + " Progress so far is kept; press Download again to resume.", ex);
             }
             catch (IOException ex) when (ex.InnerException is not OperationCanceledException && !ct.IsCancellationRequested)
             {

@@ -65,4 +65,26 @@ public class LaunchOptionsTests
         Assert.Equal(LaunchMode.Preview, options.Mode);
         Assert.Equal(IntPtr.Zero, options.ParentWindow);
     }
+
+    [Fact]
+    public void ManualTestFlag_IsOnlySetForRunWithTest()
+    {
+        var test = LaunchOptions.Parse(new[] { "/s", "/test" });
+        Assert.Equal(LaunchMode.Run, test.Mode);
+        Assert.True(test.IsManualTest);
+
+        // Windows starts the saver with a bare /s: that is the real thing and must not look like a test.
+        Assert.False(LaunchOptions.Parse(new[] { "/s" }).IsManualTest);
+        Assert.False(LaunchOptions.Parse(new[] { "/c", "/test" }).IsManualTest);
+    }
+
+    [Fact]
+    public void DiagnoseAndSelfTest_TakeAnOptionalPath()
+    {
+        var d = LaunchOptions.Parse(new[] { "/diagnose", @"C:\out\report.txt" });
+        Assert.Equal(LaunchMode.Diagnose, d.Mode);
+        Assert.Equal(@"C:\out\report.txt", d.Extra);
+        Assert.Null(LaunchOptions.Parse(new[] { "/diagnose" }).Extra);
+        Assert.Equal(LaunchMode.SelfTest, LaunchOptions.Parse(new[] { "/selftest", "folder" }).Mode);
+    }
 }

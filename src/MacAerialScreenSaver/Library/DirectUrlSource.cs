@@ -44,7 +44,7 @@ internal sealed class DirectUrlSource : IVideoSource
         }
         catch (HttpRequestException ex)
         {
-            throw new LibraryException(LibraryErrorKind.Network, "Could not reach the server. Check the internet connection.", ex);
+            throw new LibraryException(LibraryErrorKind.Network, NetworkErrorText.Describe(ex, "the server"), ex);
         }
 
         return new ResolvedVideo(uri.ToString(), size, 0, 0, 0, license, "", author, uri.ToString(), "", mime);

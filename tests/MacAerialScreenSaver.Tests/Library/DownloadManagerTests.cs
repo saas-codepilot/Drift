@@ -239,6 +239,74 @@ public sealed class DownloadManagerTests : IDisposable
     {
         Assert.Equal(expected, LibraryStore.SafeFileStem(id));
     }
+
+    private sealed class FailingStream : Stream
+    {
+        private int _served;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_served >= 100_000)
+            {
+                throw new IOException("Unable to read data from the transport connection.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset));
+            }
+
+            int n = Math.Min(buffer.Length, 50_000);
+            _served += n;
+            return new ValueTask<int>(n);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ConnectionReset_MidDownload_IsANetworkErrorNotADiskError()
+    {
+        byte[] data = Helpers.Bytes(300_000);
+        var handler = new FakeHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new FailingStream()) });
+
+        LibraryException ex = await Assert.ThrowsAsync<LibraryException>(() => Manager(handler).DownloadAsync(
+            Helpers.Item(), new FakeSource(_ => Helpers.Video(data)), null, CancellationToken.None));
+
+        Assert.Equal(LibraryErrorKind.Network, ex.Kind);
+        Assert.Contains("connection was lost", ex.Message);
+        Assert.Contains("resume", ex.Message);
+        Assert.True(File.Exists(_store.PartPathFor("clip", ".webm")), "the partial file must be kept for resuming");
+    }
+
+    [Fact]
+    public async Task DnsFailure_OnTheVideoRequest_NamesDnsAndTheHost()
+    {
+        byte[] data = Helpers.Bytes(1000);
+        var handler = new FakeHandler(_ => throw new HttpRequestException("No such host is known.", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)));
+
+        LibraryException ex = await Assert.ThrowsAsync<LibraryException>(() => Manager(handler).DownloadAsync(
+            Helpers.Item(), new FakeSource(_ => Helpers.Video(data)), null, CancellationToken.None));
+
+        Assert.Equal(LibraryErrorKind.Network, ex.Kind);
+        Assert.Contains("DNS", ex.Message);
+    }
+
+    [Fact]
+    public async Task Forbidden_OnTheVideoRequest_ShowsTheStatusCode()
+    {
+        byte[] data = Helpers.Bytes(1000);
+        var handler = new FakeHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
+
+        LibraryException ex = await Assert.ThrowsAsync<LibraryException>(() => Manager(handler).DownloadAsync(
+            Helpers.Item(), new FakeSource(_ => Helpers.Video(data)), null, CancellationToken.None));
+
+        Assert.Equal(LibraryErrorKind.Http, ex.Kind);
+        Assert.Contains("403", ex.Message);
+    }
 }
 
 /// <summary>Progress&lt;T&gt; posts to another thread; the tests want the callback to run immediately.</summary>
@@ -247,4 +315,5 @@ internal sealed class SyncProgress<T> : IProgress<T>
     private readonly Action<T> _action;
     public SyncProgress(Action<T> action) => _action = action;
     public void Report(T value) => _action(value);
+
 }
