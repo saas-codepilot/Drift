@@ -39,7 +39,7 @@ internal sealed class DiagnosticsWindow : Window
         };
 
         _status = new TextBlock { Text = "Testing...", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-        _copy = new Button { Content = "Copy report", Padding = new Thickness(12, 4), IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
+        _copy = new Button { Content = "Copy report", Padding = new Thickness(12, 4, 12, 4), IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
         _copy.Click += (_, _) =>
         {
             try
