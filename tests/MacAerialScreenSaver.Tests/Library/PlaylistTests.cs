@@ -97,6 +97,20 @@ public sealed class PlaylistTests : IDisposable
         Assert.Empty(PlaylistBuilder.Build(off, store, catalog).Entries);
     }
 
+    [Fact]
+    public void MediaFormats_Problem_ExplainsWhyAFileCannotBeUsed()
+    {
+        Directory.CreateDirectory(_root);
+        string ok = Path.Combine(_root, "a.webm");
+        string bad = Path.Combine(_root, "a.txt");
+        File.WriteAllBytes(ok, new byte[] { 1 });
+        File.WriteAllBytes(bad, new byte[] { 1 });
+        Assert.Null(MediaFormats.Problem(ok));
+        Assert.Contains("not supported", MediaFormats.Problem(bad));
+        Assert.Contains("not found", MediaFormats.Problem(Path.Combine(_root, "none.mp4")));
+        Assert.Contains("No file", MediaFormats.Problem(null));
+    }
+
     [Theory]
     [InlineData("a.webm", true)]
     [InlineData("a.OGV", true)]

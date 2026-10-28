@@ -71,6 +71,14 @@ public sealed class LicenseAndCatalogTests
     }
 
     [Fact]
+    public void CatalogLoader_FindsTheCatalogEmbeddedInTheProgram()
+    {
+        Catalog c = CatalogLoader.Load();
+        Assert.True(c.Items.Count >= 10, "the embedded catalog.json is missing or empty");
+        Assert.NotNull(c.FindSource("commons"));
+    }
+
+    [Fact]
     public void ShippedCatalog_IsConsistent()
     {
         Catalog c = BuiltIn();

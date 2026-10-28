@@ -23,6 +23,27 @@ internal static class MediaFormats
     public static bool CanPlayWithWebEngine(string path) =>
         WebEngineExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Why a custom file cannot be played, or null when it looks fine.</summary>
+    public static string? Problem(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return "No file chosen.";
+        }
+
+        if (!File.Exists(path))
+        {
+            return "The file was not found. It may have been moved or deleted.";
+        }
+
+        if (!CanPlayWithMediaElement(path) && !CanPlayWithWebEngine(path))
+        {
+            return "This file type is not supported. Use MP4, M4V, MOV, WebM, OGV, MKV or WMV.";
+        }
+
+        return null;
+    }
+
     /// <summary>Filter text for the Open File dialog of the "My videos" tab.</summary>
     public static string OpenFileDialogFilter
     {
