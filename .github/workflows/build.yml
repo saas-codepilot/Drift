@@ -5,8 +5,8 @@ name: Build and test
 #   - the published app contains MacAerialScreenSaver.exe and the WebView2 files the playback trial needs
 #   - the app starts in preview mode (/p) and exits cleanly (a launch smoke test)
 #
-# What it does NOT check: fullscreen display, video playback, looping, exit-on-input, or anything
-# in the playback trial (MediaElement vs WebView2). A hosted CI runner has no real monitor, sound
+# What it does NOT check: fullscreen display, video playback, crossfades, real downloads from the video
+# source, exit-on-input, or the playback trial. A hosted CI runner has no real monitor, sound
 # device, or user input, so those must be tested by hand on a Windows PC (see the README).
 
 on:

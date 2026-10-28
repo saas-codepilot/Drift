@@ -1,0 +1,42 @@
+# Video sources, licences and attribution
+
+## Apple TV Aerial videos: not used
+
+Apple's Aerial videos are copyrighted by Apple. The investigation found no public Apple page that grants permission
+to download them for reuse outside Apple's own players. Community tools fetch them from Apple's servers, but that
+is not a stated permission, so this app **does not download, bundle or link to Apple's videos**. Personal use is
+not treated as a licence, and nothing here assumes one. If Apple publishes terms that allow it, a new source can be
+added (see below).
+
+## Built-in source: Wikimedia Commons
+
+Commons hosts freely licensed media. The app only downloads a file when its live licence (read from the Commons
+API at download time) is one of: public domain, CC0, CC BY, CC BY-SA. Anything else is refused with a message.
+The card shows the author and licence, and **Source page** opens the original file page.
+
+- Terms: <https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia>
+- Videos are downloaded from Wikimedia's servers on request. They are not part of this repository or the app.
+- CC BY / CC BY-SA require credit when you *share* the footage. Playing it on your own screen saver is personal
+  use; if you redistribute downloaded files, keep the author and licence from the file page.
+- Many Commons videos are WebM (VP9). Stock Windows 10 cannot play WebM with MediaElement, so the saver plays
+  the library with WebView2 (Chromium). That is why the WebView2 Runtime is needed for the library.
+
+### Known limits of the catalog
+
+- Commons has little high-resolution ocean footage, so Oceans is small. Space and drone/landscape footage are the
+  best covered.
+- The catalog (`src/MacAerialScreenSaver/Library/catalog.json`) lists titles only. Size, resolution, duration and
+  licence are read live (**Refresh sizes and info**). Some titles were chosen from category listings and were not
+  checked file by file: a title that does not resolve shows "not found on the source" and can be removed from the
+  catalog without affecting anything else.
+
+## Adding more sources
+
+1. **A Commons file**: add an item to `catalog.json` with `"sourceId": "commons"` and the file title.
+2. **Your own list**: put a `catalog.user.json` next to `settings.json` in `%AppData%\MacAerialScreenSaver\`
+   using the same format. Items from `kind: "direct"` sources need a direct URL you are permitted to use.
+3. **A new kind of source**: implement `IVideoSource` (`ResolveAsync` returns the download URL, size, resolution,
+   duration, licence and author) and register it in `SourceRegistry`. Downloads, progress, resume, verification,
+   offline storage and the UI need no changes.
+
+Downloaded videos live in `%AppData%\MacAerialScreenSaver\library\videos\`.

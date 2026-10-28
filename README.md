@@ -3,24 +3,47 @@
 A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
 Built with .NET 8 and WPF.
 
-## Status: Milestone 3 (playback engine trial)
+## Status: Milestone 4 (library, downloads, crossfade playback)
 
-**The screen saver itself is unchanged since Milestone 2.** It still plays your chosen local video with the
-WPF `MediaElement`. Milestone 3 only adds a **test tool** that shows the same video with two engines so we can
-choose the right engine with evidence before changing anything.
+What is new compared with Milestone 3:
+
+- **Video library** (Settings, Library tab): freely licensed footage in Space, Cities, Nature, Landscapes and Oceans.
+  Nothing is downloaded until you press **Download**. Each card shows resolution, duration, file size, source, author
+  and licence, with progress, cancel, resume and delete. Downloaded videos play offline.
+- **Your own videos** still work (My videos tab, several files at once).
+- **Crossfade playlist**: the next video is preloaded and fades in over the end of the current one (default 2 s,
+  adjustable, 0 = plain cut). This removes the visible restart jump. It is a dissolve between videos, not a
+  seamless loop: a single video repeats by dissolving into itself.
+- **Engine**: WebView2 (Chromium) plays the playlist; if WebView2 is missing or fails, the saver falls back to
+  MediaElement with plain cuts (WebM/OGV files are skipped there). `/s`, `/c`, `/p` and exit-on-input are kept.
+- **Apple Aerial videos are not used.** See [docs/SOURCES.md](docs/SOURCES.md) for the reasons, the source
+  terms and how to add more sources.
 
 ### What has been verified, and what has not
 
 | Item | Status |
 | --- | --- |
-| Solution builds, 131 unit tests pass, publish output contains the WebView2 files | Checked by GitHub Actions on every push |
-| Preview mode (`/p`) starts and exits cleanly | Checked by a CI smoke test |
-| Milestone 1 fullscreen window and exit-on-input | Tested by hand on a Windows PC |
-| Milestone 2 video playback | Tested by hand on a Windows PC (picture quality and looping were judged poor) |
-| The trial's web page (JavaScript) | Run once in headless Chromium on Linux with a generated clip. It posted the expected messages and had no errors. This is a logic check only, **not** a performance measurement. |
-| **The trial window on Windows (WebView2 start-up, both engines, fullscreen, numbers)** | **Not yet tested.** That is what the steps below are for. |
+| Logic: catalog, licence gate, downloader (progress, resume, cancel, size and SHA-1 check), offline store, playlist order, message parsing, settings | Unit tests. All 228 pass when compiled on Linux with a minimal xUnit stand-in; the same test files run in CI with real xUnit on Windows |
+| Crossfade page (dissolve, cut, skipping a broken file, input relay) | Run in headless Chromium on Linux with generated clips: smooth red to green to blue dissolve, no black frame, no page errors. **Not** a WebView2-on-Windows test |
+| Solution builds on Windows, publish output, `/p` smoke test | GitHub Actions (check the latest run on `main`) |
+| WPF windows, WebView2 start-up, real downloads from Wikimedia, fullscreen playback, exit-on-input, multi-monitor | **Not tested by me.** Needs your Windows PC. Steps below |
+| Whether every catalog title resolves on Commons | **Not checked**: the build environment cannot reach Commons. Titles that do not resolve show an error on their card |
 
-CI cannot judge picture quality, smoothness or looping: a hosted runner has no real monitor or graphics card.
+## Install and test on Windows
+
+1. On GitHub open **Actions**, open the latest green run on `main`, download the artifact **MacAerialScreenSaver-win**
+   and unzip it to a folder such as `C:\Tools\MacAerialScreenSaver` (keep all files together).
+2. You need the .NET 8 Desktop Runtime and the WebView2 Runtime (already on most Windows 10 PCs).
+3. Double-click `MacAerialScreenSaver.exe`. On the **Library** tab press **Download** on a small clip first
+   (for example "Night view of Chicago", about 6 MB) and wait for "Downloaded".
+4. Tick **Use in screen saver**, then press **Save and test**. You should see the video fullscreen on the main
+   monitor. Moving the mouse or pressing a key should exit it.
+5. Download a second clip, test again and watch the end of the first clip: it should dissolve into the next one.
+6. Turn on airplane mode and test again: downloaded videos must still play.
+7. Report anything odd and attach `%AppData%\MacAerialScreenSaver\app.log`.
+
+Using it as the Windows screen saver (rename to `.scr`, per-monitor scenes, idle watcher, `/p` preview) is
+still Milestone 9 below.
 
 ## Run the playback trial
 
@@ -110,10 +133,11 @@ dotnet run --project src/MacAerialScreenSaver -- /s        # runs the saver
 dotnet run --project src/MacAerialScreenSaver -- /trial    # opens the playback trial
 ```
 
-## Using the screen saver (unchanged since Milestone 2)
+## Using the screen saver
 
-- Run the exe with no arguments to open settings: choose a video, mute or volume, **Save** or **Save and test**.
-- `/s` plays the video fullscreen on every monitor, looping. A key press, click, scroll, touch or real mouse
+- Run the exe with no arguments to open settings: pick library videos and/or your own files, transition and
+  sound options, then **Save** or **Save and test**.
+- `/s` plays the playlist fullscreen on the main monitor (other monitors stay black unless "all monitors" is on). A key press, click, scroll, touch or real mouse
   movement exits (not during the first 0.6 seconds).
 - Missing files, unsupported types and playback failures show a message on screen and are written to the log.
 
@@ -126,7 +150,7 @@ dotnet run --project src/MacAerialScreenSaver -- /trial    # opens the playback 
 | `.wmv`, `.avi` | Work when Windows has the matching codec |
 | `.mkv` | Works when the video inside is a codec Windows supports (usually H.264) |
 
-Not supported: `.webm` and anything else not listed.
+`.webm` and `.ogv` play only through the WebView2 player (the library uses them); the MediaElement fallback skips them.
 
 ## Command-line arguments
 
@@ -141,15 +165,17 @@ Not supported: `.webm` and anything else not listed.
 ## Files the app creates
 
 - Settings: `%AppData%\MacAerialScreenSaver\settings.json`
+- Downloaded videos and their index: `%AppData%\MacAerialScreenSaver\library\`
+- Optional extra catalog: `%AppData%\MacAerialScreenSaver\catalog.user.json`
 - Log: `%AppData%\MacAerialScreenSaver\app.log` (trimmed automatically when it grows large)
-- WebView2 working data, created only by the trial: `%AppData%\MacAerialScreenSaver\webview2\`
+- WebView2 working data: `%AppData%\MacAerialScreenSaver\webview2\`
   (safe to delete)
 
 The trial never changes `settings.json`.
 
 ## Automated tests
 
-131 xUnit tests cover argument parsing, settings load/save (including damaged files), video file checks,
+About 230 xUnit tests cover the library (catalog, licence gate, resumable downloads, offline store, playlist order, player messages) and argument parsing, settings load/save (including damaged files), video file checks,
 playback error messages, and the trial's logic: frame timing and loop-gap analysis (with simulated frame data),
 scaling text, report text (it never prints a number it did not measure), codec guessing from file headers,
 and parsing of the messages the web page sends. They run in CI on every push. They do not test any video
@@ -161,18 +187,15 @@ actually playing.
 | --- | --- | --- |
 | 1 | Skeleton, fullscreen window, exit on input, settings store, CI | Done, tested by hand |
 | 2 | Play one local video fullscreen with clear errors | Done, tested by hand. Quality and looping judged poor |
-| 3 | Engine trial: MediaElement vs WebView2 | Code and unit tests done. **Awaiting your manual trial** |
-| 4 | Move the saver to the chosen engine; system-level exit-on-input; quality settings | Not started, needs your approval after the trial |
-| 5 | Continuous playback: playlists, preloading, crossfades | Not started |
-| 6 | Video catalog and offline cache (download, checksum, disk space, resume) | Not started |
-| 7 | Library screen with thumbnails and downloads | Not started |
-| 8 | Starter content, only with verified licences | Not started |
+| 3 | Engine trial: MediaElement vs WebView2 | Done. The saver now uses WebView2 (decided on codec support and crossfade needs; no trial numbers were available) |
+| 4-8 | Library, downloads, offline cache, crossfade playlist, starter content (Commons) | Code done, **awaiting your Windows test** |
 | 9 | `.scr` build and installer, `/p` preview, per-monitor scenes, idle watcher | Not started |
 
 ## Known limitations
 
-- The screen saver still loops with a visible restart gap, because it still uses MediaElement. This is what the
-  trial is meant to measure and then fix.
+- Crossfade needs WebView2. Without it the fallback plays one video after another with plain cuts.
+- Commons has little high-resolution ocean footage, so Oceans is small.
+- Most clips are not designed to loop: the dissolve hides the cut but is not a seamless loop.
 - LibVLCSharp is not part of the trial: it adds a roughly 138 MB native package and its WPF video control sits in
   a native window, which makes overlays and crossfades hard. It remains the fallback if WebView2 disappoints.
 - The trial reads files from the folder you choose through a local virtual address (`trial.local`) that only the
