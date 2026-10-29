@@ -130,7 +130,7 @@ function startFront(s) {
     s.v.style.zIndex = ++zCounter;
     s.v.style.transition = fadeIn > 0 ? 'opacity ' + fadeIn + 's linear' : 'none';
     s.v.style.opacity = 1;
-    hostPost({ type: 'playing', id: s.item.id });
+    hostPost({ type: 'playing', id: s.item.id, w: s.v.videoWidth || 0, h: s.v.videoHeight || 0 });
     showCredit(s.item);
     requestStandby();
   });
@@ -188,7 +188,7 @@ function finishSwap(out, inc, fs, startupMs) {
   fading = false;
   crossfades++;
   if (crossfades <= 2) log('crossfade #' + crossfades + ' done: fade ' + fs.toFixed(2) + 's, next video started ' + Math.round(startupMs) + ' ms after the request');
-  hostPost({ type: 'playing', id: inc.item.id });
+  hostPost({ type: 'playing', id: inc.item.id, w: inc.v.videoWidth || 0, h: inc.v.videoHeight || 0 });
   showCredit(inc.item);
   requestStandby();
 }

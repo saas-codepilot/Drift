@@ -28,7 +28,8 @@ internal sealed class DiagnosticsResult
 /// </summary>
 internal static class NetworkDiagnostics
 {
-    private const string ControlUrl = "https://www.msftconnecttest.com/connecttest.txt";
+    // The same plain-HTTP address Windows itself uses to decide whether you are online (https://www.* has a name mismatch).
+    private const string ControlUrl = "http://www.msftconnecttest.com/connecttest.txt";
     private static readonly string[] Hosts = { "commons.wikimedia.org", "upload.wikimedia.org" };
 
     public static async Task<DiagnosticsResult> RunAsync(string sampleTitle, Action<string>? live, CancellationToken ct)

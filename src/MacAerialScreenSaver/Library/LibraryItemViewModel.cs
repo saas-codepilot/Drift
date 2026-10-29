@@ -163,10 +163,15 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
                 return "";
             }
 
-            string label = new ResolvedVideo("", 0, Width, Height, 0, "", "", "", "", "", "").QualityLabel;
+            string label = ResolvedVideo.QualityOf(Width, Height);
             return label.Length > 0 ? $"{label} ({Width}x{Height})" : $"{Width}x{Height}";
         }
     }
+
+    /// <summary>Warning about low-resolution or portrait source files; empty when the file is fine.</summary>
+    public string QualityNote => ResolvedVideo.QualityNoteOf(Width, Height);
+
+    public bool HasQualityNote => QualityNote.Length > 0;
 
     public string DurationText => FormatDuration(Duration);
 
@@ -266,7 +271,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     }
 
     private void ChangedDetails() =>
-        Changed(nameof(ResolutionText), nameof(DurationText), nameof(SizeText), nameof(LicenseText), nameof(DetailsText), nameof(PageUrl), nameof(HasPageUrl), nameof(SourceLine), nameof(StatusText));
+        Changed(nameof(ResolutionText), nameof(QualityNote), nameof(HasQualityNote), nameof(DurationText), nameof(SizeText), nameof(LicenseText), nameof(DetailsText), nameof(PageUrl), nameof(HasPageUrl), nameof(SourceLine), nameof(StatusText));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

@@ -255,6 +255,7 @@ public partial class ScreenSaverWindow : Window
             case PlayingMessage playing:
                 StopOpenTimer();
                 _playlist.ReportPlaying(playing.Id);
+                AppLog.Info($"[{_label}] Now playing '{_playlist.Find(playing.Id)?.Title}': the player decodes it at {playing.Width}x{playing.Height}.");
                 if (!_firstPlayingLogged)
                 {
                     _firstPlayingLogged = true;

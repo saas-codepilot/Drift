@@ -67,16 +67,16 @@ public class LiveTests
 
         var sb = new StringBuilder();
         sb.AppendLine($"{found.Count} of {items.Count} catalogue items resolved at the source.");
-        sb.AppendLine("id | category | resolution | size | duration | licence | allowed | file url | title");
+        sb.AppendLine("id | category | resolution | size | duration | licence | type");
         foreach (CatalogItem item in items)
         {
             if (found.TryGetValue(item.Id, out ResolvedVideo? v))
             {
-                sb.AppendLine($"{item.Id} | {item.Category} | {v.Width}x{v.Height} | {v.SizeBytes:N0} | {v.DurationSeconds:0}s | {v.LicenseName} | {(v.LicenseAllowed ? "yes" : "NO")} | {v.DownloadUrl} | {item.Title}");
+                sb.AppendLine($"{item.Id} | {item.Category} | {v.Width}x{v.Height} | {v.SizeBytes / 1048576.0:0.0} MB | {v.DurationSeconds:0}s | {v.LicenseName}{(v.LicenseAllowed ? "" : " (NOT ALLOWED)")} | {Path.GetExtension(new Uri(v.DownloadUrl).AbsolutePath)}");
             }
             else
             {
-                sb.AppendLine($"{item.Id} | {item.Category} | NOT FOUND | | | | | tried {string.Join(" or ", CommonsSource.CandidateTitles(item.SourceKey))} | {item.Title}");
+                sb.AppendLine($"{item.Id} | {item.Category} | NOT FOUND | tried {CommonsSource.CandidateTitles(item.SourceKey).First()}");
             }
         }
 

@@ -48,9 +48,39 @@ internal sealed record ResolvedVideo(
     [JsonIgnore]
     public string ResolutionText => Width > 0 && Height > 0 ? $"{Width}x{Height}" : "";
 
-    /// <summary>"4K", "1080p", "720p" or an empty string.</summary>
+    /// <summary>
+    /// "4K", "1080p", "720p", "Low resolution" or an empty string. Judged from the real pixel size reported by the
+    /// source (the longer side, so portrait and wide-screen clips are not mislabelled). Never from the title.
+    /// </summary>
     [JsonIgnore]
-    public string QualityLabel => Width >= 3400 ? "4K" : Width >= 1900 ? "1080p" : Width >= 1200 ? "720p" : Width > 0 ? "SD" : "";
+    public string QualityLabel => QualityOf(Width, Height);
+
+    public static string QualityOf(int width, int height)
+    {
+        int longSide = Math.Max(width, height);
+        return longSide >= 3400 ? "4K" : longSide >= 1900 ? "1080p" : longSide >= 1200 ? "720p" : longSide > 0 ? "Low resolution" : "";
+    }
+
+    /// <summary>A plain warning when the file itself is low resolution or portrait, or an empty string.</summary>
+    public static string QualityNoteOf(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return "";
+        }
+
+        if (Math.Max(width, height) < 1200)
+        {
+            return $"This file is only {width}x{height}. On a full screen it will look soft; it is shown at its real size, not enlarged and relabelled as HD.";
+        }
+
+        if (height > width)
+        {
+            return "Portrait video: it will show black bars (or be cropped heavily with 'Fill the screen').";
+        }
+
+        return "";
+    }
 }
 
 internal enum LibraryErrorKind

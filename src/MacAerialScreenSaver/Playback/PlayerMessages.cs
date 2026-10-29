@@ -9,7 +9,8 @@ internal abstract record PlayerMessage;
 internal sealed record NeedMessage(string Purpose) : PlayerMessage;
 
 /// <summary>A video is now visible and playing.</summary>
-internal sealed record PlayingMessage(string Id) : PlayerMessage;
+/// <summary>Width and Height are the real decoded size of the video as the browser reports it (0 when unknown).</summary>
+internal sealed record PlayingMessage(string Id, int Width = 0, int Height = 0) : PlayerMessage;
 
 internal sealed record ItemErrorMessage(string Id, int Code, string Text) : PlayerMessage;
 
@@ -42,7 +43,7 @@ internal static class PlayerMessageParser
             return type switch
             {
                 "need" => new NeedMessage(Str(root, "purpose") == "standby" ? "standby" : "front"),
-                "playing" => Str(root, "id") is string id ? new PlayingMessage(id) : null,
+                "playing" => Str(root, "id") is string id ? new PlayingMessage(id, Int(root, "w"), Int(root, "h")) : null,
                 "itemError" => new ItemErrorMessage(Str(root, "id") ?? "", Int(root, "code"), Str(root, "text") ?? "unknown error"),
                 "input" => new InputMessage(Str(root, "kind") ?? "unknown"),
                 "log" => new LogMessage(Str(root, "text") ?? ""),
