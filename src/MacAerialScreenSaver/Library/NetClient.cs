@@ -41,7 +41,21 @@ internal static class NetClient
 
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken).ConfigureAwait(false);
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain)
+        {
+            // The PC's DNS cannot resolve this name. Try DNS-over-HTTPS before giving up.
+            addresses = await DohResolver.Shared.ResolveAsync(context.DnsEndPoint.Host, cancellationToken).ConfigureAwait(false);
+            if (addresses.Length == 0)
+            {
+                throw;
+            }
+        }
+
         Exception? last = null;
         foreach (IPAddress address in Order(addresses))
         {

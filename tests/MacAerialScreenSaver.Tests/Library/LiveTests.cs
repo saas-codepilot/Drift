@@ -48,6 +48,21 @@ public class LiveTests
 
     [Fact]
     [Trait("Category", "Live")]
+    public async Task DnsOverHttps_Fallback_ResolvesWikimediaHosts()
+    {
+        var sb = new StringBuilder();
+        foreach (string host in new[] { "commons.wikimedia.org", "upload.wikimedia.org" })
+        {
+            System.Net.IPAddress[] ips = await DohResolver.Shared.ResolveAsync(host, CancellationToken.None);
+            sb.AppendLine($"{host}: {string.Join(", ", ips.Select(i => i.ToString()))}");
+            Assert.NotEmpty(ips);
+        }
+
+        Report("7-doh.txt", sb.ToString());
+    }
+
+    [Fact]
+    [Trait("Category", "Live")]
     public async Task Catalog_EveryItemIsResolvedAgainstTheRealSource()
     {
         Catalog catalog = CatalogLoader.Load();

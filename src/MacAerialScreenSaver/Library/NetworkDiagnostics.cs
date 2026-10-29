@@ -157,12 +157,20 @@ internal static class NetworkDiagnostics
         try
         {
             addresses = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
-            line($"  [OK]   DNS: {string.Join(", ", addresses.Select(a => a.ToString()))} ({clock.ElapsedMilliseconds} ms)");
+            line($"  [OK]   DNS (this PC): {string.Join(", ", addresses.Select(a => a.ToString()))} ({clock.ElapsedMilliseconds} ms)");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            line($"  [FAIL] DNS lookup: {NetworkErrorText.Technical(ex)}");
-            return false;
+            line($"  [FAIL] DNS lookup (this PC's DNS): {NetworkErrorText.Technical(ex)}");
+            clock.Restart();
+            addresses = await DohResolver.Shared.ResolveAsync(host, ct).ConfigureAwait(false);
+            if (addresses.Length == 0)
+            {
+                line("  [FAIL] DNS-over-HTTPS fallback (1.1.1.1, 8.8.8.8) also gave no address.");
+                return false;
+            }
+
+            line($"  [OK]   DNS-over-HTTPS fallback: {string.Join(", ", addresses.Select(a => a.ToString()))} ({clock.ElapsedMilliseconds} ms). The app uses this automatically when the PC's DNS fails.");
         }
 
         IPAddress? connected = null;
