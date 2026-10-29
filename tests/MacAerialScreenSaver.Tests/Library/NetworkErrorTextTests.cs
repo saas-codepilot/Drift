@@ -76,5 +76,9 @@ public class NetworkErrorTextTests
         Assert.Contains("API request failed", NetworkDiagnostics.Verdict(true, false, false, null, false));
         Assert.Contains("video file host failed", NetworkDiagnostics.Verdict(true, false, true, video, false));
         Assert.Contains("Everything works", NetworkDiagnostics.Verdict(true, false, true, video, true));
+        string snap = NetworkDiagnostics.Verdict(true, false, false, video, true, usedSnapshot: true);
+        Assert.Contains("cannot be reached", snap);
+        Assert.Contains("should work", snap);
+        Assert.Contains("video file host failed", NetworkDiagnostics.Verdict(true, false, true, video, false));
     }
 }

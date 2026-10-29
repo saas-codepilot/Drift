@@ -20,6 +20,13 @@ internal interface IVideoSource
     Task<IReadOnlyDictionary<string, ResolvedVideo>> ResolveManyAsync(IReadOnlyList<CatalogItem> items, CancellationToken cancellationToken);
 }
 
+/// <summary>Optional: a source that can tell the user how it got its answer (for example "using saved information").</summary>
+internal interface ISourceStatus
+{
+    /// <summary>A plain sentence about the last request, or null when everything is normal.</summary>
+    string? StatusNote { get; }
+}
+
 /// <summary>Finds the <see cref="IVideoSource"/> for a catalog item.</summary>
 internal sealed class SourceRegistry
 {

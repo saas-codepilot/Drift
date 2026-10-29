@@ -91,10 +91,23 @@ internal static class NetworkDiagnostics
             }
         }
 
-        // 4. The real file host.
+        // 4. The real file host. If the API could not be used, test the file host with the built-in snapshot's URL:
+        // that is exactly what the app does in that situation.
         bool fileOk = false;
+        bool usedSnapshot = false;
         Line("");
         Line("Step 4: video file host (HEAD, then the first 1 KB)");
+        if (video is null && !api.Ok)
+        {
+            ResolvedSnapshot? snapshot = ResolvedSnapshot.LoadEmbedded();
+            video = snapshot?.Items.Values.FirstOrDefault();
+            usedSnapshot = video is not null;
+            if (usedSnapshot)
+            {
+                Line($"  The API step failed, so the built-in catalogue information (checked {snapshot!.GeneratedUtc}) is used: {video!.DownloadUrl}");
+            }
+        }
+
         if (video is null)
         {
             Line("  Skipped: no file URL from step 3.");
@@ -106,22 +119,28 @@ internal static class NetworkDiagnostics
             fileOk = head.Ok && range.Ok;
         }
 
-        string verdict = Verdict(internetOk, anyHostBroken, api.Ok, video, fileOk);
+        string verdict = Verdict(internetOk, anyHostBroken, api.Ok, video, fileOk, usedSnapshot);
         Line("");
         Line("Result: " + verdict);
         return new DiagnosticsResult
         {
             Report = sb.ToString(),
             InternetOk = internetOk,
-            ApiOk = api.Ok && video is not null,
+            ApiOk = (api.Ok && video is not null) || (usedSnapshot && fileOk),
             FileOk = fileOk,
             Video = video,
             Verdict = verdict,
         };
     }
 
-    internal static string Verdict(bool internetOk, bool anyHostBroken, bool apiOk, ResolvedVideo? video, bool fileOk)
+    internal static string Verdict(bool internetOk, bool anyHostBroken, bool apiOk, ResolvedVideo? video, bool fileOk, bool usedSnapshot = false)
     {
+        if (!apiOk && usedSnapshot && fileOk)
+        {
+            return "The Wikimedia API host (commons.wikimedia.org) cannot be reached on this network, but the video server (upload.wikimedia.org) works. " +
+                   "Downloads will use the information built into this program and go straight to the video server, so they should work.";
+        }
+
         if (!internetOk && anyHostBroken)
         {
             return "The control site and Wikimedia both failed. This PC seems to have no working internet connection (or a proxy/VPN is blocking everything).";

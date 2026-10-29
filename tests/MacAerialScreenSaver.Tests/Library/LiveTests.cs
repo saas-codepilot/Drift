@@ -204,6 +204,45 @@ public class LiveTests
         }
     }
 
+    private sealed class BlockApiHost : DelegatingHandler
+    {
+        public BlockApiHost(HttpMessageHandler inner) : base(inner) { }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.RequestUri!.Host == "commons.wikimedia.org"
+                ? throw new HttpRequestException("simulated block", new System.IO.IOException("reset", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset)))
+                : base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>Simulates the user's network: the API host commons.wikimedia.org is blocked, the video server works.</summary>
+    [Fact]
+    [Trait("Category", "Live")]
+    public async Task Download_WhenTheApiHostIsBlocked_UsesTheBuiltInSnapshotAndTheRealVideoServer()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mas-live-snap-" + Guid.NewGuid().ToString("N"));
+        var log = new StringBuilder();
+        try
+        {
+            using HttpClient http = NetClient.Create(new BlockApiHost(NetClient.CreateHandler()));
+            ResolvedSnapshot snapshot = ResolvedSnapshot.LoadEmbedded()!;
+            var source = new CommonsSource(http, snapshot);
+            Catalog catalog = CatalogLoader.Load();
+            CatalogItem item = catalog.Items.Where(i => snapshot.Items.ContainsKey(i.Id)).OrderBy(i => snapshot.Items[i.Id].SizeBytes).First();
+
+            var store = new LibraryStore(root);
+            StoredVideo v = await new DownloadManager(http, store).DownloadAsync(item, source, null, CancellationToken.None);
+
+            log.AppendLine($"API host blocked (simulated). '{item.Title}' downloaded from the snapshot URL: {v.SizeBytes:N0} bytes, {v.Width}x{v.Height}, sha1 verified: {!string.IsNullOrEmpty(v.Sha1)}.");
+            log.AppendLine("Status note shown to the user: " + source.StatusNote);
+            Assert.Equal(snapshot.Items[item.Id].SizeBytes, new FileInfo(store.PathOf(item.Id)!).Length);
+            Assert.NotNull(source.StatusNote);
+        }
+        finally
+        {
+            Report("8-snapshot-download.txt", log.ToString());
+        }
+    }
+
     private static void AssertGrowing(List<DownloadProgress> reports)
     {
         long last = -1;

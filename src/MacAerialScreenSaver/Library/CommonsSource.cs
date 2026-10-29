@@ -12,7 +12,7 @@ namespace MacAerialScreenSaver.Library;
 /// resolution, length, checksum and licence of each file, so nothing here is hard coded or guessed.
 /// Wikimedia asks API clients to send a descriptive User-Agent; see <see cref="UserAgent"/>.
 /// </summary>
-internal sealed class CommonsSource : IVideoSource
+internal sealed class CommonsSource : IVideoSource, ISourceStatus
 {
     public const string UserAgent =
         "MacAerialScreenSaver/0.5 (personal-use Windows screen saver; https://github.com/saas-codepilot/MacAerialScreenSaver)";
@@ -23,7 +23,16 @@ internal sealed class CommonsSource : IVideoSource
 
     private readonly HttpClient _http;
 
-    public CommonsSource(HttpClient http) => _http = http;
+    private readonly ResolvedSnapshot? _snapshot;
+    private DateTime _apiDownUntil = DateTime.MinValue;
+
+    public CommonsSource(HttpClient http, ResolvedSnapshot? snapshot = null)
+    {
+        _http = http;
+        _snapshot = snapshot;
+    }
+
+    public string? StatusNote { get; private set; }
 
     public string Kind => "commons";
 
@@ -42,13 +51,30 @@ internal sealed class CommonsSource : IVideoSource
     public async Task<IReadOnlyDictionary<string, ResolvedVideo>> ResolveManyAsync(IReadOnlyList<CatalogItem> items, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, ResolvedVideo>(StringComparer.OrdinalIgnoreCase);
+        StatusNote = null;
+
+        // If the API host was unreachable a moment ago, do not wait for it again on every item.
+        if (_snapshot is not null && DateTime.UtcNow < _apiDownUntil)
+        {
+            return FromSnapshot(items, "commons.wikimedia.org was unreachable a moment ago");
+        }
 
         // The API takes up to 50 titles per request.
         foreach (CatalogItem[] chunk in Chunk(items, 12))
         {
             var titles = chunk.SelectMany(i => CandidateTitles(i.SourceKey)).Distinct().ToList();
             string url = BuildUrl(titles);
-            string json = await GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
+            string json;
+            try
+            {
+                json = await GetJsonAsync(url, cancellationToken).ConfigureAwait(false);
+            }
+            catch (LibraryException ex) when (_snapshot is not null && ex.Kind is LibraryErrorKind.Network or LibraryErrorKind.Http)
+            {
+                _apiDownUntil = DateTime.UtcNow.AddSeconds(90);
+                AppLog.Info("The Commons API could not be used (" + ex.Message + ") - using the built-in catalogue snapshot instead.");
+                return FromSnapshot(items, ex.Message);
+            }
 
             Dictionary<string, ResolvedVideo> byTitle = ParseResponse(json);
             foreach (CatalogItem item in chunk)
@@ -64,6 +90,23 @@ internal sealed class CommonsSource : IVideoSource
             }
         }
 
+        return result;
+    }
+
+    /// <summary>Answers from the snapshot made by CI. The caller is told why, so the UI can say so.</summary>
+    private IReadOnlyDictionary<string, ResolvedVideo> FromSnapshot(IReadOnlyList<CatalogItem> items, string reason)
+    {
+        var result = new Dictionary<string, ResolvedVideo>(StringComparer.OrdinalIgnoreCase);
+        foreach (CatalogItem item in items)
+        {
+            if (_snapshot!.Items.TryGetValue(item.Id, out ResolvedVideo? v))
+            {
+                result[item.Id] = v;
+            }
+        }
+
+        StatusNote = $"Could not reach the Wikimedia API ({reason}). Showing the information saved in this program (checked {_snapshot!.GeneratedUtc}); " +
+                     "downloads go straight to upload.wikimedia.org and are checked against the saved size and checksum.";
         return result;
     }
 

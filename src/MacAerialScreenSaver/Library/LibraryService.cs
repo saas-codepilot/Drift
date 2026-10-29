@@ -45,7 +45,7 @@ internal sealed class LibraryService
         // Timeout covers waiting for the server's answer, not the length of a download (which has its own stall check).
         HttpClient http = NetClient.Create();
 
-        var sources = new SourceRegistry(catalog, new IVideoSource[] { new CommonsSource(http), new DirectUrlSource(http) });
+        var sources = new SourceRegistry(catalog, new IVideoSource[] { new CommonsSource(http, ResolvedSnapshot.LoadEmbedded()), new DirectUrlSource(http) });
         return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds);
     }
 
@@ -93,18 +93,27 @@ internal sealed class LibraryService
     /// <summary>The reason the last refresh failed, in plain words, or null.</summary>
     public string? LastRefreshError { get; private set; }
 
+    /// <summary>Set when a source answered from saved information instead of live (for example the API host is blocked).</summary>
+    public string? LastRefreshNote { get; private set; }
+
     /// <summary>Asks every source for the current size, resolution and licence of its items. Offline is not an error:
     /// the saved information stays on the cards and false is returned.</summary>
     public async Task<bool> RefreshInfoAsync(CancellationToken ct)
     {
         bool allReached = true;
         LastRefreshError = null;
+        LastRefreshNote = null;
         foreach (var group in Items.GroupBy(i => _sources.For(i.Item)).Where(g => g.Key is not null))
         {
             IVideoSource source = group.Key!;
             try
             {
                 var found = await source.ResolveManyAsync(group.Select(g => g.Item).ToList(), ct);
+                if (source is ISourceStatus { StatusNote: { } note })
+                {
+                    LastRefreshNote = note;
+                }
+
                 _store.SaveMetadata(found);
                 foreach (LibraryItemViewModel vm in group)
                 {

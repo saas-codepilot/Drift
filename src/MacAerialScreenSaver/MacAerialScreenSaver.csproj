@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- The built-in video library list (titles, sources, keys). No video files are embedded. -->
     <EmbeddedResource Include="Library\catalog.json" LogicalName="catalog.json" />
+    <!-- Real URLs, sizes, SHA-1 and licences of the catalogue, written by CI from the live Wikimedia API. -->
+    <EmbeddedResource Include="Library\catalog.resolved.json" LogicalName="catalog.resolved.json" />
   </ItemGroup>
 
   <ItemGroup>

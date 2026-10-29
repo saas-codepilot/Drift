@@ -17,9 +17,18 @@ internal static class NetClient
 {
     public static readonly TimeSpan PerAddressTimeout = TimeSpan.FromSeconds(10);
 
-    public static HttpClient Create(TimeSpan? requestTimeout = null, bool followRedirects = true)
+    public static HttpClient Create(TimeSpan? requestTimeout = null, bool followRedirects = true) =>
+        Create(CreateHandler(followRedirects), requestTimeout);
+
+    internal static HttpClient Create(HttpMessageHandler handler, TimeSpan? requestTimeout = null)
     {
-        var handler = new SocketsHttpHandler
+        var http = new HttpClient(handler, disposeHandler: true) { Timeout = requestTimeout ?? TimeSpan.FromSeconds(60) };
+        http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", CommonsSource.UserAgent);
+        return http;
+    }
+
+    internal static SocketsHttpHandler CreateHandler(bool followRedirects = true) =>
+        new()
         {
             UseProxy = true,
             AllowAutoRedirect = followRedirects,
@@ -29,11 +38,6 @@ internal static class NetClient
             ConnectTimeout = TimeSpan.FromSeconds(30),
             ConnectCallback = ConnectAsync,
         };
-
-        var http = new HttpClient(handler, disposeHandler: true) { Timeout = requestTimeout ?? TimeSpan.FromSeconds(60) };
-        http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", CommonsSource.UserAgent);
-        return http;
-    }
 
     /// <summary>Addresses in the order they are tried: IPv4 first, then IPv6.</summary>
     internal static IEnumerable<IPAddress> Order(IEnumerable<IPAddress> addresses) =>

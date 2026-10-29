@@ -99,7 +99,9 @@ public partial class SettingsWindow : Window
         try
         {
             bool reached = await _library.RefreshInfoAsync(_refreshCts.Token);
-            RefreshNote.Text = reached
+            RefreshNote.Text = reached && _library.LastRefreshNote is { } saved
+                ? saved
+                : reached
                 ? "Information is up to date."
                 : "Could not get information from the source: " + _library.LastRefreshError + " (Saved information is shown; downloaded videos still play.)";
         }
