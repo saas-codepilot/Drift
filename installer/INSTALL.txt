@@ -1,0 +1,34 @@
+MacAerialScreenSaver - install and test on Windows 10 (64-bit)
+
+What is in this folder
+  MacAerialScreenSaver.scr   the screen saver (single file)
+  MacAerialScreenSaver.exe   the same program; double-click to open the settings
+  Install-ScreenSaver.ps1    registers it with Windows
+  Uninstall-ScreenSaver.ps1  removes it
+
+Requirements: .NET 8 Desktop Runtime (x64) and the WebView2 Runtime (already on most Windows 10 PCs).
+
+A. Set up videos (settings window)
+  1. Double-click MacAerialScreenSaver.exe.
+  2. Library tab: press Download on a clip and wait for "Downloaded". If it fails, the card shows the reason;
+     press "Test connection" for a step-by-step report (saved to %AppData%\MacAerialScreenSaver\diagnostics.txt).
+  3. Tick "Use in screen saver". Press "Save and test" to try it right now (this is a TEST run, not Windows' own start).
+
+B. Make Windows start it by itself
+  Easiest: Settings window > "Windows screen saver" tab > "Install as my Windows screen saver".
+  Or: right-click Start > Windows PowerShell, then
+      cd to this folder
+      powershell -ExecutionPolicy Bypass -File .\Install-ScreenSaver.ps1 -Minutes 2
+  (add -System in an administrator PowerShell so it also appears in Windows' own Screen Saver Settings list)
+
+C. Check it really works (do not skip: this is the part nobody but your PC can confirm)
+  1. Open the Windows dialog: press Win+R, type  control desk.cpl,,1  and press Enter.
+     Press Preview: the screen should show the video; moving the mouse or pressing a key must end it.
+  2. Set the wait to 1 or 2 minutes, close the dialog, and leave the PC alone without touching mouse or keyboard.
+     The video should start by itself. (Playing a video or a presentation can stop Windows from starting it.)
+  3. Open %AppData%\MacAerialScreenSaver\app.log. A start by Windows says
+       "Started in screen saver mode (from Windows after the idle time, or from a command line with /s)"
+     while "Save and test" says "... as a manual TEST from the settings window".
+  4. With two monitors the video plays on the main one and the other stays black (change on the Playback tab).
+
+Undo: Uninstall-ScreenSaver.ps1, or the Remove button on the "Windows screen saver" tab.

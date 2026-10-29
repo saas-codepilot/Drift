@@ -46,24 +46,6 @@ jobs:
           dotnet test tests/MacAerialScreenSaver.Tests/MacAerialScreenSaver.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath (Join-Path $env:MAS_LIVE_DIR "0-testlog.txt")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Live test - show reports
-        if: always()
-        shell: pwsh
-        env:
-          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
-        run: |
-          if (Test-Path $env:MAS_LIVE_DIR) {
-            foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -File | Where-Object { $_.Name -match '^[0-9]-.*\.txt$' } | Sort-Object Name)) {
-              $text = Get-Content $f.FullName -Raw
-              if ($text.Length -gt 30000) { $text = $text.Substring($text.Length - 30000) }
-              Write-Host $text
-              $enc = $text -replace '%','%25' -replace "`r",'%0D' -replace "`n",'%0A'
-              Write-Host "::notice title=LIVE $($f.Name)::$enc"
-            }
-          } else {
-            Write-Host "::warning title=LIVE::no live reports were written"
-          }
-
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,8 +91,98 @@ jobs:
           }
           Write-Host "Preview mode exited cleanly (exit code 0)."
 
+      # ---- The deliverable: one file that works as the Windows screen saver ----
+      - name: Publish single-file screen saver (win-x64)
+        run: dotnet publish src/MacAerialScreenSaver/MacAerialScreenSaver.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o scr-publish
+
+      - name: Assemble the download folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $exe = "scr-publish/MacAerialScreenSaver.exe"
+          if (-not (Test-Path $exe)) { throw "single-file MacAerialScreenSaver.exe is missing" }
+          Copy-Item $exe dist/MacAerialScreenSaver.exe
+          Copy-Item $exe dist/MacAerialScreenSaver.scr
+          Copy-Item installer/* dist/
+          Get-ChildItem scr-publish | Select-Object Name, Length
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Smoke test - the .scr starts in /p mode and exits cleanly
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Join-Path $PWD "dist/MacAerialScreenSaver.scr") -ArgumentList "/p", "0" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "the .scr did not exit within 30 seconds in /p mode" }
+          if ($p.ExitCode -ne 0) { throw "the .scr exited with code $($p.ExitCode) in /p mode" }
+          Write-Host "The single-file .scr started and exited cleanly in /p mode."
+
+      - name: Install script - registers the .scr with Windows, then uninstalls
+        id: installtest
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $key = "HKCU:\Control Panel\Desktop"
+          $before = Get-ItemProperty -Path $key
+          ./dist/Install-ScreenSaver.ps1 -Minutes 7
+          $now = Get-ItemProperty -Path $key
+          $report = @()
+          $report += "SCRNSAVE.EXE = $($now.'SCRNSAVE.EXE')"
+          $report += "ScreenSaveActive = $($now.ScreenSaveActive)"
+          $report += "ScreenSaveTimeOut = $($now.ScreenSaveTimeOut)"
+          $report += "file exists: $(Test-Path $now.'SCRNSAVE.EXE')"
+          if ($now.ScreenSaveTimeOut -ne "420" -or $now.ScreenSaveActive -ne "1" -or -not (Test-Path $now.'SCRNSAVE.EXE')) { $report += "FAIL"; $failed = $true }
+          # The installed copy must itself start and exit in /p mode.
+          $p = Start-Process -FilePath $now.'SCRNSAVE.EXE' -ArgumentList "/p","0" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); $report += "installed copy did not exit in /p mode"; $failed = $true } else { $report += "installed copy exit code in /p mode: $($p.ExitCode)"; if ($p.ExitCode -ne 0) { $failed = $true } }
+          ./dist/Uninstall-ScreenSaver.ps1
+          $after = Get-ItemProperty -Path $key
+          $report += "after uninstall SCRNSAVE.EXE = '$($after.'SCRNSAVE.EXE')'"
+          if ($after.'SCRNSAVE.EXE') { $failed = $true }
+          if ($failed) { $report += "RESULT: FAIL" } else { $report += "RESULT: PASS" }
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\mas-live" | Out-Null
+          $report | Set-Content "$env:RUNNER_TEMP\mas-live\5-install-script.txt"
+          if ($failed) { exit 1 }
+
+      - name: Self-test - real WebView2 playback and crossfade of downloaded clips, from the .scr
+        id: selftest
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          $list = Join-Path $env:MAS_LIVE_DIR "clips\paths.txt"
+          if (-not (Test-Path $list)) { throw "no downloaded clips from the live test" }
+          $p = Start-Process -FilePath (Join-Path $PWD "dist/MacAerialScreenSaver.scr") -ArgumentList "/selftest", "`"$list`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); Write-Host "self-test process had to be killed" }
+          $result = "$list.result.txt"
+          $text = if (Test-Path $result) { Get-Content $result -Raw } else { "no result file was written (exit code $($p.ExitCode))" }
+          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          $tail = if (Test-Path $log) { (Get-Content $log -Tail 60) -join "`n" } else { "no app.log" }
+          "$text`n--- app.log (tail) ---`n$tail" | Set-Content (Join-Path $env:MAS_LIVE_DIR "4-selftest.txt")
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Show live reports
+        if: always()
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          if (Test-Path $env:MAS_LIVE_DIR) {
+            foreach ($f in (Get-ChildItem $env:MAS_LIVE_DIR -File | Where-Object { $_.Name -match '^[0-9]-.*\.txt$' } | Sort-Object Name)) {
+              $text = Get-Content $f.FullName -Raw
+              if ($text.Length -gt 30000) { $text = $text.Substring($text.Length - 30000) }
+              Write-Host $text
+              $enc = $text -replace '%','%25' -replace "`r",'%0D' -replace "`n",'%0A'
+              Write-Host "::notice title=LIVE $($f.Name)::$enc"
+            }
+          } else {
+            Write-Host "::warning title=LIVE::no live reports were written"
+          }
+
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: MacAerialScreenSaver-win
-          path: publish/
+          path: dist/
