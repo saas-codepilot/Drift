@@ -3,6 +3,7 @@
 # The app embeds this file so it can still download straight from upload.wikimedia.org when commons.wikimedia.org
 # (the API host) is unreachable on someone's network. Downloads are still checked against the size and SHA-1 in it.
 $ErrorActionPreference = "Stop"
+trap { $m = ($_ | Out-String) + ($_.ScriptStackTrace); Write-Host "::error title=SNAPSHOT FAILED::$($m -replace "`r?`n",' | ')"; exit 1 }
 $ua = "MacAerialScreenSaver-snapshot/0.5 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
 $catalogPath = "src/MacAerialScreenSaver/Library/catalog.json"
 $outPath = "src/MacAerialScreenSaver/Library/catalog.resolved.json"
