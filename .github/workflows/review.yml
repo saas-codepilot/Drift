@@ -1,0 +1,36 @@
+name: Review candidates (contact sheets)
+
+# Developer-only. Renders contact sheets of real video frames for catalogue candidates and commits them to
+# tools/review/out so a person can look at the footage before it is added. It does not touch the app.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/review/review.ps1
+      - tools/review/queries.txt
+      - tools/review/titles.txt
+      - .github/workflows/review.yml
+
+permissions:
+  contents: write
+
+jobs:
+  review:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render contact sheets
+        shell: pwsh
+        run: ./tools/review/review.ps1
+      - name: Commit the sheets
+        shell: pwsh
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f tools/review/out
+          if (git status --porcelain tools/review/out) {
+            git commit -m "Review: contact sheets of catalogue candidates [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          } else { Write-Host "nothing changed" }
