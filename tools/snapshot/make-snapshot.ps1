@@ -38,7 +38,8 @@ for ($i = 0; $i -lt $items.Count; $i += 10) {
     $info = $p.imageinfo[0]
     $lic = Meta $info.extmetadata 'LicenseShortName'
     if ($lic -notmatch $allowed) { $missing += "$($it.id) (licence '$lic' not allowed)"; continue }
-    $artist = [System.Net.WebUtility]::HtmlDecode((Meta $info.extmetadata 'Artist') -replace '<[^>]*>', '')
+    $rawArtist = (Meta $info.extmetadata 'Artist') -replace '<[^>]*>', ''
+    $artist = [System.Net.WebUtility]::HtmlDecode($rawArtist)
     $artist = ($artist -replace '\s+', ' ').Trim()
     $result[$it.id] = [ordered]@{
       downloadUrl = ([string]$info.url).Split('?')[0]
