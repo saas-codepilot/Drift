@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using MacAerialScreenSaver.Library;
 using MacAerialScreenSaver.Playback;
 
@@ -45,6 +47,10 @@ public partial class App : Application
 
             case LaunchMode.Trial:
                 ShowTrial();
+                break;
+
+            case LaunchMode.SelfTest:
+                RunSelfTest(options.Extra);
                 break;
 
             case LaunchMode.Diagnose:
@@ -117,6 +123,72 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[Math.Max(0, videoMonitor)].Activate();
+    }
+
+    /// <summary>
+    /// /selftest listfile: plays the videos named in the text file (one path per line) in the real player on the first
+    /// monitor with a 1 second crossfade, waits for two videos and a completed crossfade, writes listfile.result.txt
+    /// and exits 0 only on a pass. Used by CI and for support. It runs the same ScreenSaverWindow as the real saver.
+    /// </summary>
+    private void RunSelfTest(string? listFile)
+    {
+        var judge = new SelfTestJudge();
+        string resultFile = (listFile ?? "selftest") + ".result.txt";
+
+        void Finish(bool timedOut, string extra)
+        {
+            string report = judge.Report(timedOut) + Environment.NewLine + extra;
+            try
+            {
+                File.WriteAllText(resultFile, report);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not write the self-test result", ex);
+            }
+
+            AppLog.Info("Self-test: " + report.Split('\n')[0].Trim());
+            Shutdown(judge.Passed ? 0 : 3);
+        }
+
+        try
+        {
+            List<string> paths = File.ReadAllLines(listFile ?? "").Select(l => l.Trim()).Where(File.Exists).ToList();
+            if (paths.Count < 2)
+            {
+                judge.Add("error", "the self-test needs a list file with at least two existing videos");
+                Finish(false, "");
+                return;
+            }
+
+            var entries = paths.Select(p => new PlaylistEntry("file:" + p, p, Path.GetFileNameWithoutExtension(p), "", false)).ToList();
+            var settings = new SaverSettings { Shuffle = false, Muted = true, FadeSeconds = 1, FillScreen = true };
+            settings.Normalize();
+            IReadOnlyList<Rect> monitors = MonitorHelper.GetMonitorBoundsInPixels();
+            string extra = $"monitors: {monitors.Count}, first {monitors[0].Width:0}x{monitors[0].Height:0}; videos: {string.Join("; ", paths.Select(Path.GetFileName))}";
+
+            var window = new ScreenSaverWindow(monitors[0], settings, new PlaylistController(entries, false), null, false) { SelfTestSink = judge.Add };
+            window.Show();
+
+            var clock = Stopwatch.StartNew();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            timer.Tick += (_, _) =>
+            {
+                bool timedOut = clock.Elapsed > TimeSpan.FromSeconds(90);
+                if (judge.Done || timedOut)
+                {
+                    timer.Stop();
+                    Finish(timedOut, extra);
+                }
+            };
+            timer.Start();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Self-test failed to start", ex);
+            judge.Add("fatal", ex.ToString());
+            Finish(false, "");
+        }
     }
 
     /// <summary>/diagnose [file]: no window. Writes the connection report and exits 0 only if everything works.</summary>

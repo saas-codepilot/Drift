@@ -20,6 +20,8 @@ public partial class SettingsWindow : Window
     private readonly LibraryService _library;
     private readonly ObservableCollection<string> _custom;
     private readonly CancellationTokenSource _refreshCts = new();
+    private readonly ScreenSaverRegistration _scr = ScreenSaverRegistration.CreateDefault();
+    private static readonly int[] IdleChoices = { 1, 2, 3, 5, 10, 15, 20, 30, 60 };
 
     public SettingsWindow()
     {
@@ -54,6 +56,11 @@ public partial class SettingsWindow : Window
         MuteCheck.IsChecked = _settings.Muted;
         VolumeSlider.Value = _settings.Volume;
         VolumeSlider.IsEnabled = !_settings.Muted;
+
+        // Windows screen saver tab
+        IdleBox.ItemsSource = IdleChoices;
+        IdleBox.SelectedItem = IdleChoices.OrderBy(c => Math.Abs(c - _settings.IdleMinutes)).First();
+        RefreshScrStatus();
 
         // Hooked up after the initial values are set, so setting them does not trigger the handler.
         MuteCheck.Checked += OnMuteChanged;
@@ -244,6 +251,45 @@ public partial class SettingsWindow : Window
         window.ShowDialog();
     }
 
+    // ---- Windows screen saver tab ----
+
+    private int SelectedIdleMinutes => IdleBox.SelectedItem is int m ? m : 5;
+
+    private void RefreshScrStatus()
+    {
+        ScreenSaverStatus status = _scr.GetStatus();
+        ScrStatusText.Text = status.Describe();
+        ScrStatusText.Foreground = status.IsThisApp && status.Active && status.FileExists ? Brushes.DarkGreen : Brushes.Black;
+    }
+
+    private void OnInstallScrClick(object sender, RoutedEventArgs e)
+    {
+        if (!TrySave())
+        {
+            return;
+        }
+
+        RegistrationResult result = _scr.Install(Environment.ProcessPath, SelectedIdleMinutes);
+        if (result.Ok)
+        {
+            WindowsDesktop.ApplyScreenSaverSettings(SelectedIdleMinutes * 60);
+        }
+
+        ScrResultText.Text = result.Message;
+        ScrResultText.Foreground = result.Ok ? Brushes.DarkGreen : Brushes.Firebrick;
+        RefreshScrStatus();
+    }
+
+    private void OnRemoveScrClick(object sender, RoutedEventArgs e)
+    {
+        RegistrationResult result = _scr.Remove();
+        ScrResultText.Text = result.Message;
+        ScrResultText.Foreground = result.Ok ? Brushes.DarkGreen : Brushes.Firebrick;
+        RefreshScrStatus();
+    }
+
+    private void OnOpenWindowsSettingsClick(object sender, RoutedEventArgs e) => WindowsDesktop.OpenScreenSaverDialog();
+
     // ---- save ----
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
@@ -293,6 +339,7 @@ public partial class SettingsWindow : Window
         _settings.AllMonitors = AllMonitorsCheck.IsChecked == true;
         _settings.Muted = MuteCheck.IsChecked == true;
         _settings.Volume = VolumeSlider.Value;
+        _settings.IdleMinutes = SelectedIdleMinutes;
         _settings.Normalize();
 
         if (!SettingsStore.Save(_settings))

@@ -161,6 +161,35 @@
                             ToolTip="A test tool that plays one of your videos with two different engines so we can compare quality. It does not change your settings." />
                 </StackPanel>
             </TabItem>
+
+            <!-- ============ Windows screen saver ============ -->
+            <TabItem Header="Windows screen saver">
+                <StackPanel Margin="16">
+                    <TextBlock Text="Use this as my Windows screen saver" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="Windows starts a screen saver by itself after the PC has been idle. This is different from 'Save and test', which only runs a trial right now."
+                               TextWrapping="Wrap" Foreground="Gray" Margin="0,4,0,0" />
+
+                    <TextBlock Text="Current state in Windows" FontWeight="SemiBold" Margin="0,16,0,0" />
+                    <TextBlock x:Name="ScrStatusText" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <TextBlock Text="Start after" VerticalAlignment="Center" />
+                        <ComboBox x:Name="IdleBox" Width="70" Margin="8,0,0,0" />
+                        <TextBlock Text="minutes without keyboard or mouse use" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button Content="Install as my Windows screen saver" Padding="12,5,12,5" Click="OnInstallScrClick" />
+                        <Button Content="Open Windows Screen Saver Settings" Padding="12,5,12,5" Margin="8,0,0,0" Click="OnOpenWindowsSettingsClick" />
+                        <Button Content="Remove" Padding="12,5,12,5" Margin="8,0,0,0" Click="OnRemoveScrClick" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="ScrResultText" TextWrapping="Wrap" Margin="0,12,0,0" />
+
+                    <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,20,0,0"
+                               Text="Install saves your settings, copies this program to your user folder as MacAerialScreenSaver.scr and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The preview box in Windows' own dialog stays black (not supported yet); the Settings button there opens this window. Your own copy stays where it is." />
+                </StackPanel>
+            </TabItem>
         </TabControl>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">

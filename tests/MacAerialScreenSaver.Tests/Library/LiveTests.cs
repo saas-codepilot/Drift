@@ -171,7 +171,9 @@ public class LiveTests
             Assert.All(playlist.Entries, e => Assert.True(File.Exists(e.FilePath)));
 
             Directory.CreateDirectory(Path.Combine(ReportDir, "clips"));
-            File.WriteAllText(Path.Combine(ReportDir, "clips", "paths.txt"), string.Join(Environment.NewLine, playlist.Entries.Select(e => e.FilePath)));
+            // Shortest clip first, so the self-test sees a crossfade after about 20 seconds.
+            File.WriteAllText(Path.Combine(ReportDir, "clips", "paths.txt"), string.Join(Environment.NewLine,
+                playlist.Entries.OrderBy(e => offlineStore.Get(e.Id)!.DurationSeconds).Select(e => e.FilePath)));
         }
         catch (Exception ex)
         {

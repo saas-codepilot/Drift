@@ -84,6 +84,9 @@ public partial class ScreenSaverWindow : Window
         Closed += OnClosed;
     }
 
+    /// <summary>Receives (kind, text) for every player event. Only the "/selftest" mode sets this.</summary>
+    internal Action<string, string>? SelfTestSink { get; set; }
+
     /// <summary>True when this window shows videos (as opposed to a black input-catching window).</summary>
     internal bool PlaysVideo => _playlist is not null;
 
@@ -256,6 +259,7 @@ public partial class ScreenSaverWindow : Window
                 StopOpenTimer();
                 _playlist.ReportPlaying(playing.Id);
                 AppLog.Info($"[{_label}] Now playing '{_playlist.Find(playing.Id)?.Title}': the player decodes it at {playing.Width}x{playing.Height}.");
+                SelfTestSink?.Invoke("playing", $"{playing.Id}|{playing.Width}|{playing.Height}");
                 if (!_firstPlayingLogged)
                 {
                     _firstPlayingLogged = true;
@@ -266,6 +270,7 @@ public partial class ScreenSaverWindow : Window
 
             case ItemErrorMessage error:
                 AppLog.Error($"[{_label}] Video error in the web player (code {error.Code}): {error.Text} - {_playlist.Find(error.Id)?.FilePath}");
+                SelfTestSink?.Invoke("error", $"code {error.Code}: {error.Text}");
                 if (_playlist.ReportError(error.Id, error.Text))
                 {
                     StartFallback("none of the videos could be played by the web player");
@@ -279,10 +284,12 @@ public partial class ScreenSaverWindow : Window
 
             case LogMessage log:
                 AppLog.Info($"[{_label}] player: {log.Text}");
+                SelfTestSink?.Invoke("log", log.Text);
                 break;
 
             case FatalMessage fatal:
                 AppLog.Error($"[{_label}] The player page crashed: {fatal.Text}");
+                SelfTestSink?.Invoke("fatal", fatal.Text);
                 StartFallback("the web player page failed: " + fatal.Text);
                 break;
         }
@@ -321,6 +328,7 @@ public partial class ScreenSaverWindow : Window
 
         _usingFallback = true;
         AppLog.Info($"[{_label}] Switching to the basic MediaElement player: {reason}");
+        SelfTestSink?.Invoke("fallback", reason);
 
         if (_web is not null)
         {
