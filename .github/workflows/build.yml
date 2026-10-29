@@ -109,11 +109,26 @@ jobs:
 
       - name: Smoke test - the .scr starts in /p mode and exits cleanly
         shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
         run: |
-          $p = Start-Process -FilePath (Join-Path $PWD "dist/MacAerialScreenSaver.scr") -ArgumentList "/p", "0" -PassThru
-          $null = $p.Handle
-          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "the .scr did not exit within 30 seconds in /p mode" }
-          if ($p.ExitCode -ne 0) { throw "the .scr exited with code $($p.ExitCode) in /p mode" }
+          function Run-Exe([string]$path, [string]$arguments, [int]$timeoutMs) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $path
+            $psi.Arguments = $arguments
+            $psi.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            if (-not $proc.WaitForExit($timeoutMs)) { $proc.Kill(); return -999 }
+            return $proc.ExitCode
+          }
+          New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
+          $scr = Join-Path $PWD "dist/MacAerialScreenSaver.scr"
+          $lines = @("file: $scr", "size: $((Get-Item $scr).Length)")
+          try { $code = Run-Exe $scr "/p 0" 30000; $lines += "exit code in /p mode: $code" } catch { $code = -1; $lines += "could not start: $($_.Exception.Message)" }
+          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          if (Test-Path $log) { $lines += "--- app.log tail ---"; $lines += (Get-Content $log -Tail 30) }
+          $lines | Set-Content (Join-Path $env:MAS_LIVE_DIR "6-scr-smoke.txt")
+          if ($code -ne 0) { throw "the .scr did not exit cleanly in /p mode (code $code)" }
           Write-Host "The single-file .scr started and exited cleanly in /p mode."
 
       - name: Install script - registers the .scr with Windows, then uninstalls
@@ -121,6 +136,15 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          function Run-Exe([string]$path, [string]$arguments, [int]$timeoutMs) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $path
+            $psi.Arguments = $arguments
+            $psi.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            if (-not $proc.WaitForExit($timeoutMs)) { $proc.Kill(); return -999 }
+            return $proc.ExitCode
+          }
           $key = "HKCU:\Control Panel\Desktop"
           $before = Get-ItemProperty -Path $key
           ./dist/Install-ScreenSaver.ps1 -Minutes 7
@@ -132,9 +156,9 @@ jobs:
           $report += "file exists: $(Test-Path $now.'SCRNSAVE.EXE')"
           if ($now.ScreenSaveTimeOut -ne "420" -or $now.ScreenSaveActive -ne "1" -or -not (Test-Path $now.'SCRNSAVE.EXE')) { $report += "FAIL"; $failed = $true }
           # The installed copy must itself start and exit in /p mode.
-          $p = Start-Process -FilePath $now.'SCRNSAVE.EXE' -ArgumentList "/p","0" -PassThru
-          $null = $p.Handle
-          if (-not $p.WaitForExit(30000)) { $p.Kill(); $report += "installed copy did not exit in /p mode"; $failed = $true } else { $report += "installed copy exit code in /p mode: $($p.ExitCode)"; if ($p.ExitCode -ne 0) { $failed = $true } }
+          $code = Run-Exe $now.'SCRNSAVE.EXE' "/p 0" 30000
+          $report += "installed copy exit code in /p mode: $code"
+          if ($code -ne 0) { $failed = $true }
           ./dist/Uninstall-ScreenSaver.ps1
           $after = Get-ItemProperty -Path $key
           $report += "after uninstall SCRNSAVE.EXE = '$($after.'SCRNSAVE.EXE')'"
@@ -151,17 +175,24 @@ jobs:
         env:
           MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
         run: |
+          function Run-Exe([string]$path, [string]$arguments, [int]$timeoutMs) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $path
+            $psi.Arguments = $arguments
+            $psi.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            if (-not $proc.WaitForExit($timeoutMs)) { $proc.Kill(); return -999 }
+            return $proc.ExitCode
+          }
           $list = Join-Path $env:MAS_LIVE_DIR "clips\paths.txt"
           if (-not (Test-Path $list)) { throw "no downloaded clips from the live test" }
-          $p = Start-Process -FilePath (Join-Path $PWD "dist/MacAerialScreenSaver.scr") -ArgumentList "/selftest", "`"$list`"" -PassThru
-          $null = $p.Handle
-          if (-not $p.WaitForExit(150000)) { $p.Kill(); Write-Host "self-test process had to be killed" }
+          $code = Run-Exe (Join-Path $PWD "dist/MacAerialScreenSaver.scr") "/selftest `"$list`"" 150000
           $result = "$list.result.txt"
-          $text = if (Test-Path $result) { Get-Content $result -Raw } else { "no result file was written (exit code $($p.ExitCode))" }
+          $text = if (Test-Path $result) { Get-Content $result -Raw } else { "no result file was written (exit code $code)" }
           $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
           $tail = if (Test-Path $log) { (Get-Content $log -Tail 60) -join "`n" } else { "no app.log" }
           "$text`n--- app.log (tail) ---`n$tail" | Set-Content (Join-Path $env:MAS_LIVE_DIR "4-selftest.txt")
-          if ($p.ExitCode -ne 0) { exit 1 }
+          if ($code -ne 0) { exit 1 }
 
       - name: Show live reports
         if: always()
