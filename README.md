@@ -3,47 +3,46 @@
 A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
 Built with .NET 8 and WPF.
 
-## Status: Milestone 4 (library, downloads, crossfade playback)
+## Status: Milestone 5 (real downloads, verified quality, Windows screen saver registration)
 
-What is new compared with Milestone 3:
-
-- **Video library** (Settings, Library tab): freely licensed footage in Space, Cities, Nature, Landscapes and Oceans.
-  Nothing is downloaded until you press **Download**. Each card shows resolution, duration, file size, source, author
-  and licence, with progress, cancel, resume and delete. Downloaded videos play offline.
-- **Your own videos** still work (My videos tab, several files at once).
-- **Crossfade playlist**: the next video is preloaded and fades in over the end of the current one (default 2 s,
-  adjustable, 0 = plain cut). This removes the visible restart jump. It is a dissolve between videos, not a
-  seamless loop: a single video repeats by dissolving into itself.
-- **Engine**: WebView2 (Chromium) plays the playlist; if WebView2 is missing or fails, the saver falls back to
-  MediaElement with plain cuts (WebM/OGV files are skipped there). `/s`, `/c`, `/p` and exit-on-input are kept.
-- **Apple Aerial videos are not used.** See [docs/SOURCES.md](docs/SOURCES.md) for the reasons, the source
-  terms and how to add more sources.
+- **Library**: 58 freely licensed clips (Space, Oceans, Nature, Landscapes, Cities), all 1080p or 4K as reported by the
+  source API (not by the catalogue). Nothing downloads until you press **Download**; each card shows the real
+  resolution, duration, size, author and licence, with progress, cancel, resume and delete. Downloaded clips play offline.
+  Low-resolution or portrait files (for example your own) get a note and are shown at their real size, never enlarged
+  and relabelled HD.
+- **Download errors are specific.** The card says what failed (DNS, refused, timed out, TLS, proxy, HTTP status) and the
+  full technical chain is in `%AppData%\MacAerialScreenSaver\app.log`. **Test connection** (Library tab) checks DNS,
+  TCP, TLS, the Wikimedia API and the video server step by step and saves `diagnostics.txt`.
+- **Crossfade playlist** (WebView2, with a MediaElement fallback). A dissolve between videos, not a seamless loop.
+- **Windows screen saver**: the build is one file that can be `MacAerialScreenSaver.scr`. The **Windows screen saver**
+  tab (or `Install-ScreenSaver.ps1`) registers it for your user, with no administrator rights.
+- **Apple Aerial videos are not used.** See [docs/SOURCES.md](docs/SOURCES.md).
 
 ### What has been verified, and what has not
 
-| Item | Status |
+| Item | How it was checked |
 | --- | --- |
-| Logic: catalog, licence gate, downloader (progress, resume, cancel, size and SHA-1 check), offline store, playlist order, message parsing, settings | Unit tests. All 228 pass when compiled on Linux with a minimal xUnit stand-in; the same test files run in CI with real xUnit on Windows |
-| Crossfade page (dissolve, cut, skipping a broken file, input relay) | Run in headless Chromium on Linux with generated clips: smooth red to green to blue dissolve, no black frame, no page errors. **Not** a WebView2-on-Windows test |
-| Solution builds on Windows, publish output, `/p` smoke test | GitHub Actions (check the latest run on `main`) |
-| WPF windows, WebView2 start-up, real downloads from Wikimedia, fullscreen playback, exit-on-input, multi-monitor | **Not tested by me.** Needs your Windows PC. Steps below |
-| Whether every catalog title resolves on Commons | **Not checked**: the build environment cannot reach Commons. Titles that do not resolve show an error on their card |
+| Wikimedia requests, real downloads (progress, cancel, **resume from the partial file**, SHA-1 and size check), offline playlist | Run on a **GitHub Windows machine with real internet** on every push ("Live test" step). Two real clips downloaded, cancelled at about 1 to 4 MB, resumed and verified |
+| All 58 catalogue titles exist, resolution/licence/size | Same live test asks the real API for each one; the report is in the CI run |
+| Single-file `.scr` starts and exits in `/p` mode | CI, on Windows |
+| Install script writes the three Windows registry values, the installed copy starts, uninstall removes it | CI, on Windows |
+| Real WebView2 plays downloaded WebM clips (decoded 1920x1080) and a 1 s crossfade completes, run from the `.scr` | CI "Self-test" step, on Windows |
+| 264 unit tests | CI with xUnit on Windows (also compiled and run on Linux while developing) |
+| **Why downloads failed on your PC** | **Not known.** On a normal Windows machine the same code works. Press **Test connection** on your PC; it names the failing step |
+| **Windows really starting the screen saver after the idle time** | **Not verified.** CI has no idle desktop. The registry values are verified; the actual start must be confirmed on your PC (see `INSTALL.txt`) |
+| Windows' own Screen Saver Settings dialog (Preview button, `/c`) | Not verified. The preview thumbnail stays black (`/p` is not drawn yet) |
+| Multi-monitor, 4K smoothness on your graphics hardware, DPI mixes | Not verified. CI machine has one 1024x768 display |
 
-## Install and test on Windows
+## Install and test on Windows 10 (64-bit)
 
-1. On GitHub open **Actions**, open the latest green run on `main`, download the artifact **MacAerialScreenSaver-win**
-   and unzip it to a folder such as `C:\Tools\MacAerialScreenSaver` (keep all files together).
-2. You need the .NET 8 Desktop Runtime and the WebView2 Runtime (already on most Windows 10 PCs).
-3. Double-click `MacAerialScreenSaver.exe`. On the **Library** tab press **Download** on a small clip first
-   (for example "Night view of Chicago", about 6 MB) and wait for "Downloaded".
-4. Tick **Use in screen saver**, then press **Save and test**. You should see the video fullscreen on the main
-   monitor. Moving the mouse or pressing a key should exit it.
-5. Download a second clip, test again and watch the end of the first clip: it should dissolve into the next one.
-6. Turn on airplane mode and test again: downloaded videos must still play.
-7. Report anything odd and attach `%AppData%\MacAerialScreenSaver\app.log`.
+1. In GitHub open **Actions**, open the newest green run on `main`, download the artifact **MacAerialScreenSaver-win** and
+   unzip it into one folder. It contains `MacAerialScreenSaver.scr`, `MacAerialScreenSaver.exe` (same program),
+   `Install-ScreenSaver.ps1`, `Uninstall-ScreenSaver.ps1` and `INSTALL.txt`.
+2. Follow `INSTALL.txt`. In short: open the `.exe`, download a clip on the Library tab, tick it, **Save and test**
+   (a trial run), then on the **Windows screen saver** tab press **Install**, and finally leave the PC idle to see Windows start it.
 
-Using it as the Windows screen saver (rename to `.scr`, per-monitor scenes, idle watcher, `/p` preview) is
-still Milestone 9 below.
+**Test vs real:** "Save and test" starts `/s /test`, and the log says "manual TEST". A start by Windows (after the idle
+time, or Preview in the Windows dialog) logs "Started in screen saver mode (from Windows ...)". Check `app.log` to tell them apart.
 
 ## Run the playback trial
 
@@ -175,7 +174,7 @@ The trial never changes `settings.json`.
 
 ## Automated tests
 
-About 230 xUnit tests cover the library (catalog, licence gate, resumable downloads, offline store, playlist order, player messages) and argument parsing, settings load/save (including damaged files), video file checks,
+About 260 xUnit tests cover the library (catalog, licence gate, resumable downloads, offline store, playlist order, player messages) and argument parsing, settings load/save (including damaged files), video file checks,
 playback error messages, and the trial's logic: frame timing and loop-gap analysis (with simulated frame data),
 scaling text, report text (it never prints a number it did not measure), codec guessing from file headers,
 and parsing of the messages the web page sends. They run in CI on every push. They do not test any video
@@ -188,13 +187,13 @@ actually playing.
 | 1 | Skeleton, fullscreen window, exit on input, settings store, CI | Done, tested by hand |
 | 2 | Play one local video fullscreen with clear errors | Done, tested by hand. Quality and looping judged poor |
 | 3 | Engine trial: MediaElement vs WebView2 | Done. The saver now uses WebView2 (decided on codec support and crossfade needs; no trial numbers were available) |
-| 4-8 | Library, downloads, offline cache, crossfade playlist, starter content (Commons) | Code done, **awaiting your Windows test** |
+| 4-8 | Library, downloads, offline cache, crossfade playlist, starter content (Commons) | Done; downloads verified on a Windows CI machine |
+| 9 | `.scr` registration, install scripts | Registration verified in CI; **idle-time start awaiting your test**. Draw `/p` preview and per-monitor scenes still open |
 | 9 | `.scr` build and installer, `/p` preview, per-monitor scenes, idle watcher | Not started |
 
 ## Known limitations
 
 - Crossfade needs WebView2. Without it the fallback plays one video after another with plain cuts.
-- Commons has little high-resolution ocean footage, so Oceans is small.
 - Most clips are not designed to loop: the dissolve hides the cut but is not a seamless loop.
 - LibVLCSharp is not part of the trial: it adds a roughly 138 MB native package and its WPF video control sits in
   a native window, which makes overlays and crossfades hard. It remains the fallback if WebView2 disappoints.

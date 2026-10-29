@@ -9,7 +9,7 @@
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
     <AssemblyName>MacAerialScreenSaver</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

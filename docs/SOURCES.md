@@ -23,12 +23,13 @@ The card shows the author and licence, and **Source page** opens the original fi
 
 ### Known limits of the catalog
 
-- Commons has little high-resolution ocean footage, so Oceans is small. Space and drone/landscape footage are the
-  best covered.
 - The catalog (`src/MacAerialScreenSaver/Library/catalog.json`) lists titles only. Size, resolution, duration and
-  licence are read live (**Refresh sizes and info**). Some titles were chosen from category listings and were not
-  checked file by file: a title that does not resolve shows "not found on the source" and can be removed from the
-  catalog without affecting anything else.
+  licence are read live from the Commons API (**Refresh sizes and info**). The titles were found by searching Commons
+  from a Windows CI machine, filtered to real 1080p or higher, an allowed licence and a sensible size, and CI resolves
+  all of them against the real API on every push. Footage is not curated like Apple's: some drone clips are fast or
+  shaky. A title that is renamed or removed later shows "no longer available at the source".
+- Most files are VP9 WebM. Smooth 4K playback needs a PC that can decode VP9 4K (hardware decode helps). If 4K stutters
+  on your laptop, prefer the 1080p clips.
 
 ## Adding more sources
 

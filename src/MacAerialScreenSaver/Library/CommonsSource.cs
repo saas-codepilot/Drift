@@ -15,7 +15,7 @@ namespace MacAerialScreenSaver.Library;
 internal sealed class CommonsSource : IVideoSource
 {
     public const string UserAgent =
-        "MacAerialScreenSaver/0.4 (personal-use Windows screen saver; https://github.com/saas-codepilot/MacAerialScreenSaver)";
+        "MacAerialScreenSaver/0.5 (personal-use Windows screen saver; https://github.com/saas-codepilot/MacAerialScreenSaver)";
 
     private const string ApiBase = "https://commons.wikimedia.org/w/api.php";
     private static readonly string[] KnownExtensions = { ".webm", ".mp4", ".ogv", ".ogg", ".mov", ".mkv", ".m4v" };
