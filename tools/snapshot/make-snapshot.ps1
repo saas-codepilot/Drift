@@ -45,7 +45,14 @@ function Make-Thumb([string]$url, [string]$id, [double]$dur, [double]$ts, [doubl
     $t = [math]::Round($ts + $span * $f, 1)
     $tt = $t.ToString([Globalization.CultureInfo]::InvariantCulture)
     if (Test-Path $out) { Remove-Item $out -Force }
-    $err = (& ffmpeg -v error -y -user_agent $ua -ss $tt -i $url -frames:v 1 -vf "scale=640:-2" -q:v 3 $out 2>&1 | Out-String)
+    $err = ""
+    foreach ($try in 1..4) {
+      $err = (& ffmpeg -v error -y -user_agent $ua -ss $tt -i $url -frames:v 1 -vf "scale=640:-2" -q:v 3 $out 2>&1 | Out-String)
+      if ($err -notmatch '429') { break }
+      Write-Host "429 from the video server, waiting before retry $try"
+      Start-Sleep -Seconds (20 * $try)
+    }
+    Start-Sleep -Milliseconds 1500
     if ((Test-Path $out) -and (Get-Item $out).Length -gt 2000) {
       try { $b = [double](Brightness $out) } catch { $script:thumbErr = "brightness: $($_.Exception.Message)"; return $t }
       if ($b -ge 14 -and $b -le 244) { return $t }
@@ -58,6 +65,7 @@ function Make-Thumb([string]$url, [string]$id, [double]$dur, [double]$ts, [doubl
 function Find-Preview($derivatives) {
   $cands = @($derivatives | Where-Object { $_.src -like 'https://upload.wikimedia.org/*' -and $_.type -match 'webm' -and $_.height -ge 240 -and $_.height -le 720 } | Sort-Object { [math]::Abs([int]$_.height - 360) })
   foreach ($d in $cands) {
+    Start-Sleep -Milliseconds 800
     try {
       $r = Invoke-WebRequest -Uri $d.src -Method Head -UserAgent $ua -TimeoutSec 30 -UseBasicParsing
       $len = [long]($r.Headers['Content-Length'] | Select-Object -First 1)

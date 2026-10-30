@@ -51,13 +51,13 @@ internal sealed class PreviewWindow : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         if (item.CanDownload && item.HasVerifiedSource)
         {
-            Button download = Make(item.DownloadButtonText + (item.SizeText.Length > 0 ? " (" + item.SizeText + ")" : ""), true);
-            download.Click += async (_, _) =>
+            Button downloadButton = Make(item.DownloadButtonText + (item.SizeText.Length > 0 ? " (" + item.SizeText + ")" : ""), true);
+            downloadButton.Click += async (_, _) =>
             {
                 Close();
                 await _download(_item);
             };
-            buttons.Children.Add(download);
+            buttons.Children.Add(downloadButton);
         }
 
         if (item.CanDownload && item.HasVerifiedSource)
