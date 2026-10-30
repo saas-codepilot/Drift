@@ -213,6 +213,23 @@ jobs:
           "$text`n--- app.log (tail) ---`n$tail" | Set-Content (Join-Path $env:MAS_LIVE_DIR "4-selftest.txt")
           if ($code -ne 0) { exit 1 }
 
+      - name: Codec support of the real WebView2 on this machine, from the .scr
+        id: codecs
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
+          $out = Join-Path $env:MAS_LIVE_DIR "9-codecs.txt"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Join-Path $PWD "dist/MacAerialScreenSaver.scr")
+          $psi.Arguments = "/codecs `"$out`""
+          $psi.UseShellExecute = $false
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); "codec check timed out" | Set-Content $out; exit 1 }
+          if ($proc.ExitCode -ne 0) { exit 1 }
+
       - name: Show live reports
         if: always()
         shell: pwsh

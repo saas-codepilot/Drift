@@ -106,6 +106,8 @@ public partial class SettingsWindow : Window
         DurationBox.SelectionChanged += (_, _) => { _filter.Duration = (DurationFilter)Math.Max(0, DurationBox.SelectedIndex); RefreshViews(); };
         StatusBox.SelectionChanged += (_, _) => { _filter.Status = (StatusFilter)Math.Max(0, StatusBox.SelectedIndex); RefreshViews(); };
         ViewBox.SelectionChanged += (_, _) => OnViewModeChanged();
+        ShowRejectedCheck.Checked += (_, _) => { _filter.ShowRejected = true; RefreshViews(); };
+        ShowRejectedCheck.Unchecked += (_, _) => { _filter.ShowRejected = false; RefreshViews(); };
         _ready = true;
         UpdateSelectionText();
         UpdateDownloadedNote();

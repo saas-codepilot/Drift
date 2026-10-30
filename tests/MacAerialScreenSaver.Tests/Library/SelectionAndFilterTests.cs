@@ -124,4 +124,29 @@ public class SelectionAndFilterTests
         Assert.Equal("Low resolution", Vm("c", info: Info(960, 540)).QualityBadge);
         Assert.Contains("3840x2160", Vm("d").DetailsText);
     }
+
+    [Fact]
+    public void Quality_ParsesVerdicts_AndRejectedClipsAreHiddenUnlessAsked_OrAlreadyDownloaded()
+    {
+        CatalogQuality q = CatalogQuality.Parse("""{"generatedUtc":"2026-10-31T00:00:00Z","items":{"slow":{"status":"Approved","reason":"ok","speedPctPerSec":1.2,"cuts":0,"codec":"vp9","fps":30},"fast":{"status":"Rejected","reason":"too fast","speedPctPerSec":9.5,"cuts":3,"codec":"vp9","fps":30},"mid":{"status":"Review","reason":"hmm"}}}""");
+        Assert.Equal(3, q.Count);
+        Assert.Equal("Rejected", q.Find("fast")!.Status);
+        Assert.Null(q.Find("missing"));
+
+        LibraryItemViewModel slow = Vm("slow"); slow.Quality = q.Find("slow");
+        LibraryItemViewModel fast = Vm("fast"); fast.Quality = q.Find("fast");
+        LibraryItemViewModel mid = Vm("mid"); mid.Quality = q.Find("mid");
+        LibraryItemViewModel unknown = Vm("unknown");
+        var f = new LibraryFilter();
+        Assert.Equal(new[] { "slow", "mid", "unknown" }, f.Apply(new[] { slow, fast, mid, unknown }).Select(i => i.Id));
+        Assert.Equal("", slow.CurationBadge);
+        Assert.Equal("Under review", mid.CurationBadge);
+        Assert.Equal("VP9 - 30 fps", slow.CodecText);
+
+        f.ShowRejected = true;
+        Assert.Contains(fast, f.Apply(new[] { fast }));
+        f.ShowRejected = false;
+        fast.State = ItemState.Ready; // you already have it, so it stays visible
+        Assert.Contains(fast, f.Apply(new[] { fast }));
+    }
 }

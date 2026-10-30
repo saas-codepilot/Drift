@@ -39,6 +39,30 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>CI's measurement of this clip (camera speed, cuts, codec), or null if it has not been assessed.</summary>
+    public ClipQuality? Quality { get; set; }
+
+    public string CurationStatus => Quality?.Status ?? "Not assessed";
+
+    public bool IsRejected => Quality?.Status == ClipQuality.Rejected;
+
+    /// <summary>Shown on the card only when the clip is not a plain "Approved".</summary>
+    public string CurationBadge => Quality?.Status switch
+    {
+        ClipQuality.Review => "Under review",
+        ClipQuality.Rejected => "Not recommended",
+        _ => "",
+    };
+
+    public bool HasCurationBadge => CurationBadge.Length > 0;
+
+    public string CurationReason => Quality?.Reason ?? "";
+
+    /// <summary>"VP9 - 30 fps", measured from the real file.</summary>
+    public string CodecText => Quality is { Codec.Length: > 0 } q ? $"{q.Codec.ToUpperInvariant()}{(q.Fps > 0 ? $" - {q.Fps:0.#} fps" : "")}" : "";
+
+    public bool HasCodecText => CodecText.Length > 0;
+
     public CatalogItem Item { get; }
 
     public SourceInfo? Source { get; }

@@ -8,9 +8,15 @@
         MinWidth="860"
         MinHeight="560"
         WindowStartupLocation="CenterScreen"
-        Background="#0E0F12"
         Foreground="#ECEEF2"
         TextOptions.TextFormattingMode="Display">
+    <Window.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+            <GradientStop Color="#0A0B0F" Offset="0" />
+            <GradientStop Color="#12141B" Offset="0.55" />
+            <GradientStop Color="#0B0C10" Offset="1" />
+        </LinearGradientBrush>
+    </Window.Background>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <local:ThumbnailConverter x:Key="Thumb" />
@@ -25,20 +31,34 @@
         <SolidColorBrush x:Key="Danger" Color="#FF7A7A" />
         <SolidColorBrush x:Key="Warn" Color="#FFB454" />
         <SolidColorBrush x:Key="Ok" Color="#4CD08A" />
+        <SolidColorBrush x:Key="GlassBorder" Color="#26FFFFFF" />
+        <LinearGradientBrush x:Key="GlassFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#1EFFFFFF" Offset="0" />
+            <GradientStop Color="#0AFFFFFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AccentFill" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#4C94FF" Offset="0" />
+            <GradientStop Color="#2F6BFF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="Scrim" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0" />
+            <GradientStop Color="#B3000000" Offset="1" />
+        </LinearGradientBrush>
+        <DropShadowEffect x:Key="CardShadow" BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.45" Color="Black" />
 
         <!-- ===== buttons ===== -->
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource Text}" />
-            <Setter Property="Background" Value="{StaticResource Raised}" />
-            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="Padding" Value="13,7" />
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="6" />
-                            <Border x:Name="H" Background="White" CornerRadius="6" Opacity="0" IsHitTestVisible="False" />
+                            <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="9" BorderBrush="#22FFFFFF" BorderThickness="1" />
+                            <Border x:Name="H" Background="White" CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -49,17 +69,53 @@
                                 <Setter TargetName="H" Property="Opacity" Value="0.18" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="Opacity" Value="0.4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Foreground" Value="White" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="15,8" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border CornerRadius="9" Background="{StaticResource AccentFill}" />
+                            <Border CornerRadius="9,9,40,40" Background="#22FFFFFF" Height="14" VerticalAlignment="Top" Margin="1,1,1,0" IsHitTestVisible="False" />
+                            <Border x:Name="H" Background="White" CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="H" Property="Opacity" Value="0.12" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="H" Property="Opacity" Value="0.2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="ThumbButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -202,7 +258,7 @@
                                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource Raised}" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Accent}" />
+                                            <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
                                             <Setter Property="Foreground" Value="White" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
@@ -223,9 +279,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <DockPanel>
-                            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Margin="0,0,0,14">
-                                <TabPanel IsItemsHost="True" Background="Transparent" />
-                            </Border>
+                            <TabPanel DockPanel.Dock="Top" IsItemsHost="True" Background="Transparent" Margin="0,0,0,16" />
                             <ContentPresenter ContentSource="SelectedContent" />
                         </DockPanel>
                     </ControlTemplate>
@@ -238,17 +292,19 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Padding="16,10" Margin="0,0,6,-1" BorderThickness="0,0,0,2" BorderBrush="Transparent" Background="Transparent">
-                            <ContentPresenter ContentSource="Header" TextElement.FontSize="14" TextElement.FontWeight="SemiBold"
+                        <Border x:Name="Bd" Padding="18,8" Margin="0,0,6,0" CornerRadius="18" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                            <ContentPresenter ContentSource="Header" TextElement.FontSize="13.5" TextElement.FontWeight="SemiBold"
                                               TextElement.Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                <Setter TargetName="Bd" Property="Background" Value="#10FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Foreground" Value="White" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#30FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -274,105 +330,175 @@
             <Setter Property="Padding" Value="6,2" />
         </Style>
 
+        <Style x:Key="StateLine" TargetType="TextBlock">
+            <Setter Property="Margin" Value="2,6,2,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="12" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsReady}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- ===== library card (grid view) ===== -->
         <DataTemplate x:Key="CardTemplate">
-            <Border Width="288" Margin="0,0,14,14" Padding="8" Background="{StaticResource CardBrush}" CornerRadius="10" BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border x:Name="Card" Width="290" Margin="0,0,16,16" Padding="9" CornerRadius="14" BorderThickness="1"
+                    Background="{StaticResource GlassFill}" BorderBrush="{StaticResource GlassBorder}"
+                    Effect="{StaticResource CardShadow}" RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1" />
+                </Border.RenderTransform>
                 <StackPanel>
-                    <Grid Width="272" Height="153">
-                        <Border Background="#05060A" />
-                        <TextBlock Text="Thumbnail not available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Image Source="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
-                        <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
-                                Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}"
-                                ToolTip="{Binding PreviewNote}" />
-                        <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
-                                  Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
-                        <Border Style="{StaticResource Badge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
-                                Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
-                        </Border>
-                        <Border Style="{StaticResource Badge}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8">
-                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="11" />
-                        </Border>
-                    </Grid>
+                    <Border Width="272" Height="153" CornerRadius="10" Background="#05060A" ClipToBounds="True">
+                        <Grid>
+                            <TextBlock Text="Thumbnail not available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border CornerRadius="10">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Border Height="64" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" CornerRadius="0,0,10,10" IsHitTestVisible="False" />
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
+                                    Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
+                            <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                                      Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="8,3" CornerRadius="10" Background="#CC1E8E5A"
+                                    Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="10" Foreground="White" />
+                                    <TextBlock Text="On this PC" Foreground="White" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="8,3" CornerRadius="10" Background="#CCB7791F"
+                                    Visibility="{Binding HasCurationBadge, Converter={StaticResource BoolToVis}}" ToolTip="{Binding CurationReason}">
+                                <TextBlock Text="{Binding CurationBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10">
+                                <Border Padding="7,2" CornerRadius="6" Background="#40FFFFFF" Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,11" />
+                            <ProgressBar Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Background="#40FFFFFF"
+                                         Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Border>
 
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Margin="2,8,2,0" MinHeight="38" />
-                    <TextBlock Text="{Binding Category}" Foreground="{StaticResource Muted}" Margin="2,2,2,0" />
-                    <TextBlock Text="{Binding DetailsText}" Margin="2,4,2,0" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding QualityNote}" Margin="2,2,2,0" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Margin="3,10,3,0" MinHeight="36" />
+                    <TextBlock Margin="3,3,3,0" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap">
+                        <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="  -  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding CodecText}" Margin="3,1,3,0" Foreground="#6F7685" FontSize="11"
+                               Visibility="{Binding HasCodecText, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding QualityNote}" Margin="3,3,3,0" Foreground="{StaticResource Warn}" TextWrapping="Wrap" FontSize="11.5"
                                Visibility="{Binding HasQualityNote, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="{Binding SourceLine}" Margin="2,2,2,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" />
-                    <TextBlock Text="{Binding StatusText}" Margin="2,6,2,0" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <ProgressBar Height="6" Margin="2,4,2,0" Minimum="0" Maximum="1"
-                                 Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
-                                 Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="{Binding ProgressText}" Margin="2,2,2,0" Foreground="{StaticResource Muted}"
+                    <TextBlock Text="{Binding LicenseShort}" Margin="3,2,3,0" Foreground="#6F7685" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource StateLine}" />
+                    <TextBlock Text="{Binding ProgressText}" Margin="3,2,3,0" Foreground="{StaticResource Muted}" FontSize="12"
                                Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="{Binding ErrorText}" Margin="2,4,2,0" Foreground="{StaticResource Danger}" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding ErrorText}" Margin="3,4,3,0" Foreground="{StaticResource Danger}" TextWrapping="Wrap" FontSize="12"
                                Visibility="{Binding ShowError, Converter={StaticResource BoolToVis}}" />
 
-                    <WrapPanel Margin="0,8,0,0">
-                        <Button Content="{Binding DownloadButtonText}" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick" Margin="0,0,6,6"
-                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="Cancel" Click="OnCancelDownloadClick" Margin="0,0,6,6" ToolTip="Stops the download. What is already downloaded is kept, so you can resume later."
+                    <DockPanel Margin="0,10,0,0" LastChildFill="False">
+                        <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick" Padding="13,7"
+                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="13" />
+                                <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button DockPanel.Dock="Left" Content="Cancel" Click="OnCancelDownloadClick" ToolTip="Stops the download. What is already downloaded is kept, so you can resume later."
                                 Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="{Binding DeleteButtonText}" Click="OnDeleteClick" Margin="0,0,6,6"
-                                Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="Source page" Click="OnSourcePageClick" Margin="0,0,6,6"
+                        <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0"
+                                  Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE71B;" Click="OnSourcePageClick" ToolTip="Open the source page (licence and author)" Margin="6,0,0,0"
                                 Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
-                    </WrapPanel>
-                    <CheckBox Content="Use in screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="2,2,0,0"
-                              Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="{Binding DeleteButtonText}" Margin="6,0,0,0"
+                                Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="1.025" Duration="0:0:0.14" />
+                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="1.025" Duration="0:0:0.14" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18" />
+                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+                <DataTrigger Binding="{Binding MarkedForDownload}" Value="True">
+                    <Setter TargetName="Card" Property="BorderBrush" Value="#7FB2FF" />
+                    <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- ===== library row (list view) ===== -->
         <DataTemplate x:Key="RowTemplate">
-            <Border Margin="0,0,14,10" Padding="8" Background="{StaticResource CardBrush}" CornerRadius="10" BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border Margin="0,0,16,12" Padding="9" CornerRadius="14" BorderThickness="1" Background="{StaticResource GlassFill}" BorderBrush="{StaticResource GlassBorder}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid Width="192" Height="108">
-                        <Border Background="#05060A" />
-                        <TextBlock Text="Thumbnail not available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="8" />
-                        <Image Source="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
-                        <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
-                                Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
-                        <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
-                                  Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
-                    </Grid>
-                    <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                    <Border Width="192" Height="108" CornerRadius="10" Background="#05060A" ClipToBounds="True">
+                        <Grid>
+                            <TextBlock Text="Thumbnail not available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="8" />
+                            <Border CornerRadius="10">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
+                                    Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
+                            <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                      Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,8" />
+                            <ProgressBar Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Background="#40FFFFFF"
+                                         Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="16,0,8,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                        <TextBlock Margin="0,2,0,0" Foreground="{StaticResource Muted}">
+                        <TextBlock Margin="0,3,0,0" Foreground="{StaticResource Muted}">
                             <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="  -  " /><Run Text="{Binding DetailsText, Mode=OneWay}" />
                         </TextBlock>
-                        <TextBlock Text="{Binding QualityNote}" Margin="0,2,0,0" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
+                        <TextBlock Text="{Binding QualityNote}" Margin="0,3,0,0" Foreground="{StaticResource Warn}" TextWrapping="Wrap"
                                    Visibility="{Binding HasQualityNote, Converter={StaticResource BoolToVis}}" />
-                        <TextBlock Text="{Binding SourceLine}" Margin="0,2,0,0" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding StatusText}" Margin="0,4,0,0" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <ProgressBar Height="6" Margin="0,4,0,0" Minimum="0" Maximum="1"
-                                     Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
-                                     Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
-                        <TextBlock Text="{Binding ProgressText}" Foreground="{StaticResource Muted}"
-                                   Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding SourceLine}" Margin="0,3,0,0" Foreground="#6F7685" FontSize="11" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CodecText}" Margin="0,1,0,0" Foreground="#6F7685" FontSize="11" Visibility="{Binding HasCodecText, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding StatusText}" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ProgressText}" Foreground="{StaticResource Muted}" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="{Binding ErrorText}" Margin="0,4,0,0" Foreground="{StaticResource Danger}" TextWrapping="Wrap"
                                    Visibility="{Binding ShowError, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" MinWidth="150" VerticalAlignment="Center">
-                        <Button Content="{Binding DownloadButtonText}" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick" Margin="0,0,0,6"
-                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="Cancel" Click="OnCancelDownloadClick" Margin="0,0,0,6"
-                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="{Binding DeleteButtonText}" Click="OnDeleteClick" Margin="0,0,0,6"
-                                Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="Source page" Click="OnSourcePageClick" Margin="0,0,0,6"
-                                Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
-                        <CheckBox Content="Use in screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                  Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource PrimaryButton}" Click="OnDownloadClick" Margin="0,0,0,6" Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="13" />
+                                <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Cancel" Click="OnCancelDownloadClick" Margin="0,0,0,6" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="{Binding DeleteButtonText}" Click="OnDeleteClick" Margin="0,0,0,6" Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="Source page" Click="OnSourcePageClick" Margin="0,0,0,6" Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
+                        <CheckBox Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -380,26 +506,33 @@
 
         <!-- ===== downloaded videos card ===== -->
         <DataTemplate x:Key="DownloadedTemplate">
-            <Border Width="288" Margin="0,0,14,14" Padding="8" Background="{StaticResource CardBrush}" CornerRadius="10" BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border Width="290" Margin="0,0,16,16" Padding="9" CornerRadius="14" BorderThickness="1"
+                    Background="{StaticResource GlassFill}" BorderBrush="{StaticResource GlassBorder}" Effect="{StaticResource CardShadow}">
                 <StackPanel>
-                    <Grid Width="272" Height="153">
-                        <Border Background="#05060A" />
-                        <TextBlock Text="Thumbnail not available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Image Source="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
-                        <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0" ToolTip="Play the downloaded file" />
-                        <Border Style="{StaticResource Badge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
-                                Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
-                        </Border>
-                    </Grid>
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Margin="2,8,2,0" />
-                    <TextBlock Text="{Binding DetailsText}" Margin="2,4,2,0" TextWrapping="Wrap" />
-                    <TextBlock Text="On this PC - plays offline" Foreground="{StaticResource Ok}" Margin="2,2,2,0" />
-                    <CheckBox Content="In the screen saver playlist" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="2,8,0,0" />
-                    <WrapPanel Margin="0,8,0,0">
-                        <Button Content="Preview" Click="OnPreviewClick" Margin="0,0,6,6" />
-                        <Button Content="Remove from this PC" Click="OnDeleteClick" Margin="0,0,6,6" />
-                    </WrapPanel>
+                    <Border Width="272" Height="153" CornerRadius="10" Background="#05060A" ClipToBounds="True">
+                        <Grid>
+                            <Border CornerRadius="10">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Border Height="64" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" CornerRadius="0,0,10,10" IsHitTestVisible="False" />
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0" ToolTip="Play the downloaded file" />
+                            <Border Padding="7,2" CornerRadius="6" Background="#40FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10"
+                                    Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                            </Border>
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,11" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Margin="3,10,3,0" />
+                    <TextBlock Text="{Binding DetailsText}" Margin="3,3,3,0" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="On this PC - plays offline" Foreground="{StaticResource Ok}" Margin="3,3,3,0" FontSize="12" />
+                    <DockPanel Margin="0,10,0,0" LastChildFill="False">
+                        <CheckBox DockPanel.Dock="Left" Content="In screen saver playlist" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="Remove from this PC" Margin="6,0,0,0" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="OnPreviewClick" ToolTip="Preview" Margin="6,0,0,0" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -427,14 +560,18 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <ListBox x:Name="CategoryList" Style="{StaticResource NavList}" Grid.Column="0" Grid.Row="0" Grid.RowSpan="3" DisplayMemberPath="Label" Margin="0,0,14,0" />
+                    <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" Margin="0,0,16,0" Padding="8" CornerRadius="14" Background="{StaticResource GlassFill}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1" VerticalAlignment="Top">
+                        <ListBox x:Name="CategoryList" Style="{StaticResource NavList}" DisplayMemberPath="Label" />
+                    </Border>
 
                     <WrapPanel Grid.Column="1" Grid.Row="0">
                         <TextBox x:Name="SearchBox" Width="230" Margin="0,0,10,8" ToolTip="Search titles, places and descriptions" />
                         <ComboBox x:Name="ResolutionBox" Width="150" Margin="0,0,10,8" />
                         <ComboBox x:Name="DurationBox" Width="150" Margin="0,0,10,8" />
                         <ComboBox x:Name="StatusBox" Width="160" Margin="0,0,10,8" />
-                        <ComboBox x:Name="ViewBox" Width="110" Margin="0,0,10,8" />
+                        <ComboBox x:Name="ViewBox" Width="110" Margin="0,0,14,8" />
+                        <CheckBox x:Name="ShowRejectedCheck" Content="Show clips not recommended" Margin="0,6,0,8" VerticalAlignment="Center"
+                                  ToolTip="Clips that CI measured as too fast, too short or cut up are hidden by default." />
                     </WrapPanel>
 
                     <WrapPanel Grid.Column="1" Grid.Row="1" Margin="0,0,0,10">

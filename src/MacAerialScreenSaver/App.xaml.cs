@@ -53,6 +53,10 @@ public partial class App : Application
                 RunSelfTest(options.Extra);
                 break;
 
+            case LaunchMode.Codecs:
+                _ = RunCodecsAsync(options.Extra);
+                break;
+
             case LaunchMode.Diagnose:
                 _ = RunDiagnoseAsync(options.Extra);
                 break;
@@ -214,6 +218,32 @@ public partial class App : Application
         catch (Exception ex)
         {
             AppLog.Error("Diagnose failed", ex);
+        }
+
+        Shutdown(exitCode);
+    }
+
+    /// <summary>/codecs [file]: no visible window. Writes what WebView2 can decode on this PC and exits 0 if the report was produced.</summary>
+    private async Task RunCodecsAsync(string? path)
+    {
+        int exitCode = 1;
+        try
+        {
+            string report = await CodecProbe.RunAsync();
+            path ??= Path.Combine(SettingsStore.FolderPath, "codecs.txt");
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+            }
+
+            File.WriteAllText(path, report);
+            AppLog.Info("Codecs: " + report.Replace(Environment.NewLine, " | "));
+            exitCode = report.Contains("canPlayType=", StringComparison.Ordinal) ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Codec check failed", ex);
         }
 
         Shutdown(exitCode);

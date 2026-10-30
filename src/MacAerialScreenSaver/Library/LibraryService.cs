@@ -18,7 +18,7 @@ internal sealed class LibraryService
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, CancellationTokenSource> _running = new(StringComparer.OrdinalIgnoreCase);
 
-    public LibraryService(Catalog catalog, LibraryStore store, SourceRegistry sources, DownloadManager downloads, IEnumerable<string> selectedIds)
+    public LibraryService(Catalog catalog, LibraryStore store, SourceRegistry sources, DownloadManager downloads, IEnumerable<string> selectedIds, CatalogQuality? quality = null)
     {
         _catalog = catalog;
         _store = store;
@@ -30,6 +30,7 @@ internal sealed class LibraryService
         {
             var vm = new LibraryItemViewModel(i, catalog.FindSource(i.SourceId));
             vm.Info = store.GetMetadata(i.Id);
+            vm.Quality = quality?.Find(i.Id);
             ApplyStoreState(vm);
             vm.IsSelected = selected.Contains(i.Id) && vm.State == ItemState.Ready;
             return vm;
@@ -46,7 +47,7 @@ internal sealed class LibraryService
         HttpClient http = NetClient.Create();
 
         var sources = new SourceRegistry(catalog, new IVideoSource[] { new CommonsSource(http, ResolvedSnapshot.LoadEmbedded()), new DirectUrlSource(http) });
-        return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds);
+        return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds, CatalogQuality.LoadEmbedded());
     }
 
     public IReadOnlyList<LibraryItemViewModel> Items { get; }

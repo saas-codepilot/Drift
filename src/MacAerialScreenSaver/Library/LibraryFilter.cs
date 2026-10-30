@@ -19,6 +19,9 @@ internal sealed class LibraryFilter
 
     public DurationFilter Duration { get; set; } = DurationFilter.Any;
 
+    /// <summary>Clips CI measured as too fast, too short or cut up are hidden unless this is on (or you already downloaded them).</summary>
+    public bool ShowRejected { get; set; }
+
     public StatusFilter Status { get; set; } = StatusFilter.All;
 
     public IReadOnlyList<LibraryItemViewModel> Apply(IEnumerable<LibraryItemViewModel> items) => items.Where(Matches).ToList();
@@ -26,6 +29,11 @@ internal sealed class LibraryFilter
     public bool Matches(LibraryItemViewModel item)
     {
         if (Category != AllCategories && !string.Equals(item.Category, Category, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (item.IsRejected && !ShowRejected && item.State != ItemState.Ready)
         {
             return false;
         }

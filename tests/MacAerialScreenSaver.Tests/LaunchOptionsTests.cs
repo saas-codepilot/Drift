@@ -86,5 +86,8 @@ public class LaunchOptionsTests
         Assert.Equal(@"C:\out\report.txt", d.Extra);
         Assert.Null(LaunchOptions.Parse(new[] { "/diagnose" }).Extra);
         Assert.Equal(LaunchMode.SelfTest, LaunchOptions.Parse(new[] { "/selftest", "folder" }).Mode);
+        LaunchOptions c = LaunchOptions.Parse(new[] { "/codecs", @"C:\out\c.txt" });
+        Assert.Equal(LaunchMode.Codecs, c.Mode);
+        Assert.Equal(@"C:\out\c.txt", c.Extra);
     }
 }
