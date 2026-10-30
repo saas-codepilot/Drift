@@ -45,11 +45,12 @@ function Make-Thumb([string]$url, [string]$id, [double]$dur, [double]$ts, [doubl
     $t = [math]::Round($ts + $span * $f, 1)
     $tt = $t.ToString([Globalization.CultureInfo]::InvariantCulture)
     if (Test-Path $out) { Remove-Item $out -Force }
-    & ffmpeg -v error -y -user_agent $ua -ss $tt -i $url -frames:v 1 -vf "scale=640:-2" -q:v 3 $out 2>$null
+    $err = (& ffmpeg -v error -y -user_agent $ua -ss $tt -i $url -frames:v 1 -vf "scale=640:-2" -q:v 3 $out 2>&1 | Out-String)
     if ((Test-Path $out) -and (Get-Item $out).Length -gt 2000) {
-      $b = Brightness $out
+      try { $b = [double](Brightness $out) } catch { $script:thumbErr = "brightness: $($_.Exception.Message)"; return $t }
       if ($b -ge 14 -and $b -le 244) { return $t }
-    }
+      $script:thumbErr = "frame at $tt s too dark/bright ($b)"
+    } else { $script:thumbErr = "ffmpeg: $($err.Trim()) exit=$LASTEXITCODE" }
   }
   return -1
 }
@@ -69,7 +70,7 @@ function Find-Preview($derivatives) {
 $catalog = Get-Content $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $items = @($catalog.items | Where-Object { $_.sourceId -eq 'commons' })
 $result = [ordered]@{}
-$missing = @(); $noThumb = @(); $noPreview = @()
+$script:thumbErr = ""; $missing = @(); $noThumb = @(); $noPreview = @()
 for ($i = 0; $i -lt $items.Count; $i += 10) {
   $chunk = $items[$i..([Math]::Min($i + 9, $items.Count - 1))]
   $titles = ($chunk | ForEach-Object { Norm $_.sourceKey }) -join '|'
@@ -98,7 +99,7 @@ for ($i = 0; $i -lt $items.Count; $i += 10) {
     $dlUrl = ([string]$info.url).Split('?')[0]
     $ts = [double]$it.startTrimSeconds; $te = [double]$it.endTrimSeconds
     $thumbAt = Make-Thumb $dlUrl $it.id ([double]$info.duration) $ts $te
-    if ($thumbAt -lt 0) { $noThumb += $it.id }
+    if ($thumbAt -lt 0) { $noThumb += $it.id; if ($noThumb.Count -le 2) { Write-Host "::notice title=THUMB $($it.id)::$($script:thumbErr -replace "`r?`n",' | ')" } }
     $prev = Find-Preview $derivByTitle[(Norm $it.sourceKey).ToLowerInvariant()]
     if (-not $prev) { $noPreview += $it.id }
     $result[$it.id] = [ordered]@{

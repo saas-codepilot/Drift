@@ -60,6 +60,9 @@ internal sealed class LibraryService
     /// <summary>Ids of the ready videos the user ticked.</summary>
     public IReadOnlyList<string> SelectedReadyIds() => Items.Where(i => i.IsSelected && i.State == ItemState.Ready).Select(i => i.Id).ToList();
 
+    /// <summary>Where the downloaded file is on this PC, or null if it is not downloaded.</summary>
+    public string? LocalPathOf(LibraryItemViewModel vm) => _store.PathOf(vm.Id);
+
     private void ApplyStoreState(LibraryItemViewModel vm)
     {
         StoredVideo? stored = _store.Get(vm.Id);

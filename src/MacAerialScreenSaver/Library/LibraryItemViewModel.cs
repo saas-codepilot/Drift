@@ -62,7 +62,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
             {
                 Changed(nameof(StatusText), nameof(IsBusy), nameof(CanDownload), nameof(CanCancel), nameof(CanDelete),
                     nameof(CanSelect), nameof(ShowProgress), nameof(IsIndeterminate), nameof(ShowError),
-                    nameof(CanPreview), nameof(IsReady), nameof(CanMark));
+                    nameof(CanPreview), nameof(IsReady), nameof(CanMark), nameof(DownloadButtonText), nameof(PreviewNote));
             }
         }
     }
@@ -164,6 +164,8 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     public long SizeBytes => Size;
 
     /// <summary>"4K", "1080p", "720p", "Low resolution" or empty. Judged from the real pixel size, never from the title.</summary>
+    public bool HasQualityBadge => QualityBadge.Length > 0;
+
     public string QualityBadge => ResolvedVideo.QualityOf(Width, Height);
 
     public string LicenseShort => !string.IsNullOrWhiteSpace(_stored?.LicenseName) ? _stored!.LicenseName : _info?.LicenseName ?? "";
@@ -274,7 +276,14 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
 
     public bool ShowError => _errorText.Length > 0 && _state != ItemState.Ready;
 
-    public string DownloadButtonText => _partialBytes > 0 ? "Resume" : "Download";
+    public string DownloadButtonText => _state == ItemState.Failed ? "Retry" : _partialBytes > 0 ? "Resume" : "Download";
+
+    /// <summary>What the Preview button will really play. Never promises a preview the source does not offer.</summary>
+    public string PreviewNote => _state == ItemState.Ready
+        ? "Plays the downloaded file from your PC"
+        : HasPreviewStream
+            ? $"Streams a small {_info!.PreviewHeight}p copy from the source ({(_info.PreviewSizeBytes > 0 ? VideoSupport.FormatFileSize(_info.PreviewSizeBytes) : "size unknown")}); the original is not downloaded"
+            : "The source offers no preview stream; use the source page to watch it";
 
     public string DeleteButtonText => _state == ItemState.Ready ? "Delete" : "Discard partial";
 
@@ -314,8 +323,8 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
 
     private void ChangedDetails() =>
         Changed(nameof(ResolutionText), nameof(QualityNote), nameof(HasQualityNote), nameof(DurationText), nameof(SizeText), nameof(LicenseText), nameof(DetailsText), nameof(PageUrl), nameof(HasPageUrl), nameof(SourceLine), nameof(StatusText),
-            nameof(PixelWidth), nameof(PixelHeight), nameof(DurationSeconds), nameof(SizeBytes), nameof(QualityBadge), nameof(LicenseShort),
-            nameof(HasVerifiedSource), nameof(HasPreviewStream), nameof(PreviewUrl), nameof(CanPreview), nameof(CanMark));
+            nameof(PixelWidth), nameof(PixelHeight), nameof(DurationSeconds), nameof(SizeBytes), nameof(QualityBadge), nameof(HasQualityBadge), nameof(LicenseShort),
+            nameof(HasVerifiedSource), nameof(HasPreviewStream), nameof(PreviewUrl), nameof(CanPreview), nameof(CanMark), nameof(PreviewNote));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

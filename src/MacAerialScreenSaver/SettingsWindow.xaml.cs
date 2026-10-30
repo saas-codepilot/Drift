@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -14,13 +16,16 @@ namespace MacAerialScreenSaver;
 /// <summary>Library of downloadable videos, the user's own videos, and playback options.</summary>
 public partial class SettingsWindow : Window
 {
-    private const string AllCategories = "All categories";
-
     private readonly SaverSettings _settings;
     private readonly LibraryService _library;
     private readonly ObservableCollection<string> _custom;
     private readonly CancellationTokenSource _refreshCts = new();
     private readonly ScreenSaverRegistration _scr = ScreenSaverRegistration.CreateDefault();
+    private readonly LibraryFilter _filter = new();
+    private ListCollectionView _view = null!;
+    private ListCollectionView _downloadedView = null!;
+    private bool _ready;
+    private sealed record CategoryEntry(string Name, string Label);
     private static readonly int[] IdleChoices = { 1, 2, 3, 5, 10, 15, 20, 30, 60 };
 
     public SettingsWindow()
@@ -32,12 +37,7 @@ public partial class SettingsWindow : Window
         _custom = new ObservableCollection<string>(_settings.VideoPaths);
 
         // Library tab
-        var categories = new List<string> { AllCategories };
-        categories.AddRange(_library.Categories);
-        CategoryBox.ItemsSource = categories;
-        CategoryBox.SelectedIndex = 0;
-        ShowCategory(AllCategories);
-        CategoryBox.SelectionChanged += (_, _) => ShowCategory(CategoryBox.SelectedItem as string ?? AllCategories);
+        SetUpLibraryView();
         UpdateStorageText();
 
         // My videos tab
@@ -77,11 +77,163 @@ public partial class SettingsWindow : Window
 
     // ---- Library tab ----
 
-    private void ShowCategory(string category)
+    private void SetUpLibraryView()
     {
-        LibraryList.ItemsSource = category == AllCategories
-            ? _library.Items.ToList()
-            : _library.Items.Where(i => string.Equals(i.Category, category, StringComparison.OrdinalIgnoreCase)).ToList();
+        var entries = new List<CategoryEntry> { new(LibraryFilter.AllCategories, $"All videos  ({_library.Items.Count})") };
+        entries.AddRange(_library.Categories.Select(c => new CategoryEntry(c, $"{c}  ({_library.Items.Count(i => string.Equals(i.Category, c, StringComparison.OrdinalIgnoreCase))})")));
+        CategoryList.ItemsSource = entries;
+        CategoryList.SelectedIndex = 0;
+
+        ResolutionBox.ItemsSource = new[] { "Any resolution", "1080p or better", "4K only" };
+        DurationBox.ItemsSource = new[] { "Any length", "Under 1 minute", "1 to 3 minutes", "Over 3 minutes" };
+        StatusBox.ItemsSource = new[] { "All", "Not downloaded", "Downloaded", "Needs attention" };
+        ViewBox.ItemsSource = new[] { "Grid", "List" };
+        ResolutionBox.SelectedIndex = DurationBox.SelectedIndex = StatusBox.SelectedIndex = ViewBox.SelectedIndex = 0;
+
+        _view = new ListCollectionView(_library.Items.ToList()) { Filter = o => o is LibraryItemViewModel v && _filter.Matches(v) };
+        LibraryList.ItemsSource = _view;
+        _downloadedView = new ListCollectionView(_library.Items.ToList()) { Filter = o => o is LibraryItemViewModel v && v.State == ItemState.Ready };
+        DownloadedList.ItemsSource = _downloadedView;
+
+        foreach (LibraryItemViewModel item in _library.Items)
+        {
+            item.PropertyChanged += OnItemChanged;
+        }
+
+        CategoryList.SelectionChanged += (_, _) => { _filter.Category = (CategoryList.SelectedItem as CategoryEntry)?.Name ?? LibraryFilter.AllCategories; RefreshViews(); };
+        SearchBox.TextChanged += (_, _) => { _filter.Search = SearchBox.Text; RefreshViews(); };
+        ResolutionBox.SelectionChanged += (_, _) => { _filter.Resolution = (ResolutionFilter)Math.Max(0, ResolutionBox.SelectedIndex); RefreshViews(); };
+        DurationBox.SelectionChanged += (_, _) => { _filter.Duration = (DurationFilter)Math.Max(0, DurationBox.SelectedIndex); RefreshViews(); };
+        StatusBox.SelectionChanged += (_, _) => { _filter.Status = (StatusFilter)Math.Max(0, StatusBox.SelectedIndex); RefreshViews(); };
+        ViewBox.SelectionChanged += (_, _) => OnViewModeChanged();
+        _ready = true;
+        UpdateSelectionText();
+        UpdateDownloadedNote();
+    }
+
+    private void OnViewModeChanged()
+    {
+        bool list = ViewBox.SelectedIndex == 1;
+        LibraryList.ItemTemplate = (DataTemplate)FindResource(list ? "RowTemplate" : "CardTemplate");
+        LibraryList.ItemsPanel = list
+            ? new ItemsPanelTemplate(new FrameworkElementFactory(typeof(StackPanel)))
+            : new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+    }
+
+    private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(LibraryItemViewModel.State):
+                RefreshViews();
+                UpdateDownloadedNote();
+                break;
+            case nameof(LibraryItemViewModel.MarkedForDownload):
+            case nameof(LibraryItemViewModel.CanMark):
+                UpdateSelectionText();
+                break;
+        }
+    }
+
+    private void RefreshViews()
+    {
+        if (!_ready)
+        {
+            return;
+        }
+
+        _view.Refresh();
+        _downloadedView.Refresh();
+        UpdateSelectionText();
+    }
+
+    private void UpdateDownloadedNote()
+    {
+        List<LibraryItemViewModel> ready = _library.Items.Where(i => i.State == ItemState.Ready).ToList();
+        DownloadedNote.Text = ready.Count == 0
+            ? "Nothing downloaded yet. Preview and download videos on the Discover tab."
+            : $"{ready.Count} video(s) on this PC, {VideoSupport.FormatFileSize(ready.Sum(i => i.SizeBytes))}. They play offline. Tick the ones that should be in the screen saver playlist.";
+    }
+
+    private void UpdateSelectionText()
+    {
+        SelectionSummary s = DownloadSelection.Summarize(_library.Items);
+        SelectionText.Text = s.Count == 0
+            ? "No videos selected"
+            : $"{s.Count} selected  -  {VideoSupport.FormatFileSize(s.TotalBytes)}" + (s.UnknownSizeCount > 0 ? " (some sizes unknown)" : "");
+        DownloadSelectedButton.IsEnabled = s.Count > 0;
+    }
+
+    private void OnSelectAllClick(object sender, RoutedEventArgs e)
+    {
+        foreach (LibraryItemViewModel v in _view.Cast<LibraryItemViewModel>().Where(v => v.CanMark))
+        {
+            v.MarkedForDownload = true;
+        }
+    }
+
+    private void OnDeselectAllClick(object sender, RoutedEventArgs e)
+    {
+        foreach (LibraryItemViewModel v in _library.Items)
+        {
+            v.MarkedForDownload = false;
+        }
+    }
+
+    private async void OnDownloadSelectedClick(object sender, RoutedEventArgs e)
+    {
+        SelectionSummary summary = DownloadSelection.Summarize(_library.Items);
+        if (summary.Count == 0)
+        {
+            MessageBox.Show(this, summary.Skipped.Count > 0 ? "None of the ticked videos can be downloaded:\n" + string.Join("\n", summary.Skipped.Take(8)) : "Tick the videos you want first.",
+                "Nothing to download", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        // Nothing starts until the person confirms the summary.
+        if (MessageBox.Show(this, DownloadSelection.ConfirmText(summary), "Download selected videos", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        await DownloadManyAsync(summary.ToDownload);
+    }
+
+    private async void OnRetryFailedClick(object sender, RoutedEventArgs e)
+    {
+        List<LibraryItemViewModel> failed = _library.Items.Where(i => i.State == ItemState.Failed && i.CanDownload && i.HasVerifiedSource).ToList();
+        if (failed.Count == 0)
+        {
+            MessageBox.Show(this, "No failed downloads to retry.", "Retry failed", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await DownloadManyAsync(failed);
+    }
+
+    private async Task DownloadManyAsync(IReadOnlyList<LibraryItemViewModel> items)
+    {
+        foreach (LibraryItemViewModel v in items)
+        {
+            v.MarkedForDownload = false;
+        }
+
+        // Each card queues itself; the service runs them one after another.
+        await Task.WhenAll(items.Select(v => _library.DownloadAsync(v)));
+        UpdateStorageText();
+        UpdateSelectionText();
+    }
+
+    private void OnPreviewClick(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { CanPreview: true } item)
+        {
+            new PreviewWindow(item, _library.LocalPathOf(item), async v =>
+            {
+                await _library.DownloadAsync(v);
+                UpdateStorageText();
+            }) { Owner = this }.ShowDialog();
+        }
     }
 
     private void UpdateStorageText() => StorageText.Text = _library.StorageText;
@@ -124,6 +276,7 @@ public partial class SettingsWindow : Window
         {
             await _library.DownloadAsync(item);
             UpdateStorageText();
+            UpdateSelectionText();
         }
     }
 
