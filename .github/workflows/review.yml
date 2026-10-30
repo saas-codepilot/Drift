@@ -9,6 +9,7 @@ on:
       - tools/review/review.ps1
       - tools/review/queries.txt
       - tools/review/titles.txt
+      - tools/review/mode.txt
       - .github/workflows/review.yml
 
 permissions:
@@ -20,6 +21,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          ffmpeg -version | Select-Object -First 1
       - name: Render contact sheets
         shell: pwsh
         run: ./tools/review/review.ps1

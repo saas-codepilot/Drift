@@ -1,26 +1,34 @@
 # One Commons search phrase per line ("filetype:video" is added). Candidates must be >=1900x1060, >=20 s, <=800 MB, allowed licence.
-aerial drone city skyline
-drone footage coastline cliffs
-aerial view mountains drone 4k
-aerial view desert dunes
-aerial view island drone
-drone flight over forest
-aerial view lake fjord drone
-aerial view sea waves beach drone
-underwater coral reef 4k
-underwater kelp forest
-aerial view river valley
-drone footage waterfall
-aerial view snow mountains
-aerial view harbour city sunset
-Earth from space ISS 4K
-aerial view of vineyards
-aerial footage canyon
-drone footage lighthouse coast
-aerial view volcano
-drone footage sunrise over clouds
-aerial city night lights
-aerial footage bridge city
-aerial glacier ice
-drone footage rice terraces
-aerial footage atoll lagoon
+aerial view desert dunes drone
+sand dunes aerial 4k
+Sahara aerial video
+Namib desert aerial
+Wadi Rum drone
+desert canyon drone footage
+Death Valley drone
+Dubai skyline aerial
+Tokyo aerial drone
+Singapore aerial drone
+Shanghai skyline drone
+Istanbul aerial drone
+Paris aerial drone
+Rome aerial drone
+Barcelona aerial drone
+Venice aerial drone
+Santorini drone
+Maldives aerial
+Hawaii aerial drone
+Faroe Islands drone
+Lofoten aerial
+Iceland aerial drone
+Dolomites drone
+Patagonia aerial
+New Zealand aerial drone
+Himalaya aerial
+Norway fjord drone
+Earth from space timelapse 4K
+Earth from orbit night lights
+coral reef underwater 4k
+underwater ocean 4k
+sea turtle underwater
+jellyfish underwater
