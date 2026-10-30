@@ -3,7 +3,18 @@
 A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
 Built with .NET 8 and WPF.
 
-## Status: Milestone 5 (real downloads, verified quality, Windows screen saver registration)
+## Status: Milestone 6 (curated Library with real thumbnails and preview)
+
+**New in Milestone 6**
+- Dark Library with 50 reviewed clips in Cityscapes, Earth from Space, Mountains, Oceans & Coastlines, Islands, Forests & Nature, Underwater and Landscapes. Every card shows a real frame cut by CI from the actual video file (`Library/thumbs`, embedded in the program), the real resolution, duration, size, licence and download state. A card without a picture says "Thumbnail not available".
+- Preview player: plays the small stream Wikimedia itself offers (about 360p), so previewing does not download the original. Downloaded videos preview from your PC. If the source has no stream, the button is hidden.
+- Tick videos, "Select all shown", "Download selected" with a confirmation (count, total size, skipped items), "Retry failed", per-card Cancel/Resume. Filters by category, search, resolution, length and status; grid or list view; a "Downloaded" tab to preview, add to or remove from the playlist, and delete.
+- The player draws no title, date or other text. Clips can carry trims so an end card in the original is never shown. Fill is the default picture size; "Show the whole picture" is optional.
+- All metadata comes from `catalog.resolved.json`, written by the CI "snapshot" job from the live Wikimedia API (works even where commons.wikimedia.org is blocked).
+
+**Not covered:** the reference YouTube playlist (137 videos) could not be read automatically (only its header was returned), and YouTube videos are not downloaded because their licence is not verifiable. The catalogue is Wikimedia Commons footage with allowed licences only (public domain, CC0, CC BY, CC BY-SA); Pexels/Pixabay/Mixkit were not added because their licences restrict redistribution and have no verified stable direct URLs. The look is "Aerial-style", not Apple's footage.
+
+## Status before Milestone 6: Milestone 5 (real downloads, verified quality, Windows screen saver registration)
 
 - **Library**: 58 freely licensed clips (Space, Oceans, Nature, Landscapes, Cities), all 1080p or 4K as reported by the
   source API (not by the catalogue). Nothing downloads until you press **Download**; each card shows the real
