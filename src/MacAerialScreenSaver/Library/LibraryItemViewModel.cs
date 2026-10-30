@@ -28,6 +28,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     private string _errorText = "";
     private long _partialBytes;
     private bool _isSelected;
+    private bool _marked;
     private bool _unavailable;
 
     public LibraryItemViewModel(CatalogItem item, SourceInfo? source)
@@ -60,7 +61,8 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
             if (Set(ref _state, value))
             {
                 Changed(nameof(StatusText), nameof(IsBusy), nameof(CanDownload), nameof(CanCancel), nameof(CanDelete),
-                    nameof(CanSelect), nameof(ShowProgress), nameof(IsIndeterminate), nameof(ShowError));
+                    nameof(CanSelect), nameof(ShowProgress), nameof(IsIndeterminate), nameof(ShowError),
+                    nameof(CanPreview), nameof(IsReady), nameof(CanMark));
             }
         }
     }
@@ -144,7 +146,47 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
         set => Set(ref _isSelected, value);
     }
 
+    /// <summary>The "download this" tick box on the card. Separate from <see cref="IsSelected"/> ("play this in the screen saver").</summary>
+    public bool MarkedForDownload
+    {
+        get => _marked;
+        set => Set(ref _marked, value);
+    }
+
     // ---- what is known about the video ----
+
+    public int PixelWidth => Width;
+
+    public int PixelHeight => Height;
+
+    public double DurationSeconds => Duration;
+
+    public long SizeBytes => Size;
+
+    /// <summary>"4K", "1080p", "720p", "Low resolution" or empty. Judged from the real pixel size, never from the title.</summary>
+    public string QualityBadge => ResolvedVideo.QualityOf(Width, Height);
+
+    public string LicenseShort => !string.IsNullOrWhiteSpace(_stored?.LicenseName) ? _stored!.LicenseName : _info?.LicenseName ?? "";
+
+    /// <summary>
+    /// True only when the source has told us (live or from the saved snapshot) a real https file address and an allowed licence.
+    /// Nothing is ever downloaded without this.
+    /// </summary>
+    public bool HasVerifiedSource => _info is not null && _info.LicenseAllowed
+        && _info.DownloadUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The source offers a small stream, so the video can be watched without downloading the original.</summary>
+    public bool HasPreviewStream => _info is { HasPreview: true };
+
+    public string PreviewUrl => _info?.PreviewUrl ?? "";
+
+    /// <summary>The Preview button is shown only when something real can be played: the downloaded file, or a stream the source provides.</summary>
+    public bool CanPreview => _state == ItemState.Ready || HasPreviewStream;
+
+    public bool IsReady => _state == ItemState.Ready;
+
+    /// <summary>Can this card be ticked for a bulk download?</summary>
+    public bool CanMark => CanDownload && HasVerifiedSource;
 
     private int Width => _stored?.Width > 0 ? _stored.Width : _info?.Width ?? 0;
 
@@ -271,7 +313,9 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     }
 
     private void ChangedDetails() =>
-        Changed(nameof(ResolutionText), nameof(QualityNote), nameof(HasQualityNote), nameof(DurationText), nameof(SizeText), nameof(LicenseText), nameof(DetailsText), nameof(PageUrl), nameof(HasPageUrl), nameof(SourceLine), nameof(StatusText));
+        Changed(nameof(ResolutionText), nameof(QualityNote), nameof(HasQualityNote), nameof(DurationText), nameof(SizeText), nameof(LicenseText), nameof(DetailsText), nameof(PageUrl), nameof(HasPageUrl), nameof(SourceLine), nameof(StatusText),
+            nameof(PixelWidth), nameof(PixelHeight), nameof(DurationSeconds), nameof(SizeBytes), nameof(QualityBadge), nameof(LicenseShort),
+            nameof(HasVerifiedSource), nameof(HasPreviewStream), nameof(PreviewUrl), nameof(CanPreview), nameof(CanMark));
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

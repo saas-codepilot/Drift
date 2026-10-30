@@ -96,7 +96,7 @@ public sealed class LicenseAndCatalogTests
     public void ShippedCatalog_CoversTheRequestedCategories()
     {
         IReadOnlyList<string> cats = BuiltIn().Categories;
-        foreach (string wanted in new[] { "Nature", "Oceans", "Cities", "Landscapes", "Space" })
+        foreach (string wanted in new[] { "Cityscapes", "Earth from Space", "Mountains", "Oceans & Coastlines", "Islands", "Forests & Nature", "Underwater", "Landscapes" })
         {
             Assert.Contains(wanted, cats);
         }

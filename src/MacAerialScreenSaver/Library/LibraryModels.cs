@@ -43,8 +43,17 @@ internal sealed record ResolvedVideo(
     string Author,
     string PageUrl,
     string Sha1,
-    string Mime)
+    string Mime,
+    string PreviewUrl = "",
+    int PreviewWidth = 0,
+    int PreviewHeight = 0,
+    long PreviewSizeBytes = 0,
+    int ThumbSeconds = 0)
 {
+    /// <summary>A small stream the source itself offers (Commons transcodes), so the video can be watched without downloading the original.</summary>
+    [JsonIgnore]
+    public bool HasPreview => PreviewUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
     [JsonIgnore]
     public bool LicenseAllowed => LicensePolicy.IsAllowed(LicenseName);
 

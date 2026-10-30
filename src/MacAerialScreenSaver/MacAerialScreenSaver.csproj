@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Library\catalog.json" LogicalName="catalog.json" />
     <!-- Real URLs, sizes, SHA-1 and licences of the catalogue, written by CI from the live Wikimedia API. -->
     <EmbeddedResource Include="Library\catalog.resolved.json" LogicalName="catalog.resolved.json" />
+    <EmbeddedResource Include="Library\thumbs\*.jpg" LogicalName="thumbs/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

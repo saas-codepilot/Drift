@@ -78,6 +78,22 @@ public sealed class PlaylistTests : IDisposable
     }
 
     [Fact]
+    public async Task Builder_PassesTheCatalogueTrims_SoEndCardsAreNeverShown()
+    {
+        var store = new LibraryStore(_root);
+        byte[] data = Helpers.Bytes(2000);
+        await new DownloadManager(new System.Net.Http.HttpClient(FakeHandler.ForFile(data)), store, _ => long.MaxValue)
+            .DownloadAsync(Helpers.Item("have"), new FakeSource(_ => Helpers.Video(data)), null, CancellationToken.None);
+        var catalog = Catalog.Parse("""{"sources":[{"id":"s","kind":"x"}],"items":[{"id":"have","title":"Has an end card","sourceId":"s","sourceKey":"k","startTrimSeconds":2,"endTrimSeconds":9}]}""");
+
+        PlaylistResult r = PlaylistBuilder.Build(new SaverSettings { LibraryVideoIds = { "have" }, IncludeCustomVideos = false }, store, catalog);
+
+        PlaylistEntry e = Assert.Single(r.Entries);
+        Assert.Equal(2, e.TrimStart);
+        Assert.Equal(9, e.TrimEnd);
+    }
+
+    [Fact]
     public void Builder_CustomFiles_AreIncludedUnlessSwitchedOff_AndWebmIsAccepted()
     {
         Directory.CreateDirectory(_root);

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "sources": [
     {
       "id": "commons",
@@ -12,305 +12,385 @@
   ],
   "items": [
     {
-      "id": "earth-4k-extended",
-      "title": "The Earth - 4K Extended Edition",
-      "category": "Space",
-      "sourceId": "commons",
-      "sourceKey": "File:The Earth - 4K Extended Edition.webm",
-      "description": "NASA footage of Earth from orbit. Very large file (about 3 GB, one hour)."
-    },
-    {
-      "id": "earth-day-2017-4k",
-      "title": "Earth Day 2017 - 4K Earth Views From Space",
-      "category": "Space",
-      "sourceId": "commons",
-      "sourceKey": "File:Earth Day 2017 - 4K Earth Views From Space.webm",
-      "description": "NASA 4K views of Earth from the space station."
-    },
-    {
-      "id": "iss-4k-crew-earth",
-      "title": "ISS 4K Crew Earth Observations",
-      "category": "Space",
-      "sourceId": "commons",
-      "sourceKey": "File:ISS 4K Crew Earth Observations.webm",
-      "description": "NASA 4K Earth observations by the station crew."
-    },
-    {
-      "id": "ultra-high-definition-video-from-the-interna",
-      "title": "Ultra High Definition Video from the International Space Station (Reel 1)",
-      "category": "Space",
-      "sourceId": "commons",
-      "sourceKey": "File:Ultra High Definition Video from the International Space Station (Reel 1).webm"
-    },
-    {
-      "id": "aurora-australis-as-seen-from-iss-svs31281-1",
-      "title": "Aurora Australis as seen from ISS (SVS31281 - 1080p25)",
-      "category": "Space",
-      "sourceId": "commons",
-      "sourceKey": "File:Aurora Australis as seen from ISS (SVS31281 - 1080p25).webm"
-    },
-    {
       "id": "neowise-from-the-international-space-station",
       "title": "NEOWISE from the International space station",
-      "category": "Space",
+      "category": "Earth from Space",
       "sourceId": "commons",
-      "sourceKey": "File:NEOWISE from the International space station.webm"
+      "sourceKey": "File:NEOWISE from the International space station.webm",
+      "description": "Comet NEOWISE above the glowing limb of Earth, filmed from the International Space Station."
     },
     {
-      "id": "alexander-gersts-earth-timelapses-2017-reiss",
-      "title": "Alexander Gerst’s Earth timelapses (2017 reissue) ESA380570",
-      "category": "Space",
+      "id": "ultra-high-definition-4k-view-of-planet-eart",
+      "title": "Ultra High Definition (4K) View of Planet Earth",
+      "category": "Earth from Space",
       "sourceId": "commons",
-      "sourceKey": "File:Alexander Gerst’s Earth timelapses (2017 reissue) ESA380570.webm"
+      "sourceKey": "File:Ultra High Definition (4K) View of Planet Earth.webm",
+      "description": "NASA 4K view of Earth's clouds and oceans from orbit.",
+      "endTrimSeconds": 8.0
     },
     {
-      "id": "drone-flight-cape-kiwanda-pacific-city-orego",
-      "title": "Drone Flight- Cape Kiwanda, Pacific City, Oregon",
-      "category": "Oceans",
+      "id": "stanley-hong-kong",
+      "title": "Stanley Hong Kong Drone 2020",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Drone Flight- Cape Kiwanda, Pacific City, Oregon.webm"
+      "sourceKey": "File:Stanley Hong Kong Drone 2020.webm",
+      "description": "Drone flight over Stanley Bay and its waterfront, Hong Kong."
     },
     {
-      "id": "destination-oregon-coast-perfect-for-cinemat",
-      "title": "Destination Oregon Coast - Perfect For Cinematic Drones",
-      "category": "Oceans",
+      "id": "cork-container-terminal",
+      "title": "Aerial views at night of Cork Container Terminal (CCT) in Ringaskiddy, County Cork, Ireland",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Destination Oregon Coast - Perfect For Cinematic Drones.webm"
-    },
-    {
-      "id": "galveston-beach-seawall-and-pleasure-pier-4k",
-      "title": "Galveston Beach Seawall and Pleasure Pier 4k Drone Video Summer 2021",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Galveston Beach Seawall and Pleasure Pier 4k Drone Video Summer 2021.webm"
-    },
-    {
-      "id": "ocean-shores-wa-drone-footage-2024",
-      "title": "Ocean Shores, WA drone footage, 2024",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Ocean Shores, WA drone footage, 2024.webm"
-    },
-    {
-      "id": "doringbaai-lighthouse",
-      "title": "Doringbaai Lighthouse",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Doringbaai Lighthouse.webm"
-    },
-    {
-      "id": "aerial-views-of-windang-island-and-lake-illa",
-      "title": "Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia.webm"
-    },
-    {
-      "id": "aerial-view-of-a-green-sea-turtle-chelonia-m",
-      "title": "Aerial view of a green sea turtle (Chelonia mydas) swimming in the reef at Lady Musgrave Island, Queensland, Australia",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial view of a green sea turtle (Chelonia mydas) swimming in the reef at Lady Musgrave Island, Queensland, Australia.webm"
-    },
-    {
-      "id": "aerial-view-of-a-blacktip-reef-shark-carchar",
-      "title": "Aerial view of a blacktip reef shark (Carcharhinus melanopterus) at Lady Musgrave Island, Queensland, Australia",
-      "category": "Oceans",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial view of a blacktip reef shark (Carcharhinus melanopterus) at Lady Musgrave Island, Queensland, Australia.webm"
+      "sourceKey": "File:Aerial views at night of Cork Container Terminal (CCT) in Ringaskiddy, County Cork, Ireland.webm",
+      "description": "Container terminal and cranes lit at night, Ringaskiddy, Ireland."
     },
     {
       "id": "lido-island-newport-beach-california-by-don",
       "title": "Lido Island Newport Beach California by Don Ramey Logan",
-      "category": "Oceans",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Lido Island Newport Beach California by Don Ramey Logan.webm"
+      "sourceKey": "File:Lido Island Newport Beach California by Don Ramey Logan.webm",
+      "description": "Waterfront homes, docks and yachts of Lido Island, California.",
+      "endTrimSeconds": 10.0
     },
     {
-      "id": "freeport-surfside-jetty-county-park-drone-ae",
-      "title": "Freeport Surfside Jetty County Park Drone Aerial Video and Ground Footage",
-      "category": "Oceans",
+      "id": "aerial-views-over-brisbane-queensland-austra",
+      "title": "Aerial views over Brisbane, Queensland, Australia",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Freeport Surfside Jetty County Park Drone Aerial Video and Ground Footage.webm"
+      "sourceKey": "File:Aerial views over Brisbane, Queensland, Australia.webm",
+      "description": "The Brisbane River at golden hour with ferries and the city skyline.",
+      "endTrimSeconds": 12.0
     },
     {
-      "id": "aurora-borealis-timelapse",
-      "title": "Aurora borealis timelapse",
-      "category": "Nature",
+      "id": "aerial-views-of-downtown-manhattan-new-york",
+      "title": "Aerial views of Downtown Manhattan, New York City, USA in the morning including Freedom Tower, One World Trade, Manhattan Skyline",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Aurora borealis timelapse.webm",
-      "description": "Northern lights timelapse, 1080p."
+      "sourceKey": "File:Aerial views of Downtown Manhattan, New York City, USA in the morning including Freedom Tower, One World Trade, Manhattan Skyline.webm",
+      "description": "Morning light between the towers of Lower Manhattan.",
+      "endTrimSeconds": 15.0
     },
     {
-      "id": "northern-lights-in-motion-timelapse-of-a-sev",
-      "title": "Northern Lights in Motion- Timelapse of a Severe G4 Storm in 4K",
-      "category": "Nature",
+      "id": "6k-newport-ri-historic-district-drone",
+      "title": "6k Newport RI, Historic District Drone",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Northern Lights in Motion- Timelapse of a Severe G4 Storm in 4K.webm"
+      "sourceKey": "File:6k Newport RI, Historic District Drone.webm",
+      "description": "Sunset over the historic district of Newport, Rhode Island. Large file.",
+      "endTrimSeconds": 15.0
     },
     {
-      "id": "aurora-2",
-      "title": "Aurora 2",
-      "category": "Nature",
+      "id": "night-view-chicago",
+      "title": "Night view of Chicago",
+      "category": "Cityscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Aurora 2.webm"
+      "sourceKey": "File:Night view of Chicago.webm",
+      "description": "Chicago skyline at night (short clip)."
     },
     {
-      "id": "molalla-river-in-autumn-45228879031",
-      "title": "Molalla River in autumn (45228879031)",
-      "category": "Nature",
+      "id": "galveston-beach-seawall-and-pleasure-pier-4k",
+      "title": "Galveston Beach Seawall and Pleasure Pier 4k Drone Video Summer 2021",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Molalla River in autumn (45228879031).webm"
+      "sourceKey": "File:Galveston Beach Seawall and Pleasure Pier 4k Drone Video Summer 2021.webm",
+      "description": "Beach, seawall and pier at Galveston, Texas."
     },
     {
-      "id": "molalla-river-in-autumn-43416061480",
-      "title": "Molalla River in autumn (43416061480)",
-      "category": "Nature",
+      "id": "doringbaai-lighthouse",
+      "title": "Doringbaai Lighthouse",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Molalla River in autumn (43416061480).webm"
+      "sourceKey": "File:Doringbaai Lighthouse.webm",
+      "description": "A lighthouse in warm backlight on the coast of South Africa."
     },
     {
-      "id": "aerial-views-of-the-swiss-alps",
-      "title": "Aerial views of the Swiss Alps",
-      "category": "Nature",
+      "id": "aerial-views-of-windang-island-and-lake-illa",
+      "title": "Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of the Swiss Alps.webm"
+      "sourceKey": "File:Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia.webm",
+      "description": "Waves, reef and the lake entrance at Windang, New South Wales."
     },
     {
-      "id": "aerial-views-of-a-forest-in-belarus",
-      "title": "Aerial views of a forest in Belarus",
-      "category": "Nature",
+      "id": "ocean-shores-wa-drone-footage-2024",
+      "title": "Ocean Shores, WA drone footage, 2024",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of a forest in Belarus.webm"
+      "sourceKey": "File:Ocean Shores, WA drone footage, 2024.webm",
+      "description": "Surf running onto a wide sandy beach, Washington State.",
+      "endTrimSeconds": 3.0
     },
     {
-      "id": "snow-forest-drive",
-      "title": "Aerial views of a car driving in snow through a forest",
-      "category": "Nature",
+      "id": "aerial-view-of-sand-beach-top-view-sea-waves",
+      "title": "Aerial view of sand beach. Top view sea waves. Drone footage",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of a car driving in snow through a forest.webm",
-      "description": "Drone footage of a snowy forest road."
+      "sourceKey": "File:Aerial view of sand beach. Top view sea waves. Drone footage.webm",
+      "description": "Top-down view of turquoise waves washing a sandy beach (1080p)."
     },
     {
-      "id": "mount-bromo-hd-timelapse-movie-by-justin-ng",
-      "title": "Mount Bromo HD Timelapse Movie by Justin Ng",
-      "category": "Nature",
+      "id": "drone-flight-cape-kiwanda-pacific-city-orego",
+      "title": "Drone Flight- Cape Kiwanda, Pacific City, Oregon",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:Mount Bromo HD Timelapse Movie by Justin Ng.webm"
+      "sourceKey": "File:Drone Flight- Cape Kiwanda, Pacific City, Oregon.webm",
+      "description": "Haystack rock and sea cliffs at Cape Kiwanda, Oregon.",
+      "endTrimSeconds": 12.0
     },
     {
-      "id": "2018-07-15-timelapse-nuages-belfort",
-      "title": "2018-07-15 Timelapse-nuages-belfort",
-      "category": "Nature",
+      "id": "destination-oregon-coast-perfect-for-cinemat",
+      "title": "Destination Oregon Coast - Perfect For Cinematic Drones",
+      "category": "Oceans & Coastlines",
       "sourceId": "commons",
-      "sourceKey": "File:2018-07-15 Timelapse-nuages-belfort.webm"
+      "sourceKey": "File:Destination Oregon Coast - Perfect For Cinematic Drones.webm",
+      "description": "Cliffs, surf and beaches along the Oregon coast.",
+      "endTrimSeconds": 12.0
     },
     {
-      "id": "timelapse-of-clouds-over-bellevue-canyon",
-      "title": "Timelapse of Clouds over Bellevue Canyon",
-      "category": "Nature",
+      "id": "ynys-aberteifi-recently-translate-to-cardiga",
+      "title": "Ynys Aberteifi (recently translate to Cardigan Island), Y Ferwig, Ceredigion, Cymru - Wales - 01",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Timelapse of Clouds over Bellevue Canyon.webm"
+      "sourceKey": "File:Ynys Aberteifi (recently translate to Cardigan Island), Y Ferwig, Ceredigion, Cymru - Wales - 01.webm",
+      "description": "Cardigan Island and the Welsh coast from the air.",
+      "endTrimSeconds": 3.0
     },
     {
-      "id": "cloud-timelapse-in-new-mexico",
-      "title": "Cloud timelapse in New Mexico",
-      "category": "Nature",
+      "id": "aerial-imagery-of-sommary-and-surrounding-is",
+      "title": "Aerial imagery of Sommarøy and surrounding islands, Norway",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Cloud timelapse in New Mexico.webm"
+      "sourceKey": "File:Aerial imagery of Sommarøy and surrounding islands, Norway.webm",
+      "description": "Snowy hills and turquoise water around Sommarøy, Arctic Norway.",
+      "endTrimSeconds": 3.0
     },
     {
-      "id": "lala-lake-romania-4k-aerial",
-      "title": "Lala Lake, Romania - 4K Aerial",
-      "category": "Nature",
+      "id": "aerial-imagery-of-sommary-sommary-bridge-and",
+      "title": "Aerial imagery of Sommarøy, Sommarøy Bridge and surrounding islands, Norway",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Lala Lake, Romania - 4K Aerial.webm"
+      "sourceKey": "File:Aerial imagery of Sommarøy, Sommarøy Bridge and surrounding islands, Norway.webm",
+      "description": "Islands, a bridge and a small lighthouse off Sommarøy, Norway.",
+      "endTrimSeconds": 3.0
     },
     {
-      "id": "aerial-views-of-mohawk-lake-breckenridge-col",
-      "title": "Aerial views of Mohawk Lake, Breckenridge, Colorado, United States of America",
-      "category": "Nature",
+      "id": "wallis-et-futuna-16-ans-apres",
+      "title": "WALLIS ET FUTUNA - 16 ans après",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Mohawk Lake, Breckenridge, Colorado, United States of America.webm"
+      "sourceKey": "File:WALLIS ET FUTUNA - 16 ans après.webm",
+      "description": "Green island landscapes and villages of Wallis and Futuna (1080p).",
+      "endTrimSeconds": 3.0
     },
     {
-      "id": "rhaeadr-ewynnol-betws-y-coed-waterfall-in-wa",
-      "title": "Rhaeadr Ewynnol, Betws-y-coed - waterfall in Wales",
-      "category": "Nature",
+      "id": "aerial-views-of-green-sea-turtle-chelonia-my",
+      "title": "Aerial views of green sea turtle (Chelonia mydas) tracks in the sand at Lady Musgrave Island, Queensland, Australia",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Rhaeadr Ewynnol, Betws-y-coed - waterfall in Wales.webm"
+      "sourceKey": "File:Aerial views of green sea turtle (Chelonia mydas) tracks in the sand at Lady Musgrave Island, Queensland, Australia.webm",
+      "description": "Turtle tracks on the sand and reef flats of Lady Musgrave Island, Australia."
     },
     {
-      "id": "drone-video-of-keila-waterfall-and-manor-in",
-      "title": "Drone video of Keila waterfall and manor in Keila-Joa, Estonia",
-      "category": "Nature",
+      "id": "eglwys-llangwyfan-ynys-cribinau-ynys-mon-ang",
+      "title": "Eglwys Llangwyfan, Ynys Cribinau, Ynys Môn, Anglesey, Cymru (Wales) 2",
+      "category": "Islands",
       "sourceId": "commons",
-      "sourceKey": "File:Drone video of Keila waterfall and manor in Keila-Joa, Estonia.webm"
+      "sourceKey": "File:Eglwys Llangwyfan, Ynys Cribinau, Ynys Môn, Anglesey, Cymru (Wales) 2.webm",
+      "description": "A white chapel on a tiny tidal island off Anglesey, Wales.",
+      "endTrimSeconds": 2.0
     },
     {
-      "id": "madeira-welcome-paradise",
-      "title": "MADEIRA - Welcome to Paradise - 4K Drone Video",
-      "category": "Landscapes",
+      "id": "aerial-view-of-a-blacktip-reef-shark-carchar",
+      "title": "Aerial view of a blacktip reef shark (Carcharhinus melanopterus) at Lady Musgrave Island, Queensland, Australia",
+      "category": "Underwater",
       "sourceId": "commons",
-      "sourceKey": "File:MADEIRA - Welcome to Paradise - 4K Drone Video.webm",
-      "description": "Drone footage of Madeira."
+      "sourceKey": "File:Aerial view of a blacktip reef shark (Carcharhinus melanopterus) at Lady Musgrave Island, Queensland, Australia.webm",
+      "description": "A blacktip reef shark seen from above through clear shallow water (short clip)."
     },
     {
-      "id": "nes-kirkeruiner",
-      "title": "Nes kirkeruiner",
-      "category": "Landscapes",
+      "id": "aerial-view-of-a-green-sea-turtle-chelonia-m",
+      "title": "Aerial view of a green sea turtle (Chelonia mydas) swimming in the reef at Lady Musgrave Island, Queensland, Australia",
+      "category": "Underwater",
       "sourceId": "commons",
-      "sourceKey": "File:Nes kirkeruiner.webm",
-      "description": "Drone footage of church ruins in Norway."
+      "sourceKey": "File:Aerial view of a green sea turtle (Chelonia mydas) swimming in the reef at Lady Musgrave Island, Queensland, Australia.webm",
+      "description": "A green sea turtle and coral seen from above through clear water."
     },
     {
       "id": "piz-neir-aerial-video-4k",
       "title": "Piz Neir, aerial video 4k",
-      "category": "Landscapes",
+      "category": "Mountains",
       "sourceId": "commons",
-      "sourceKey": "File:Piz Neir, aerial video 4k.webm"
+      "sourceKey": "File:Piz Neir, aerial video 4k.webm",
+      "description": "Rocky summit and Alpine ranges, Switzerland."
+    },
+    {
+      "id": "piz-campagnung-aerial-video",
+      "title": "Piz Campagnung, aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Piz Campagnung, aerial video.webm",
+      "description": "Snow-streaked peak in the Swiss Alps (1080p)."
+    },
+    {
+      "id": "piz-surgonda-aerial-video",
+      "title": "Piz Surgonda, aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Piz Surgonda, aerial video.webm",
+      "description": "Snow fields and ridges of the Swiss Alps (1080p)."
+    },
+    {
+      "id": "buelenhorn-monstein-aerial-video",
+      "title": "Büelenhorn (Monstein), aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Büelenhorn (Monstein), aerial video.webm",
+      "description": "Snowy ridges above Monstein, Switzerland (1080p)."
+    },
+    {
+      "id": "muchetta-aerial-video",
+      "title": "Muchetta, aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Muchetta, aerial video.webm",
+      "description": "Sunlit mountain ridges in the Albula Alps (1080p)."
+    },
+    {
+      "id": "alplihorn-albula-range-aerial-video",
+      "title": "Älplihorn (Albula Range), aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Älplihorn (Albula Range), aerial video.webm",
+      "description": "Albula Range summits in autumn light (1080p)."
+    },
+    {
+      "id": "test-area-of-wsl-institute-for-snow-and-aval",
+      "title": "Test area of WSL Institute for Snow and Avalanche Research SLF, Weissfluhjoch, aerial video",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Test area of WSL Institute for Snow and Avalanche Research SLF, Weissfluhjoch, aerial video.webm",
+      "description": "Snow slopes at Weissfluhjoch, Switzerland (1080p)."
+    },
+    {
+      "id": "aerial-views-of-the-swiss-alps",
+      "title": "Aerial views of the Swiss Alps",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of the Swiss Alps.webm",
+      "description": "Rock towers and alpine meadows.",
+      "endTrimSeconds": 3.0
+    },
+    {
+      "id": "aerial-views-of-mohawk-lake-breckenridge-col",
+      "title": "Aerial views of Mohawk Lake, Breckenridge, Colorado, United States of America",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of Mohawk Lake, Breckenridge, Colorado, United States of America.webm",
+      "description": "A mountain valley and lakes above Breckenridge, Colorado."
+    },
+    {
+      "id": "mount-bromo-hd-timelapse-movie-by-justin-ng",
+      "title": "Mount Bromo HD Timelapse Movie by Justin Ng",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Mount Bromo HD Timelapse Movie by Justin Ng.webm",
+      "description": "Clouds streaming above Mount Bromo, Indonesia (timelapse, 1080p).",
+      "endTrimSeconds": 8.0
+    },
+    {
+      "id": "snow-forest-drive",
+      "title": "Aerial views of a car driving in snow through a forest",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of a car driving in snow through a forest.webm",
+      "description": "A single car on a snowy forest road.",
+      "endTrimSeconds": 3.0
+    },
+    {
+      "id": "molalla-river-in-autumn-45228879031",
+      "title": "Molalla River in autumn (45228879031)",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Molalla River in autumn (45228879031).webm",
+      "description": "Autumn forest and boulders on the Molalla River, Oregon (public domain, 1080p)."
+    },
+    {
+      "id": "fall-foliage-colors-in-virginia-4k-drone-vie",
+      "title": "Fall foliage colors in Virginia - 4k Drone view",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Fall foliage colors in Virginia - 4k Drone view.webm",
+      "description": "Fog drifting over autumn forest, Virginia. Very long, large file."
+    },
+    {
+      "id": "the-slufter-from-above",
+      "title": "The Slufter from above",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:The Slufter from above.webm",
+      "description": "A tidal creek winding through green dunes, Texel, Netherlands.",
+      "endTrimSeconds": 3.0
+    },
+    {
+      "id": "aurora-borealis-timelapse",
+      "title": "Aurora borealis timelapse",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Aurora borealis timelapse.webm",
+      "description": "Northern lights over a lake and forest (timelapse, 1080p).",
+      "endTrimSeconds": 8.0
     },
     {
       "id": "motta-vallac-aerial-video",
       "title": "Motta Vallac, aerial video",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Motta Vallac, aerial video.webm"
+      "sourceKey": "File:Motta Vallac, aerial video.webm",
+      "description": "Alpine valley, forest and village, Switzerland."
     },
     {
       "id": "landwasserviadukt-aerial-video",
       "title": "Landwasserviadukt, aerial video",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Landwasserviadukt, aerial video.webm"
-    },
-    {
-      "id": "piz-campagnung-aerial-video",
-      "title": "Piz Campagnung, aerial video",
-      "category": "Landscapes",
-      "sourceId": "commons",
-      "sourceKey": "File:Piz Campagnung, aerial video.webm"
+      "sourceKey": "File:Landwasserviadukt, aerial video.webm",
+      "description": "A red train crossing the Landwasser Viaduct, Switzerland.",
+      "endTrimSeconds": 3.0
     },
     {
       "id": "monte-bre-aerial-recording",
       "title": "Monte Brè, aerial recording",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Monte Brè, aerial recording.webm"
+      "sourceKey": "File:Monte Brè, aerial recording.webm",
+      "description": "Houses and woods above Lake Lugano (1080p)."
     },
     {
-      "id": "aerial-imagery-of-sommary-and-surrounding-is",
-      "title": "Aerial imagery of Sommarøy and surrounding islands, Norway",
+      "id": "drone-footage-from-matka-canyon-skopje-maced",
+      "title": "Drone footage from Matka Canyon, Skopje, Macedonia.",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial imagery of Sommarøy and surrounding islands, Norway.webm"
+      "sourceKey": "File:Drone footage from Matka Canyon, Skopje, Macedonia..webm",
+      "description": "Green mountainsides of Matka Canyon, North Macedonia (1080p)."
     },
     {
-      "id": "aerial-imagery-of-fjords-and-rivers-in-arcti",
-      "title": "Aerial imagery of fjords and rivers in Arctic Norway",
+      "id": "drone-video-above-yakima-river-canyon-369637",
+      "title": "Drone video above Yakima River Canyon (36963708885)",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial imagery of fjords and rivers in Arctic Norway.webm"
+      "sourceKey": "File:Drone video above Yakima River Canyon (36963708885).webm",
+      "description": "The Yakima River and a footbridge in its canyon (public domain, 1080p).",
+      "endTrimSeconds": 2.0
+    },
+    {
+      "id": "aerial-views-of-vineyards-in-autumn-in-the-a",
+      "title": "Aerial views of vineyards in Autumn in the Alsace wine region of France",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of vineyards in Autumn in the Alsace wine region of France.webm",
+      "description": "Autumn vineyards in Alsace, France.",
+      "endTrimSeconds": 3.0
     },
     {
       "id": "zajeci-vineyards",
@@ -318,118 +398,40 @@
       "category": "Landscapes",
       "sourceId": "commons",
       "sourceKey": "File:Wineyards at Zaječí.webm",
-      "description": "Short drone footage of vineyards."
+      "description": "Vineyards and a small tower above the Czech plain (short, 1080p)."
     },
     {
-      "id": "aerial-views-of-mount-buffalo-victoria-austr",
-      "title": "Aerial views of Mount Buffalo, Victoria, Australia",
+      "id": "eglwys-a-phentref-llanarmon-yn-ial-church-an",
+      "title": "Eglwys a phentref Llanarmon yn Ial - Church and village, Cymru (Wales)",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Mount Buffalo, Victoria, Australia.webm"
-    },
-    {
-      "id": "aerial-views-of-lake-geneva-switzerland",
-      "title": "Aerial views of Lake Geneva, Switzerland",
-      "category": "Landscapes",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Lake Geneva, Switzerland.webm"
+      "sourceKey": "File:Eglwys a phentref Llanarmon yn Ial - Church and village, Cymru (Wales).webm",
+      "description": "A Welsh village and church below rolling hills.",
+      "endTrimSeconds": 3.0
     },
     {
       "id": "pine-island-bay-antarctica",
       "title": "Pine Island Bay, Antarctica",
       "category": "Landscapes",
       "sourceId": "commons",
-      "sourceKey": "File:Pine Island Bay, Antarctica.webm"
+      "sourceKey": "File:Pine Island Bay, Antarctica.webm",
+      "description": "Ice shelf and glacier front in Pine Island Bay."
     },
     {
-      "id": "aerial-views-of-reunion",
-      "title": "Aerial views of Réunion",
-      "category": "Landscapes",
+      "id": "007-volcano-eruption-of-litli-hrutur-in-icel",
+      "title": "007 Volcano eruption of Litli-Hrútur in Iceland in 2023 Video by Giles Laurent",
+      "category": "Other Aerial Views",
       "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Réunion.webm"
+      "sourceKey": "File:007 Volcano eruption of Litli-Hrútur in Iceland in 2023 Video by Giles Laurent.webm",
+      "description": "A lava lake in the 2023 Litli-Hrútur eruption, Iceland (short clip)."
     },
     {
-      "id": "night-view-chicago",
-      "title": "Night view of Chicago",
-      "category": "Cities",
+      "id": "flight-over-a-rectangular-iceberg-in-the-ant",
+      "title": "Flight Over a Rectangular Iceberg in the Antarctic",
+      "category": "Other Aerial Views",
       "sourceId": "commons",
-      "sourceKey": "File:Night view of Chicago.webm",
-      "description": "Chicago skyline at night, 1080p."
-    },
-    {
-      "id": "bednarski-park-krakow",
-      "title": "Aerial imagery of Bednarski Park in Kraków Poland",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial imagery of Bednarski Park in Kraków Poland.webm",
-      "description": "Drone footage over a park in Kraków."
-    },
-    {
-      "id": "nicosia-buffer-zone",
-      "title": "Central Nicosia drone footage overlooking UN buffer zone",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Central Nicosia drone footage overlooking UN buffer zone.webm",
-      "description": "Drone footage over central Nicosia."
-    },
-    {
-      "id": "varosha-famagusta",
-      "title": "Varosha, Famagusta, Cyprus - Abandoned city drone footage",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Varosha, Famagusta, Cyprus - Abandoned city drone footage.webm",
-      "description": "Drone footage of the abandoned seaside district."
-    },
-    {
-      "id": "stanley-hong-kong",
-      "title": "Stanley Hong Kong Drone 2020",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Stanley Hong Kong Drone 2020.webm",
-      "description": "Drone footage of the Stanley coast, Hong Kong."
-    },
-    {
-      "id": "cork-container-terminal",
-      "title": "Aerial views at night of Cork Container Terminal (CCT) in Ringaskiddy, County Cork, Ireland",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views at night of Cork Container Terminal (CCT) in Ringaskiddy, County Cork, Ireland.webm",
-      "description": "Night drone footage of a harbour terminal."
-    },
-    {
-      "id": "aerial-views-of-downtown-manhattan-new-york",
-      "title": "Aerial views of Downtown Manhattan, New York City, USA in the morning including Freedom Tower, One World Trade, Manhattan Skyline",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views of Downtown Manhattan, New York City, USA in the morning including Freedom Tower, One World Trade, Manhattan Skyline.webm"
-    },
-    {
-      "id": "aerial-views-of-new-orleans",
-      "title": "Aerial views of New Orleans",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views of New Orleans.webm"
-    },
-    {
-      "id": "aerial-views-over-brisbane-queensland-austra",
-      "title": "Aerial views over Brisbane, Queensland, Australia",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Aerial views over Brisbane, Queensland, Australia.webm"
-    },
-    {
-      "id": "timelapse-at-marine-drive-mumbai",
-      "title": "Timelapse at Marine Drive Mumbai",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Timelapse at Marine Drive Mumbai.webm"
-    },
-    {
-      "id": "dark-skies-timelapse-hd",
-      "title": "Dark Skies (Timelapse HD)",
-      "category": "Cities",
-      "sourceId": "commons",
-      "sourceKey": "File:Dark Skies (Timelapse HD).webm"
+      "sourceKey": "File:Flight Over a Rectangular Iceberg in the Antarctic.webm",
+      "description": "Flight over a tabular iceberg in the Antarctic (public domain, 1080p)."
     }
   ]
 }
