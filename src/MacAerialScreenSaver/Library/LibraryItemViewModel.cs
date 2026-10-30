@@ -59,7 +59,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     public string CurationReason => Quality?.Reason ?? "";
 
     /// <summary>"VP9 - 30 fps", measured from the real file.</summary>
-    public string CodecText => Quality is { Codec.Length: > 0 } q ? $"{q.Codec.ToUpperInvariant()}{(q.Fps > 0 ? $" - {q.Fps:0.#} fps" : "")}" : "";
+    public string CodecText => Quality is { Codec.Length: > 0 } q ? $"{q.Codec.ToUpperInvariant()}{(q.Fps is > 0 and < 241 ? $" - {q.Fps:0.#} fps" : "")}" : "";
 
     public bool HasCodecText => CodecText.Length > 0;
 

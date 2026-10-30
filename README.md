@@ -3,7 +3,16 @@
 A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
 Built with .NET 8 and WPF.
 
-## Status: Milestone 6 (curated Library with real thumbnails and preview)
+## Status: Milestone 7 (measured clip quality, glossy Library, codec check)
+
+**New in Milestone 7**
+- Every catalogue clip is classified from measurements of the real file, made by the CI job "Measure clip motion" (`tools/motion`): dense optical flow in 6 windows per clip gives the camera's median speed as % of frame width per second; hard cuts, length, resolution, codec and frame rate are recorded too. Result: **20 Approved, 20 Review, 10 Rejected** (see `docs/QUALITY_REPORT.md` for each clip and why). Rejected clips are hidden unless "Show clips not recommended" is ticked (clips you already downloaded stay visible). Review clips carry an "Under review" badge.
+- This measures *movement*, not beauty, and it cannot see text or watermarks (those were checked by eye on the contact sheets). Time-lapses (e.g. aurora, Mount Bromo) measure as "slow" because little moves between frames; whether they feel right is your call.
+- Glossy glass Library: rounded real thumbnails with a bottom scrim, resolution and length pills, a "On this PC" chip, selection outline, hover zoom, quiet ghost buttons with one accent button per card.
+- `MacAerialScreenSaver.exe /codecs` asks the real WebView2 which codecs this PC can decode. On the Windows CI machine (2 CPU cores, no GPU): H.264, VP9, AV1 and VP8 supported (software decoding), HEVC not supported. Your PC may differ (HEVC needs Microsoft's HEVC extension; AV1 hardware decode needs a recent GPU). Clips are never converted; a clip the player cannot decode is skipped and logged.
+- Not done: the reference video (`videoplayback.mp4`) was not available to me, so nothing was compared against it. The YouTube playlist (137 videos) still could not be listed, and no YouTube footage is downloaded (licence not verifiable). 4K playback smoothness and memory on a real GPU are not measured by CI.
+
+## Status before Milestone 7: Milestone 6 (curated Library with real thumbnails and preview)
 
 **New in Milestone 6**
 - Dark Library with 50 reviewed clips in Cityscapes, Earth from Space, Mountains, Oceans & Coastlines, Islands, Forests & Nature, Underwater and Landscapes. Every card shows a real frame cut by CI from the actual video file (`Library/thumbs`, embedded in the program), the real resolution, duration, size, licence and download state. A card without a picture says "Thumbnail not available".

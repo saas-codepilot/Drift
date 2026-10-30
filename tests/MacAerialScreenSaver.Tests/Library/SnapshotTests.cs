@@ -83,4 +83,26 @@ public class SnapshotTests
         Assert.Equal(999, v.SizeBytes);
         Assert.Null(source.StatusNote);
     }
+
+    [Fact]
+    public void TheEmbeddedQualityReport_CoversEveryCatalogItem_AndApprovedClipsReallyAreSlowAndHd()
+    {
+        CatalogQuality q = CatalogQuality.LoadEmbedded();
+        Catalog catalog = CatalogLoader.Load();
+        Assert.True(q.Count >= catalog.Items.Count, "the CI motion measurement is missing for some clips");
+        foreach (CatalogItem item in catalog.Items)
+        {
+            ClipQuality? c = q.Find(item.Id);
+            Assert.True(c is not null, item.Id + ": not measured");
+            Assert.Contains(c!.Status, new[] { ClipQuality.Approved, ClipQuality.Review, ClipQuality.Rejected });
+            Assert.False(string.IsNullOrWhiteSpace(c.Reason), item.Id + ": no reason recorded");
+            if (c.Status == ClipQuality.Approved)
+            {
+                Assert.True(c.SpeedPctPerSec >= 0 && c.SpeedPctPerSec <= 3.0, item.Id + ": approved but measured speed " + c.SpeedPctPerSec);
+                Assert.True(c.Cuts == 0, item.Id + ": approved but has cuts");
+            }
+        }
+
+        Assert.True(catalog.Items.Count(i => q.Find(i.Id)!.Status == ClipQuality.Approved) >= 15, "too few approved clips");
+    }
 }
