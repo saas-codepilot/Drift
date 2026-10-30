@@ -55,7 +55,7 @@ function Make-Thumb([string]$url, [string]$id, [double]$dur, [double]$ts, [doubl
     Start-Sleep -Milliseconds 1500
     if ((Test-Path $out) -and (Get-Item $out).Length -gt 2000) {
       try { $b = [double](Brightness $out) } catch { $script:thumbErr = "brightness: $($_.Exception.Message)"; return $t }
-      if ($b -ge 14 -and $b -le 244) { return $t }
+      if ($b -ge 6 -and $b -le 244) { return $t }
       $script:thumbErr = "frame at $tt s too dark/bright ($b)"
     } else { $script:thumbErr = "ffmpeg: $($err.Trim()) exit=$LASTEXITCODE" }
   }
