@@ -1,0 +1,8 @@
+{
+  "name": "mas-page-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tests of the real player page (Playback/PlayerHtml.cs) in headless Chromium: fitting, no on-screen text, trimming.",
+  "scripts": { "test": "node player.test.js" },
+  "dependencies": { "playwright": "^1.49.0", "pngjs": "7.0.0" }
+}

@@ -57,7 +57,12 @@ internal static class MediaFormats
 }
 
 /// <summary>One video in the playlist.</summary>
-internal sealed record PlaylistEntry(string Id, string FilePath, string Title, string Credit, bool FromLibrary);
+/// <summary>
+/// <paramref name="TrimStart"/> and <paramref name="TrimEnd"/> are seconds of the file that are never shown (an end card
+/// or a title card that belongs to the original footage). The file itself is never altered.
+/// </summary>
+internal sealed record PlaylistEntry(string Id, string FilePath, string Title, string Credit, bool FromLibrary,
+    double TrimStart = 0, double TrimEnd = 0);
 
 internal sealed record PlaylistResult(IReadOnlyList<PlaylistEntry> Entries, IReadOnlyList<string> Problems);
 
@@ -80,7 +85,9 @@ internal static class PlaylistBuilder
             }
 
             StoredVideo stored = store.Get(id)!;
-            entries.Add(new PlaylistEntry(id, path, stored.Title, CreditText(stored), true));
+            CatalogItem? known = catalog.FindItem(id);
+            entries.Add(new PlaylistEntry(id, path, stored.Title, CreditText(stored), true,
+                Math.Max(0, known?.StartTrimSeconds ?? 0), Math.Max(0, known?.EndTrimSeconds ?? 0)));
         }
 
         if (settings.IncludeCustomVideos)

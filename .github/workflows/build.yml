@@ -15,6 +15,25 @@ on:
   pull_request:
 
 jobs:
+  page-tests:
+    # Real-browser tests of the player page (fitting, no on-screen text, end-card trimming) in headless Chromium.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install test dependencies and Chromium
+        working-directory: tools/page-tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run page tests
+        working-directory: tools/page-tests
+        run: npm test
+
   build:
     runs-on: windows-latest
     steps:

@@ -196,7 +196,6 @@ public partial class ScreenSaverWindow : Window
             muted = _settings.Muted || !_playAudio,
             volume = _settings.Volume,
             threshold = MouseMoveThresholdDips,
-            creditSeconds = 8,
         });
 
         AppLog.Info($"[{_label}] Starting the crossfade player (WebView2 {SafeVersion()}), {_playlist!.Count} video(s), fade {_settings.FadeSeconds:0.0}s.");
@@ -311,8 +310,8 @@ public partial class ScreenSaverWindow : Window
             purpose,
             id = entry.Id,
             src,
-            title = entry.Title,
-            credit = entry.Credit,
+            trimStart = entry.TrimStart,
+            trimEnd = entry.TrimEnd,
         });
         _web.CoreWebView2.PostWebMessageAsJson(json);
     }

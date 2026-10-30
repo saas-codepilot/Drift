@@ -25,6 +25,10 @@ internal sealed class CatalogItem
     /// <summary>Source specific key. For Commons: "File:Name.webm", or without an extension to try webm, mp4 and ogv.</summary>
     public string SourceKey { get; set; } = "";
     public string Description { get; set; } = "";
+    /// <summary>Seconds at the start that are skipped (a title card in the original footage). 0 = none.</summary>
+    public double StartTrimSeconds { get; set; }
+    /// <summary>Seconds at the end that are skipped (an end card, credits or a music caption in the original footage). 0 = none.</summary>
+    public double EndTrimSeconds { get; set; }
 }
 
 /// <summary>What a source reports about one video right now (real URL, size, resolution, licence).</summary>

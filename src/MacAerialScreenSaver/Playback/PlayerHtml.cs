@@ -19,38 +19,40 @@ internal static class PlayerHtml
 <meta charset="utf-8">
 <title>Aerial player</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
-  video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; }
-  #credit { position: absolute; left: 3vw; bottom: 3.5vh; max-width: 70vw; color: #fff; opacity: 0; pointer-events: none;
-            font: 400 15px/1.35 "Segoe UI", sans-serif; letter-spacing: .02em; text-shadow: 0 1px 4px rgba(0,0,0,.9);
-            transition: opacity 1.2s ease; z-index: 100000; }
+  /* Nothing but video is ever drawn here: no title, date, credit or control. The two <video> elements fill the whole
+     viewport (100vw x 100vh, no margin or padding) and object-fit decides how the picture sits inside them:
+     'cover' fills the screen and crops the overflow proportionally (never stretches), 'contain' shows the whole frame. */
+  html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; background: #000; overflow: hidden; cursor: none; user-select: none; }
+  video { position: fixed; left: 0; top: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0;
+          background: transparent; object-position: 50% 50%; opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
 <video id="v0" playsinline></video>
 <video id="v1" playsinline></video>
-<div id="credit"></div>
 <script>
 'use strict';
-const cfg = __CONFIG__;   // { fade, fill, muted, volume, threshold, creditSeconds }
+const cfg = __CONFIG__;   // { fade, fill, muted, volume, threshold }
 
 const hostPost = (o) => { try { window.chrome.webview.postMessage(JSON.stringify(o)); } catch (e) { /* not inside the app */ } };
 const log = (text) => hostPost({ type: 'log', text: String(text) });
 
 const slots = [0, 1].map((i) => ({ i, v: document.getElementById('v' + i), item: null, ready: false, wanted: false }));
-const creditEl = document.getElementById('credit');
 let front = 0;            // index of the slot that is on screen
 let fading = false;       // a dissolve is running
 let zCounter = 1;
 let crossfades = 0;
 let swapWhenReady = false; // front ended before the standby was ready
-let creditTimer = 0;
 let lastTime = -1, lastProgress = performance.now();
 
 for (const s of slots) {
   s.v.preload = 'auto';
   s.v.muted = true;
   s.v.style.objectFit = cfg.fill ? 'cover' : 'contain';
+  s.v.addEventListener('loadedmetadata', () => {
+    // Skip a title card that belongs to the original footage (never alters the file).
+    if (s.item && s.item.trimStart > 0 && isFinite(s.v.duration) && s.v.duration > s.item.trimStart + 2) s.v.currentTime = s.item.trimStart;
+  });
   s.v.addEventListener('canplay', () => onReady(s));
   s.v.addEventListener('error', () => onError(s));
   s.v.addEventListener('ended', () => onEnded(s));
@@ -83,10 +85,10 @@ function requestStandby() {
   need('standby');
 }
 
-// Called by the app with {cmd:'item', purpose, id, src, title, credit}.
+// Called by the app with {cmd:'item', purpose, id, src, trimStart, trimEnd} (seconds of the file that are never shown). (Titles and credits are never drawn on the picture.)
 function onHost(msg) {
   if (!msg || msg.cmd !== 'item') return;
-  const item = { id: msg.id, src: msg.src, title: msg.title || '', credit: msg.credit || '' };
+  const item = { id: msg.id, src: msg.src, trimStart: Math.max(0, +msg.trimStart || 0), trimEnd: Math.max(0, +msg.trimEnd || 0) };
   if (msg.purpose === 'front') {
     const s = slots[front];
     loadInto(s, item);
@@ -131,17 +133,8 @@ function startFront(s) {
     s.v.style.transition = fadeIn > 0 ? 'opacity ' + fadeIn + 's linear' : 'none';
     s.v.style.opacity = 1;
     hostPost({ type: 'playing', id: s.item.id, w: s.v.videoWidth || 0, h: s.v.videoHeight || 0 });
-    showCredit(s.item);
     requestStandby();
   });
-}
-
-function showCredit(item) {
-  clearTimeout(creditTimer);
-  if (!item.credit || !(cfg.creditSeconds > 0)) { creditEl.style.opacity = 0; return; }
-  creditEl.textContent = item.credit;
-  creditEl.style.opacity = 0.85;
-  creditTimer = setTimeout(() => { creditEl.style.opacity = 0; }, cfg.creditSeconds * 1000);
 }
 
 function rampVolume(from, to, seconds) {
@@ -189,7 +182,6 @@ function finishSwap(out, inc, fs, startupMs) {
   crossfades++;
   if (crossfades <= 2) log('crossfade #' + crossfades + ' done: fade ' + fs.toFixed(2) + 's, next video started ' + Math.round(startupMs) + ' ms after the request');
   hostPost({ type: 'playing', id: inc.item.id, w: inc.v.videoWidth || 0, h: inc.v.videoHeight || 0 });
-  showCredit(inc.item);
   requestStandby();
 }
 
@@ -233,11 +225,15 @@ setInterval(() => {
 
   const d = v.duration;
   if (!isFinite(d) || d <= 0) return;
-  const fade = Math.min(cfg.fade, d / 3);
+  // The visible part ends trimEnd seconds before the file does (end cards, credits), but only if enough footage is left.
+  const trim = s.item.trimEnd > 0 && d - s.item.trimEnd > (s.item.trimStart || 0) + 2 ? s.item.trimEnd : 0;
+  const shown = Math.max(0.5, d - trim - (s.item.trimStart || 0));
+  const fade = Math.min(cfg.fade, shown / 3);
   const lead = fade > 0 ? fade : 0.1;
-  const remaining = d - v.currentTime;
+  const remaining = d - trim - v.currentTime;
   const inc = slots[1 - front];
   if (remaining <= lead && inc.item && inc.ready) crossfade(fade);
+  else if (trim > 0 && remaining <= 0 && !fading) { v.pause(); swapWhenReady = true; requestStandby(); }   // hold the last real frame until the next video is ready
 }, 40);
 
 // ---- exit on input: the app decides about the grace period ----
