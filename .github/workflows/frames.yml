@@ -1,0 +1,31 @@
+name: Catalogue frames
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/frames/**
+      - .github/workflows/frames.yml
+permissions:
+  contents: write
+jobs:
+  frames:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          python -m pip install --quiet pillow
+      - name: Render
+        shell: pwsh
+        run: python tools/frames/frames.py
+      - name: Commit
+        shell: pwsh
+        run: |
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tools/review/catalogue-frames
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) { git commit -m "Catalogue frames for visual review [skip ci]"; git pull --rebase origin main; git push origin HEAD:main }
