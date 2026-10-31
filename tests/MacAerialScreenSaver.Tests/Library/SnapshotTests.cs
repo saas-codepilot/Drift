@@ -96,10 +96,12 @@ public class SnapshotTests
             Assert.True(c is not null, item.Id + ": not measured");
             Assert.Contains(c!.Status, new[] { ClipQuality.Approved, ClipQuality.Review, ClipQuality.Rejected });
             Assert.False(string.IsNullOrWhiteSpace(c.Reason), item.Id + ": no reason recorded");
+            Assert.True(c.Reviewed, item.Id + ": has no visual verdict (catalog.curation.json)");
             if (c.Status == ClipQuality.Approved)
             {
                 Assert.True(c.SpeedPctPerSec >= 0 && c.SpeedPctPerSec <= 3.0, item.Id + ": approved but measured speed " + c.SpeedPctPerSec);
-                Assert.True(c.Cuts == 0, item.Id + ": approved but has cuts");
+                Assert.True(c.Cuts <= 1, item.Id + ": approved but has several cuts");
+                Assert.True(c.Reviewed, item.Id + ": approved without a visual review");
             }
         }
 

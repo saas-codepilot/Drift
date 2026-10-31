@@ -149,4 +149,20 @@ public class SelectionAndFilterTests
         fast.State = ItemState.Ready; // you already have it, so it stays visible
         Assert.Contains(fast, f.Apply(new[] { fast }));
     }
+
+    [Fact]
+    public void Curation_OverridesTheMeasuredVerdict_ButKeepsTheMeasuredNumbers()
+    {
+        string measured = """{"items":{"a":{"status":"Rejected","reason":"fast","speedPctPerSec":4.2,"cuts":0,"codec":"vp9","fps":30},"b":{"status":"Approved","reason":"ok","speedPctPerSec":0.1,"cuts":0,"codec":"vp8","fps":30}}}""";
+        string curation = """{"items":{"a":{"status":"Review","reason":"calm and beautiful"},"b":{"status":"Rejected","reason":"timestamp burned in"},"c":{"status":"Bogus","reason":"x"}}}""";
+        CatalogQuality q = CatalogQuality.Parse(measured, curation);
+        ClipQuality a = q.Find("a")!;
+        Assert.Equal("Review", a.Status);
+        Assert.Equal("Rejected", a.MeasuredStatus);
+        Assert.True(a.Reviewed);
+        Assert.Equal(4.2, a.SpeedPctPerSec);
+        Assert.Contains("calm and beautiful", a.Reason);
+        Assert.Equal("Rejected", q.Find("b")!.Status);
+        Assert.Null(q.Find("c")); // an invalid status is ignored
+    }
 }

@@ -23,6 +23,7 @@
     <!-- Real URLs, sizes, SHA-1 and licences of the catalogue, written by CI from the live Wikimedia API. -->
     <EmbeddedResource Include="Library\catalog.resolved.json" LogicalName="catalog.resolved.json" />
     <EmbeddedResource Include="Library\catalog.quality.json" LogicalName="catalog.quality.json" Condition="Exists('Library\catalog.quality.json')" />
+    <EmbeddedResource Include="Library\catalog.curation.json" LogicalName="catalog.curation.json" Condition="Exists('Library\catalog.curation.json')" />
     <EmbeddedResource Include="Library\thumbs\*.jpg" LogicalName="thumbs/%(Filename)%(Extension)" />
   </ItemGroup>
 

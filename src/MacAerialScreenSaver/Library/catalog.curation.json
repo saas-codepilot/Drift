@@ -1,0 +1,206 @@
+{
+ "generatedUtc": "2026-10-31T12:00:00Z",
+ "method": "Visual verdicts from contact-sheet frames (tools/review/out) and thumbnails, combined with the CI motion measurements. For most clips the first four sampled frames on the sheets were the same picture, so what was seen is the first frame and the end frame, not the whole clip.",
+ "items": {
+  "neowise-from-the-international-space-station": {
+   "status": "Approved",
+   "reason": "Calm Earth limb with the comet, 1080p, almost no camera movement; dark but atmospheric. Seen: first frame."
+  },
+  "ultra-high-definition-4k-view-of-planet-eart": {
+   "status": "Approved",
+   "reason": "Slow orbital view of cloud and ocean in 4K; the NASA end card is trimmed. Seen: first and end frames."
+  },
+  "stanley-hong-kong": {
+   "status": "Approved",
+   "reason": "Calm coastal town and bay, 4096x2160, steady slow drift; short (29 s) but clean. Seen: first and end frames."
+  },
+  "lido-island-newport-beach-california-by-don": {
+   "status": "Approved",
+   "reason": "Calm waterfront, 4K, very steady; the signature end card is trimmed. Seen: first and end frames."
+  },
+  "aerial-views-of-downtown-manhattan-new-york": {
+   "status": "Approved",
+   "reason": "Hazy morning skyline, the closest match to the reference's atmosphere; music credits at the end are trimmed. Seen: first and end frames."
+  },
+  "6k-newport-ri-historic-district-drone": {
+   "status": "Approved",
+   "reason": "Golden-hour light over trees and a road, 4K, long (384 s); credits at the end are trimmed. Seen: first and end frames."
+  },
+  "aerial-view-of-sand-beach-top-view-sea-waves": {
+   "status": "Approved",
+   "reason": "Top-down waves on a sand beach, calm and colourful, clean 1080p. Seen: five frames."
+  },
+  "drone-flight-cape-kiwanda-pacific-city-orego": {
+   "status": "Approved",
+   "reason": "Soft, calm coast with sea stack, pastel light, 4K; the credits card is trimmed. Seen: first and end frames."
+  },
+  "ynys-aberteifi-recently-translate-to-cardiga": {
+   "status": "Approved",
+   "reason": "Calm headland over a still sea, 4K, long (351 s), slow; overcast light. Seen: first frame."
+  },
+  "aerial-view-of-a-green-sea-turtle-chelonia-m": {
+   "status": "Approved",
+   "reason": "Slow top-down glide over a turquoise reef, 4K. Seen: five frames."
+  },
+  "piz-surgonda-aerial-video": {
+   "status": "Approved",
+   "reason": "Wide snowy mountain panorama, very slow, clean 1080p. Seen: first and end frames."
+  },
+  "fall-foliage-colors-in-virginia-4k-drone-vie": {
+   "status": "Approved",
+   "reason": "Misty autumn forest with soft haze, like the reference's atmosphere, 4K, long (528 s). Seen: first and end frames."
+  },
+  "the-slufter-from-above": {
+   "status": "Approved",
+   "reason": "Slow, steady view over a tidal valley, 4K, long (227 s). Seen: first frame."
+  },
+  "drone-footage-from-matka-canyon-skopje-maced": {
+   "status": "Approved",
+   "reason": "Calm green canyon slopes, steady, long (342 s), 1080p. Seen: first and end frames."
+  },
+  "eglwys-a-phentref-llanarmon-yn-ial-church-an": {
+   "status": "Approved",
+   "reason": "Calm village and hills, 4K, steady. Seen: first frame."
+  },
+  "eglwys-llangwyfan-ynys-cribinau-ynys-mon-ang": {
+   "status": "Approved",
+   "reason": "Serene church on a tiny island, 4K; the one measured 'cut' is the closing fade. Seen: first and end frames."
+  },
+  "pine-island-bay-antarctica": {
+   "status": "Approved",
+   "reason": "Slow flight over glacier ice, 4K, long (192 s). Seen: first and end frames."
+  },
+  "night-view-chicago": {
+   "status": "Review",
+   "reason": "Black-and-white night view, short (20 s); calm but not the natural-colour look. Seen: thumbnail only."
+  },
+  "cork-container-terminal": {
+   "status": "Review",
+   "reason": "Steady 4K night footage but an industrial subject (cranes, trucks), not scenery. Seen: first and end frames."
+  },
+  "aerial-views-over-brisbane-queensland-austra": {
+   "status": "Review",
+   "reason": "Beautiful golden-hour river, but it cuts between shots and a music credit is burned in near the end (trimmed, check the cuts). Seen: first and end frames."
+  },
+  "galveston-beach-seawall-and-pleasure-pier-4k": {
+   "status": "Review",
+   "reason": "Bright midday beach and pier, 4K, fairly busy; pleasant but not atmospheric. Seen: first frame."
+  },
+  "doringbaai-lighthouse": {
+   "status": "Review",
+   "reason": "Very warm, over-exposed sunrise glare on a lighthouse; one cut to a second shot. Seen: first and end frames."
+  },
+  "ocean-shores-wa-drone-footage-2024": {
+   "status": "Review",
+   "reason": "Top-down surf on grey sand, 4K, a little busy; end trimmed. Seen: first frame."
+  },
+  "aerial-imagery-of-sommary-and-surrounding-is": {
+   "status": "Review",
+   "reason": "Snowy mountain and fjord in flat grey light, 4K; movement moderate. Seen: first and end frames."
+  },
+  "aerial-imagery-of-sommary-sommary-bridge-and": {
+   "status": "Review",
+   "reason": "Lighthouse rock in the surf, nice but moderately fast; end credits trimmed. Seen: first and end frames."
+  },
+  "aerial-view-of-a-blacktip-reef-shark-carchar": {
+   "status": "Review",
+   "reason": "Camera steady over clear shallows, 4K, but only 21 s; the measured speed is ripples, not the camera. Seen: first and end frames."
+  },
+  "piz-neir-aerial-video-4k": {
+   "status": "Review",
+   "reason": "Wide Alpine view that moves noticeably faster than the reference. Seen: first and end frames."
+  },
+  "piz-campagnung-aerial-video": {
+   "status": "Review",
+   "reason": "Snowy peak, 1080p, moderate drift; end shot differs. Seen: first and end frames."
+  },
+  "alplihorn-albula-range-aerial-video": {
+   "status": "Review",
+   "reason": "Alpine ridge, 1080p, moderately fast. Seen: first and end frames."
+  },
+  "test-area-of-wsl-institute-for-snow-and-aval": {
+   "status": "Review",
+   "reason": "Plain snow field with ski equipment, 1080p; slow but not scenic. Seen: first and end frames."
+  },
+  "aerial-views-of-the-swiss-alps": {
+   "status": "Review",
+   "reason": "Close rock spires, 4K, moves faster than the reference. Seen: first frame."
+  },
+  "motta-vallac-aerial-video": {
+   "status": "Review",
+   "reason": "Valley and lake, 4K, moderately fast. Seen: first and end frames."
+  },
+  "landwasserviadukt-aerial-video": {
+   "status": "Review",
+   "reason": "Famous viaduct and train, 4K, beautiful but with sections of fast movement. Seen: first frame."
+  },
+  "monte-bre-aerial-recording": {
+   "status": "Review",
+   "reason": "Hillside villa and lake, 1080p, moderate movement. Seen: first and end frames."
+  },
+  "aerial-views-of-vineyards-in-autumn-in-the-a": {
+   "status": "Review",
+   "reason": "Saturated autumn vineyard rows, low and close, a cut was found. Seen: first and end frames."
+  },
+  "zajeci-vineyards": {
+   "status": "Review",
+   "reason": "Pretty hilltop tower and sky, but only 22 s with a fast section. Seen: first and end frames."
+  },
+  "molalla-river-in-autumn-45228879031": {
+   "status": "Review",
+   "reason": "Soft, calm riverside in autumn but only 22 s. Seen: five frames."
+  },
+  "007-volcano-eruption-of-litli-hrutur-in-icel": {
+   "status": "Review",
+   "reason": "Striking lava crater, 4K, but only 24 s and lively, not peaceful. Seen: five frames."
+  },
+  "destination-oregon-coast-perfect-for-cinemat": {
+   "status": "Rejected",
+   "reason": "FPV-style flight close to cliffs with motion blur, ends with a promotional card; action-style. Seen: first and end frames."
+  },
+  "aerial-views-of-windang-island-and-lake-illa": {
+   "status": "Rejected",
+   "reason": "Several different shots joined by hard cuts (5 found). Seen: first and end frames."
+  },
+  "wallis-et-futuna-16-ans-apres": {
+   "status": "Rejected",
+   "reason": "An edited travel film with hard cuts (3 found), not one continuous shot. Seen: first frame."
+  },
+  "aerial-views-of-green-sea-turtle-chelonia-my": {
+   "status": "Rejected",
+   "reason": "Camera moves too fast over the beach (9% of the frame width per second). Seen: first and end frames."
+  },
+  "buelenhorn-monstein-aerial-video": {
+   "status": "Rejected",
+   "reason": "Fast movement (10% of the frame width per second). Seen: first and end frames."
+  },
+  "muchetta-aerial-video": {
+   "status": "Rejected",
+   "reason": "Fast movement (7.7%/s). Seen: first and end frames."
+  },
+  "aerial-views-of-mohawk-lake-breckenridge-col": {
+   "status": "Rejected",
+   "reason": "Four hard cuts between different shots. Seen: first and end frames."
+  },
+  "snow-forest-drive": {
+   "status": "Rejected",
+   "reason": "A car chase through a forest with 15 cuts. Seen: first frame."
+  },
+  "mount-bromo-hd-timelapse-movie-by-justin-ng": {
+   "status": "Rejected",
+   "reason": "Time-lapse (excluded by your brief); a website card is burned into the end. Seen: first and end frames."
+  },
+  "aurora-borealis-timelapse": {
+   "status": "Rejected",
+   "reason": "Time-lapse with a credits card at the end. Seen: first and end frames."
+  },
+  "drone-video-above-yakima-river-canyon-369637": {
+   "status": "Rejected",
+   "reason": "Short (35 s), 3 hard cuts, busy car park below. Seen: first frame."
+  },
+  "flight-over-a-rectangular-iceberg-in-the-ant": {
+   "status": "Rejected",
+   "reason": "A date and time stamp is burned into the bottom of the picture (2018-10-16 ...); it cannot be trimmed away. Seen: five frames."
+  }
+ }
+}
