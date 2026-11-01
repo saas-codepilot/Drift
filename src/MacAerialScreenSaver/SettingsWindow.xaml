@@ -26,7 +26,7 @@
 
         <!-- Items panels: the grid fills the width with equal cells; the list is one column. -->
         <ItemsPanelTemplate x:Key="GridPanel">
-            <local:UniformWrapPanel MinItemWidth="272" Gap="16" />
+            <local:UniformWrapPanel MinItemWidth="268" Gap="18" />
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="ListPanel">
             <StackPanel />
@@ -36,69 +36,67 @@
              Three rows: thumbnail (16:9 of the card width), information (takes all spare height), actions (always the bottom row).
              The panel gives every card in a row the same height, so the action rows line up whatever the text length. -->
         <DataTemplate x:Key="CardTemplate">
-            <Border x:Name="Card" Padding="10" CornerRadius="16" BorderThickness="1.5"
+            <Border x:Name="Card" CornerRadius="12" BorderThickness="1"
                     Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}"
-                    Effect="{DynamicResource CardShadow}" RenderTransformOrigin="0.5,0.5">
-                <Border.RenderTransform>
-                    <ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1" />
-                </Border.RenderTransform>
+                    Effect="{DynamicResource CardShadow}" SnapsToDevicePixels="True">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="150" />
+                        <RowDefinition Height="*" MinHeight="132" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- row 0: thumbnail -->
-                    <Border Grid.Row="0" x:Name="ThumbFrame" CornerRadius="11" Background="{DynamicResource ThumbBg}"
+                    <!-- row 0: thumbnail, flush with the card's top edge and corners -->
+                    <Border Grid.Row="0" CornerRadius="11,11,0,0" Background="{DynamicResource ThumbBg}"
                             Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Ratio}, ConverterParameter=0.5625}">
                         <Grid>
-                            <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border CornerRadius="11">
+                            <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
+                            <Border CornerRadius="11,11,0,0">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
                                 </Border.Background>
                             </Border>
-                            <Border Height="64" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" CornerRadius="0,0,11,11" IsHitTestVisible="False" />
+                            <Border Height="52" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" IsHitTestVisible="False" />
+                            <Border Height="1" VerticalAlignment="Top" Background="{DynamicResource EdgeHighlight}" IsHitTestVisible="False" />
                             <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
                                     Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
                             <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
                                       Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="8,3" CornerRadius="10" Background="#E61E8E5A"
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="7,2" CornerRadius="5" Background="#D9157A4C"
                                     Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="10" Foreground="White" />
                                     <TextBlock Text="On this PC" Foreground="White" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" />
                                 </StackPanel>
                             </Border>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="8,3" CornerRadius="10" Background="#E6A8700F"
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="7,2" CornerRadius="5" Background="#D99A5700"
                                     Visibility="{Binding HasCurationBadge, Converter={StaticResource BoolToVis}}" ToolTip="{Binding CurationReason}">
                                 <TextBlock Text="{Binding CurationBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                             </Border>
-                            <Border Padding="7,2" CornerRadius="6" Background="#55000000" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10"
+                            <Border Padding="6,2" CornerRadius="5" Background="#66000000" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,9"
                                     Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                             </Border>
-                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,11" />
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="Medium" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,11,10" />
                             <ProgressBar Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Background="#40FFFFFF"
                                          Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                                          Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
                         </Grid>
                     </Border>
 
-                    <!-- row 1: information (top aligned, trimmed so nothing can push the actions) -->
-                    <StackPanel Grid.Row="1" Margin="4,12,4,0" ClipToBounds="True">
-                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="15" LineHeight="20" LineStackingStrategy="BlockLineHeight"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="40" Foreground="{DynamicResource Text}" />
-                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis">
-                            <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="   &#183;   " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                    <!-- row 1: information (trimmed so nothing can push the actions) -->
+                    <StackPanel Grid.Row="1" Margin="14,12,14,10" ClipToBounds="True">
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="14" LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="38" Foreground="{DynamicResource Text}" />
+                        <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="  &#183;  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
                         </TextBlock>
-                        <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                        <DockPanel Margin="0,2,0,0" LastChildFill="True">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding CodecText}" Margin="10,0,0,0" Foreground="{DynamicResource Subtle}" FontSize="11"
                                        Visibility="{Binding HasCodecText, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="{Binding LicenseShort}" ToolTip="{Binding LicenseShort}" Foreground="{DynamicResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <TextBlock Text="{Binding QualityNote}" ToolTip="{Binding QualityNote}" Margin="0,5,0,0" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
+                        <TextBlock Text="{Binding QualityNote}" ToolTip="{Binding QualityNote}" Margin="0,6,0,0" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" MaxHeight="32" FontSize="11.5"
                                    Visibility="{Binding HasQualityNote, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="{Binding StatusText}" Style="{StaticResource StateLine}" />
@@ -109,44 +107,32 @@
                                    Visibility="{Binding ShowError, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
 
-                    <!-- row 2: actions, pinned to the bottom of every card -->
-                    <DockPanel Grid.Row="2" Margin="0,10,0,0" Height="34" LastChildFill="False">
-                        <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick"
-                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="13" />
-                                <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
-                            </StackPanel>
-                        </Button>
-                        <Button DockPanel.Dock="Left" Content="Cancel" Click="OnCancelDownloadClick" ToolTip="Stops the download. What is already downloaded is kept, so you can resume later."
-                                Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
-                        <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0"
-                                  Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE71B;" Click="OnSourcePageClick" ToolTip="Open the source page (licence and author)" Margin="6,0,0,0"
-                                Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="{Binding DeleteButtonText}" Margin="6,0,0,0"
-                                Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
-                    </DockPanel>
+                    <!-- row 2: hairline + actions, anchored to the bottom of every card -->
+                    <StackPanel Grid.Row="2">
+                        <Border Style="{StaticResource Hairline}" Margin="14,0" />
+                        <DockPanel Margin="14,10,14,12" Height="32" LastChildFill="False">
+                            <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick"
+                                    Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="12" />
+                                    <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button DockPanel.Dock="Left" Content="Cancel" Click="OnCancelDownloadClick" ToolTip="Stops the download. What is already downloaded is kept, so you can resume later."
+                                    Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                            <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0"
+                                      Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE71B;" Click="OnSourcePageClick" ToolTip="Open the source page (licence and author)" Margin="6,0,0,0"
+                                    Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="{Binding DeleteButtonText}" Margin="6,0,0,0"
+                                    Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                        </DockPanel>
+                    </StackPanel>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
                 <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
-                    <Trigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="1.012" Duration="0:0:0.14" />
-                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="1.012" Duration="0:0:0.14" />
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.EnterActions>
-                    <Trigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18" />
-                                <DoubleAnimation Storyboard.TargetName="Zoom" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18" />
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.ExitActions>
+                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardBorderHover}" />
                 </Trigger>
                 <DataTrigger Binding="{Binding MarkedForDownload}" Value="True">
                     <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}" />
@@ -156,7 +142,7 @@
 
         <!-- ===== library row (list view) ===== -->
         <DataTemplate x:Key="RowTemplate">
-            <Border Margin="0,0,12,12" Padding="10" CornerRadius="16" BorderThickness="1.5" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}"
+            <Border Margin="0,0,12,10" Padding="10" CornerRadius="12" BorderThickness="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}"
                     Effect="{DynamicResource CardShadow}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -164,10 +150,10 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="208" Height="117" CornerRadius="11" Background="{DynamicResource ThumbBg}">
+                    <Border Width="208" Height="117" CornerRadius="8" Background="{DynamicResource ThumbBg}">
                         <Grid>
                             <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="8" />
-                            <Border CornerRadius="11">
+                            <Border CornerRadius="8">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
                                 </Border.Background>
@@ -214,47 +200,56 @@
 
         <!-- ===== downloaded videos card: same three-row structure as the catalogue card ===== -->
         <DataTemplate x:Key="DownloadedTemplate">
-            <Border Padding="10" CornerRadius="16" BorderThickness="1.5" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}"
-                    Effect="{DynamicResource CardShadow}">
+            <Border x:Name="Card" CornerRadius="12" BorderThickness="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}"
+                    Effect="{DynamicResource CardShadow}" SnapsToDevicePixels="True">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="86" />
+                        <RowDefinition Height="*" MinHeight="78" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Border Grid.Row="0" CornerRadius="11" Background="{DynamicResource ThumbBg}"
+                    <Border Grid.Row="0" CornerRadius="11,11,0,0" Background="{DynamicResource ThumbBg}"
                             Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Ratio}, ConverterParameter=0.5625}">
                         <Grid>
-                            <Border CornerRadius="11">
+                            <Border CornerRadius="11,11,0,0">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
                                 </Border.Background>
                             </Border>
-                            <Border Height="64" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" CornerRadius="0,0,11,11" IsHitTestVisible="False" />
+                            <Border Height="52" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" IsHitTestVisible="False" />
+                            <Border Height="1" VerticalAlignment="Top" Background="{DynamicResource EdgeHighlight}" IsHitTestVisible="False" />
                             <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0" ToolTip="Play the downloaded file" />
-                            <Border Padding="7,2" CornerRadius="6" Background="#55000000" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10"
+                            <Border Padding="6,2" CornerRadius="5" Background="#66000000" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,9"
                                     Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                             </Border>
-                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,11" />
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="Medium" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,11,10" />
                         </Grid>
                     </Border>
-                    <StackPanel Grid.Row="1" Margin="4,12,4,0" ClipToBounds="True">
-                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="15" LineHeight="20" LineStackingStrategy="BlockLineHeight"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="40" />
-                        <TextBlock Text="{Binding DetailsText}" Margin="0,4,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="11" Foreground="{DynamicResource Ok}" />
+                    <StackPanel Grid.Row="1" Margin="14,12,14,10" ClipToBounds="True">
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="14" LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="38" />
+                        <TextBlock Text="{Binding DetailsText}" Margin="0,3,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="10" Foreground="{DynamicResource Ok}" />
                             <TextBlock Text="On this PC, plays offline" Foreground="{DynamicResource Ok}" Margin="6,0,0,0" FontSize="12" />
                         </StackPanel>
                     </StackPanel>
-                    <DockPanel Grid.Row="2" Margin="0,10,0,0" Height="34" LastChildFill="False">
-                        <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="Remove from this PC" Margin="6,0,0,0" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="OnPreviewClick" ToolTip="Preview" Margin="6,0,0,0" />
-                    </DockPanel>
+                    <StackPanel Grid.Row="2">
+                        <Border Style="{StaticResource Hairline}" Margin="14,0" />
+                        <DockPanel Margin="14,10,14,12" Height="32" LastChildFill="False">
+                            <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="Remove from this PC" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="OnPreviewClick" ToolTip="Preview" Margin="6,0,0,0" />
+                        </DockPanel>
+                    </StackPanel>
                 </Grid>
             </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CardBorderHover}" />
+                </Trigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -266,20 +261,20 @@
         </Grid.RowDefinitions>
 
         <!-- ============ header: title on the left, Dark/Light switch on the right ============ -->
-        <Grid Grid.Row="0" Margin="0,0,0,16">
+        <Grid Grid.Row="0" Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Width="42" Height="42" CornerRadius="12" Background="{DynamicResource AccentFill}" VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE714;" FontSize="19" Foreground="White" HorizontalAlignment="Center" />
+            <Border Grid.Column="0" Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE714;" FontSize="17" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="Aerial Screen Saver" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+                <TextBlock Text="Aerial Screen Saver" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
                 <TextBlock Text="Slow, cinematic videos for your Windows screen saver" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
             </StackPanel>
-            <Border Grid.Column="2" CornerRadius="11" Padding="2" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center"
+            <Border Grid.Column="2" CornerRadius="8" Padding="2" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center"
                     ToolTip="Switch between the Dark and Light look. Your choice is remembered.">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="ThemeDarkRadio" Style="{StaticResource SegmentButton}" GroupName="Theme" Checked="OnThemeChecked" Tag="Dark">
@@ -314,10 +309,9 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" Margin="0,0,18,0" Padding="8" CornerRadius="16" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" VerticalAlignment="Top"
-                            Effect="{DynamicResource CardShadow}">
+                    <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" Margin="0,0,18,0" Padding="8" CornerRadius="12" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Top">
                         <StackPanel>
-                            <TextBlock Text="CATEGORIES" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Subtle}" Margin="12,6,0,6" />
+                            <TextBlock Text="CATEGORIES" Style="{StaticResource Eyebrow}" Margin="12,6,0,6" />
                             <ListBox x:Name="CategoryList" Style="{StaticResource NavList}" DisplayMemberPath="Label" />
                         </StackPanel>
                     </Border>
@@ -360,7 +354,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <DockPanel Grid.Column="1" Grid.Row="3" Margin="0,10,0,0">
+                    <DockPanel Grid.Column="1" Grid.Row="3" Margin="0,10,0,0" TextElement.FontSize="12">
                         <Button DockPanel.Dock="Right" Content="Open downloads folder" Click="OnOpenFolderClick" Margin="0" />
                         <TextBlock x:Name="StorageText" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,16,0" />
                         <TextBlock x:Name="RefreshNote" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
@@ -381,7 +375,7 @@
                             <ItemsControl x:Name="DownloadedList" ItemTemplate="{StaticResource DownloadedTemplate}" Margin="2,2,10,14">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <local:UniformWrapPanel MinItemWidth="272" Gap="16" />
+                                        <local:UniformWrapPanel MinItemWidth="268" Gap="18" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
@@ -425,7 +419,7 @@
             <!-- ============ Playback settings ============ -->
             <TabItem Header="Playback settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Padding="24" CornerRadius="16" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,12,12" Effect="{DynamicResource CardShadow}"><StackPanel>
+                    <Border Padding="26" CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,12,12"><StackPanel>
                         <TextBlock Text="Transition between videos" FontWeight="SemiBold" FontSize="15" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <Slider x:Name="FadeSlider" Minimum="0" Maximum="8" Width="260" TickFrequency="0.5"
@@ -462,7 +456,7 @@
             <!-- ============ Windows screen saver ============ -->
             <TabItem Header="Windows screen saver">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Border Padding="24" CornerRadius="16" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,12,12" Effect="{DynamicResource CardShadow}"><StackPanel>
+                    <Border Padding="26" CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,12,12"><StackPanel>
                         <TextBlock Text="Use this as my Windows screen saver" FontWeight="SemiBold" FontSize="15" />
                         <TextBlock Text="Windows starts a screen saver by itself after the PC has been idle. This is different from 'Save and test', which only runs a trial right now."
                                    TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" />
@@ -492,7 +486,7 @@
                 </TabControl>
 
         <!-- ============ footer ============ -->
-        <Border Grid.Row="2" Margin="0,14,0,0" Padding="0,14,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Margin="0,12,0,0" Padding="0,14,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Save and test" Padding="16,0"
                         Click="OnSaveAndTestClick" ToolTip="Saves, then starts the screen saver so you can try it. Move the mouse or press a key to stop it." />

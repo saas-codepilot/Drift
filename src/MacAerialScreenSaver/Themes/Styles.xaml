@@ -9,7 +9,7 @@
         <Setter Property="Background" Value="{DynamicResource ButtonFill}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
         <Setter Property="Padding" Value="14,0" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
@@ -17,8 +17,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border Background="{TemplateBinding Background}" CornerRadius="9" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" />
-                        <Border x:Name="H" Background="{DynamicResource HoverFill}" CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" />
+                        <Border x:Name="H" Background="{DynamicResource HoverFill}" CornerRadius="8" Opacity="0" IsHitTestVisible="False" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -46,16 +46,15 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="16,0" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border CornerRadius="9" Background="{DynamicResource AccentFill}" />
-                        <Border CornerRadius="8,8,30,30" Background="#22FFFFFF" Height="14" VerticalAlignment="Top" Margin="1,1,1,0" IsHitTestVisible="False" />
-                        <Border x:Name="H" Background="#FFFFFFFF" CornerRadius="9" Opacity="0" IsHitTestVisible="False" />
+                        <Border CornerRadius="8" Background="{DynamicResource AccentFill}" BorderBrush="#26000000" BorderThickness="1" />
+                        <Border x:Name="H" Background="#FFFFFFFF" CornerRadius="8" Opacity="0" IsHitTestVisible="False" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -80,8 +79,8 @@
     </Style>
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Width" Value="34" />
-        <Setter Property="Height" Value="34" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
         <Setter Property="FontSize" Value="14" />
     </Style>
@@ -117,7 +116,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="8" Padding="12,5" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Margin="1">
+                    <Border x:Name="Bd" CornerRadius="6" Padding="12,4" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Margin="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -125,8 +124,8 @@
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedFill}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SelectedBorder}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SegmentActive}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SegmentBorder}" />
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -200,12 +199,12 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
                         <Grid>
                             <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Subtle}" IsHitTestVisible="False"
                                        Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Visibility="Collapsed" />
@@ -252,7 +251,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Background" Value="{DynamicResource InputBg}" />
         <Setter Property="Padding" Value="10,0,28,0" />
-        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="MinHeight" Value="32" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -262,7 +261,7 @@
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Bd" Background="{DynamicResource InputBg}" CornerRadius="9" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                                    <Border x:Name="Bd" Background="{DynamicResource InputBg}" CornerRadius="8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                                         <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0" />
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -276,7 +275,7 @@
                         <ContentPresenter IsHitTestVisible="False" Margin="{TemplateBinding Padding}" Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center" HorizontalAlignment="Left" />
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-                            <Border Background="{DynamicResource PopupBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="0,4"
+                            <Border Background="{DynamicResource PopupBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="0,4"
                                     MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320" Margin="0,4,0,0">
                                 <ScrollViewer><ItemsPresenter /></ScrollViewer>
                             </Border>
@@ -301,7 +300,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
-                                <Border x:Name="Bd" Padding="12,8" CornerRadius="8" Margin="0,1" Background="Transparent">
+                                <Border x:Name="Bd" Padding="12,7" CornerRadius="7" Margin="0,1" Background="Transparent">
                                     <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontSize="13" />
                                 </Border>
                                 <ControlTemplate.Triggers>
@@ -310,7 +309,7 @@
                                         <Setter Property="Foreground" Value="{DynamicResource Text}" />
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedFill}" />
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoft}" />
                                         <Setter Property="Foreground" Value="{DynamicResource Text}" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
@@ -371,8 +370,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Bd" Padding="18,8" Margin="0,0,6,0" CornerRadius="18" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
-                        <ContentPresenter ContentSource="Header" TextElement.FontSize="13.5" TextElement.FontWeight="SemiBold"
+                    <Border x:Name="Bd" Padding="14,6" Margin="0,0,4,0" CornerRadius="7" BorderThickness="0" Background="Transparent">
+                        <ContentPresenter ContentSource="Header" TextElement.FontSize="13" TextElement.FontWeight="Medium"
                                           TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -383,7 +382,6 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedFill}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SelectedBorder}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -494,5 +492,14 @@
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="LineHeight" Value="19" />
+    </Style>
+    <Style x:Key="Hairline" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource Line}" />
+    </Style>
+    <Style x:Key="Eyebrow" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
     </Style>
 </ResourceDictionary>
