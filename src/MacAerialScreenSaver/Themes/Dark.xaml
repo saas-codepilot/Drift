@@ -1,50 +1,124 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Dark theme: the colours only. Shapes and layout live in Styles.xaml and read these keys with DynamicResource. -->
+    <!-- Dark glass theme: colours only. Same keys in Dark.xaml and Light.xaml; Styles.xaml reads them with DynamicResource. -->
     <LinearGradientBrush x:Key="WindowBg" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#17181C" Offset="0" />
-        <GradientStop Color="#121316" Offset="1" />
+        <GradientStop Color="#12141B" Offset="0" />
+        <GradientStop Color="#0B0C11" Offset="1" />
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="Panel" Color="#1A1B20" />
-    <LinearGradientBrush x:Key="CardBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#24262D" Offset="0" />
-        <GradientStop Color="#1F2127" Offset="1" />
+    <RadialGradientBrush x:Key="GlowA" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#7A3F7BFF" Offset="0" />
+        <GradientStop Color="#363F7BFF" Offset="0.5" />
+        <GradientStop Color="#003F7BFF" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowB" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#70845CF0" Offset="0" />
+        <GradientStop Color="#30845CF0" Offset="0.5" />
+        <GradientStop Color="#00845CF0" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowC" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Color="#5220B8A8" Offset="0" />
+        <GradientStop Color="#2420B8A8" Offset="0.5" />
+        <GradientStop Color="#0020B8A8" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="GlassFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#C42B2F3C" Offset="0" />
+        <GradientStop Color="#AA1E212B" Offset="1" />
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="CardBorder" Color="#2C2F37" />
-    <SolidColorBrush x:Key="Raised" Color="#23252C" />
-    <SolidColorBrush x:Key="Line" Color="#2A2D35" />
-    <SolidColorBrush x:Key="Text" Color="#ECEDF0" />
-    <SolidColorBrush x:Key="Muted" Color="#9EA2AD" />
-    <SolidColorBrush x:Key="Subtle" Color="#7C808B" />
-    <SolidColorBrush x:Key="Accent" Color="#4C9AFF" />
+    <LinearGradientBrush x:Key="GlassSheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#30FFFFFF" Offset="0" />
+        <GradientStop Color="#06FFFFFF" Offset="0.85" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#78FFFFFF" Offset="0" />
+        <GradientStop Color="#1EFFFFFF" Offset="0.35" />
+        <GradientStop Color="#0CFFFFFF" Offset="0.7" />
+        <GradientStop Color="#34FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GlassRimHover" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#B0FFFFFF" Offset="0" />
+        <GradientStop Color="#3CFFFFFF" Offset="0.4" />
+        <GradientStop Color="#18FFFFFF" Offset="0.7" />
+        <GradientStop Color="#50FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="GlassShadow" BlurRadius="34" ShadowDepth="12" Direction="270" Opacity="0.55" Color="Black" />
+    <DropShadowEffect x:Key="GlassShadowSelected" BlurRadius="30" ShadowDepth="0" Opacity="0.60" Color="#3F8CFF" />
+    <DropShadowEffect x:Key="CardShadow" BlurRadius="34" ShadowDepth="12" Direction="270" Opacity="0.55" Color="Black" />
+    <LinearGradientBrush x:Key="CardGlassFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D2323747" Offset="0" />
+        <GradientStop Color="#C0222633" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardHoverOverlay" Color="#16FFFFFF" />
+    <SolidColorBrush x:Key="CardActionBg" Color="#3A000000" />
+    <LinearGradientBrush x:Key="SelectionRim" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FF8EC4FF" Offset="0" />
+        <GradientStop Color="#FF3F8CFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TrackFill" Color="#44000000" />
+    <LinearGradientBrush x:Key="NavSelectedFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#7A5C9BFF" Offset="0" />
+        <GradientStop Color="#4A3F7BE8" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="NavSelectedRim" Color="#88B4D4FF" />
+    <LinearGradientBrush x:Key="SegmentActive" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#7A8097" Offset="0" />
+        <GradientStop Color="#4C5164" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="SegmentBorder" Color="#66FFFFFF" />
+    <LinearGradientBrush x:Key="SegmentGloss" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#44FFFFFF" Offset="0" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Panel" Color="#1E2029" />
+    <SolidColorBrush x:Key="Raised" Color="#2CFFFFFF" />
+    <SolidColorBrush x:Key="Line" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="Text" Color="#F5F6F9" />
+    <SolidColorBrush x:Key="Muted" Color="#B0B5C2" />
+    <SolidColorBrush x:Key="Subtle" Color="#8B90A0" />
+    <SolidColorBrush x:Key="Accent" Color="#6CB1FF" />
     <LinearGradientBrush x:Key="AccentFill" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#2F86FF" Offset="0" />
-        <GradientStop Color="#1F70EE" Offset="1" />
+        <GradientStop Color="#6CAEFF" Offset="0" />
+        <GradientStop Color="#418CF8" Offset="0.5" />
+        <GradientStop Color="#2F7BF2" Offset="0.5" />
+        <GradientStop Color="#2266DF" Offset="1" />
     </LinearGradientBrush>
     <SolidColorBrush x:Key="AccentText" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Danger" Color="#FF8F8F" />
-    <SolidColorBrush x:Key="Warn" Color="#F0B25E" />
-    <SolidColorBrush x:Key="Ok" Color="#52C78B" />
-    <SolidColorBrush x:Key="ButtonFill" Color="#262830" />
-    <SolidColorBrush x:Key="ButtonBorder" Color="#343741" />
-    <SolidColorBrush x:Key="HoverFill" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="PressFill" Color="#24FFFFFF" />
-    <SolidColorBrush x:Key="SelectedFill" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="Danger" Color="#FF9494" />
+    <SolidColorBrush x:Key="Warn" Color="#F5B862" />
+    <SolidColorBrush x:Key="Ok" Color="#5ED39A" />
+    <LinearGradientBrush x:Key="ButtonFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#44FFFFFF" Offset="0" />
+        <GradientStop Color="#1AFFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ButtonRim" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#70FFFFFF" Offset="0" />
+        <GradientStop Color="#18FFFFFF" Offset="0.5" />
+        <GradientStop Color="#34FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="ButtonBorder" Color="#34FFFFFF" />
+    <SolidColorBrush x:Key="HoverFill" Color="#20FFFFFF" />
+    <SolidColorBrush x:Key="PressFill" Color="#30FFFFFF" />
+    <SolidColorBrush x:Key="SelectedFill" Color="#30FFFFFF" />
     <SolidColorBrush x:Key="SelectedBorder" Color="#00000000" />
-    <SolidColorBrush x:Key="InputBg" Color="#17181C" />
-    <SolidColorBrush x:Key="PopupBg" Color="#23252C" />
-    <SolidColorBrush x:Key="CheckBg" Color="#17181C" />
-    <SolidColorBrush x:Key="CheckBorder" Color="#6E7380" />
-    <SolidColorBrush x:Key="ThumbBg" Color="#0C0D10" />
-    <SolidColorBrush x:Key="ScrollThumb" Color="#33FFFFFF" />
-    <SolidColorBrush x:Key="ScrollThumbHover" Color="#55FFFFFF" />
-    <SolidColorBrush x:Key="ToolTipBg" Color="#2A2D35" />
-    <DropShadowEffect x:Key="CardShadow" BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.30" Color="Black" />
-    <!-- surface hierarchy: window < sidebar < card; header and footer sit on the window with a hairline -->
-    <SolidColorBrush x:Key="SidebarBg" Color="#1A1B20" />
-    <SolidColorBrush x:Key="CardBorderHover" Color="#454956" />
+    <SolidColorBrush x:Key="InputBg" Color="#5C000000" />
+    <LinearGradientBrush x:Key="InputRim" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#18FFFFFF" Offset="0" />
+        <GradientStop Color="#48FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PopupBg" Color="#F2232734" />
+    <SolidColorBrush x:Key="CheckBg" Color="#66000000" />
+    <SolidColorBrush x:Key="CheckBorder" Color="#8A90A2" />
+    <SolidColorBrush x:Key="ThumbBg" Color="#080A0E" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#44FFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#66FFFFFF" />
+    <SolidColorBrush x:Key="ToolTipBg" Color="#F22B3040" />
+    <LinearGradientBrush x:Key="CardBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D2323747" Offset="0" />
+        <GradientStop Color="#C0222633" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardBorder" Color="#2CFFFFFF" />
+    <SolidColorBrush x:Key="CardBorderHover" Color="#55FFFFFF" />
     <SolidColorBrush x:Key="AccentSoft" Color="#2B4C80" />
-    <SolidColorBrush x:Key="EdgeHighlight" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="SegmentActive" Color="#3A3E4A" />
-    <SolidColorBrush x:Key="SegmentBorder" Color="#00000000" />
+    <SolidColorBrush x:Key="EdgeHighlight" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="SidebarBg" Color="#00000000" />
 </ResourceDictionary>
