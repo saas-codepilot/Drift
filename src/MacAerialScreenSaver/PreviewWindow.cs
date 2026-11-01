@@ -38,12 +38,14 @@ internal sealed class PreviewWindow : Window
         MinWidth = 640;
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x0F, 0x12));
-        Foreground = new SolidColorBrush(Color.FromRgb(0xEC, 0xEE, 0xF2));
+        ThemeManager.Attach(this);
+        SetResourceReference(BackgroundProperty, "WindowBg");
+        SetResourceReference(ForegroundProperty, "Text");
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         var title = new TextBlock { Text = item.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
         _info.Text = item.DetailsText + (item.LicenseShort.Length > 0 ? "  -  " + item.LicenseShort : "");
-        _info.Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA1, 0xAE));
+        _info.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _state.Text = _localPath is not null
             ? "Playing the downloaded file from your PC."
             : "Loading the preview stream from the source: " + item.PreviewNote;
@@ -97,15 +99,16 @@ internal sealed class PreviewWindow : Window
         Closed += (_, _) => _web.Dispose();
     }
 
-    private static Button Make(string text, bool primary) => new()
+    private static Button Make(string text, bool primary)
     {
-        Content = text,
-        Padding = new Thickness(14, 7, 14, 7),
-        Margin = new Thickness(8, 0, 0, 0),
-        Foreground = Brushes.White,
-        Background = primary ? new SolidColorBrush(Color.FromRgb(0x2F, 0x7B, 0xFF)) : new SolidColorBrush(Color.FromRgb(0x2A, 0x2E, 0x38)),
-        BorderThickness = new Thickness(0),
-    };
+        var button = new Button { Content = text, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(8, 0, 0, 0) };
+        if (primary)
+        {
+            button.SetResourceReference(FrameworkElement.StyleProperty, "PrimaryButton");
+        }
+
+        return button;
+    }
 
     private async Task StartAsync()
     {

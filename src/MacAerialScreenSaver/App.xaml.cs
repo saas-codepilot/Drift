@@ -16,6 +16,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ThemeManager.Apply(SettingsStore.Load().Theme);
 
         // A screen saver must never get stuck fullscreen, so any crash logs and exits.
         DispatcherUnhandledException += (_, args) =>

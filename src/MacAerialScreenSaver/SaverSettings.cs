@@ -33,6 +33,9 @@ internal sealed class SaverSettings
     /// <summary>Minutes of inactivity before the standalone watcher starts the saver.</summary>
     public int IdleMinutes { get; set; } = 5;
 
+    /// <summary>"Dark" (default) or "Light". Applied instantly when changed and restored on the next start.</summary>
+    public string Theme { get; set; } = "Dark";
+
     /// <summary>Repairs values that are missing or out of range (e.g. from a hand-edited file).</summary>
     public void Normalize()
     {
@@ -43,5 +46,6 @@ internal sealed class SaverSettings
         FadeSeconds = double.IsNaN(FadeSeconds) ? 2.0 : Math.Clamp(FadeSeconds, 0.0, 8.0);
         Volume = double.IsNaN(Volume) ? 0.5 : Math.Clamp(Volume, 0.0, 1.0);
         IdleMinutes = Math.Clamp(IdleMinutes, 1, 240);
+        Theme = ThemeManager.Normalize(Theme);
     }
 }

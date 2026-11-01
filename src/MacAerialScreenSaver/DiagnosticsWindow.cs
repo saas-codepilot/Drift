@@ -22,6 +22,10 @@ internal sealed class DiagnosticsWindow : Window
     public DiagnosticsWindow()
     {
         Title = "Connection test";
+        ThemeManager.Attach(this);
+        SetResourceReference(BackgroundProperty, "WindowBg");
+        SetResourceReference(ForegroundProperty, "Text");
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         Width = 900;
         Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -39,7 +43,7 @@ internal sealed class DiagnosticsWindow : Window
         };
 
         _status = new TextBlock { Text = "Testing...", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-        _copy = new Button { Content = "Copy report", Padding = new Thickness(12, 4, 12, 4), IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
+        _copy = new Button { Content = "Copy report", Padding = new Thickness(16, 0, 16, 0), IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
         _copy.Click += (_, _) =>
         {
             try
@@ -78,7 +82,7 @@ internal sealed class DiagnosticsWindow : Window
 
             _report = result.Report;
             _status.Text = result.Verdict;
-            _status.Foreground = result.InternetOk && result.ApiOk && result.FileOk ? Brushes.DarkGreen : Brushes.Firebrick;
+            _status.SetResourceReference(TextBlock.ForegroundProperty, result.InternetOk && result.ApiOk && result.FileOk ? "Ok" : "Danger");
             _copy.IsEnabled = true;
             try
             {
@@ -99,7 +103,7 @@ internal sealed class DiagnosticsWindow : Window
         {
             AppLog.Error("The connection test itself failed", ex);
             _status.Text = "The connection test could not run: " + ex.Message;
-            _status.Foreground = Brushes.Firebrick;
+            _status.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         }
     }
 }

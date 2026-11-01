@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Light theme: same keys as Dark.xaml, all values chosen for readable contrast on a light surface. -->
+    <LinearGradientBrush x:Key="WindowBg" StartPoint="0,0" EndPoint="0.6,1">
+        <GradientStop Color="#F5F7FA" Offset="0" />
+        <GradientStop Color="#ECEFF5" Offset="0.55" />
+        <GradientStop Color="#F3F5F9" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Panel" Color="#FFFFFF" />
+    <LinearGradientBrush x:Key="CardBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFFFF" Offset="0" />
+        <GradientStop Color="#F6F8FB" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardBorder" Color="#D8DDE7" />
+    <SolidColorBrush x:Key="Raised" Color="#EEF1F6" />
+    <SolidColorBrush x:Key="Line" Color="#D3D9E3" />
+    <SolidColorBrush x:Key="Text" Color="#14181F" />
+    <SolidColorBrush x:Key="Muted" Color="#505A6C" />
+    <SolidColorBrush x:Key="Subtle" Color="#667086" />
+    <SolidColorBrush x:Key="Accent" Color="#0B63E5" />
+    <LinearGradientBrush x:Key="AccentFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#3D8BFF" Offset="0" />
+        <GradientStop Color="#1D6BEA" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="AccentText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Danger" Color="#C42B2B" />
+    <SolidColorBrush x:Key="Warn" Color="#9A5700" />
+    <SolidColorBrush x:Key="Ok" Color="#11784A" />
+    <SolidColorBrush x:Key="ButtonFill" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ButtonBorder" Color="#CBD2DE" />
+    <SolidColorBrush x:Key="HoverFill" Color="#12000000" />
+    <SolidColorBrush x:Key="PressFill" Color="#22000000" />
+    <SolidColorBrush x:Key="SelectedFill" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SelectedBorder" Color="#CBD2DE" />
+    <SolidColorBrush x:Key="InputBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PopupBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CheckBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CheckBorder" Color="#7A8497" />
+    <SolidColorBrush x:Key="ThumbBg" Color="#E3E7EE" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#40000000" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#66000000" />
+    <SolidColorBrush x:Key="ToolTipBg" Color="#FFFFFF" />
+    <DropShadowEffect x:Key="CardShadow" BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.16" Color="#1B2A44" />
+</ResourceDictionary>

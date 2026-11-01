@@ -31,8 +31,11 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        ThemeManager.Attach(this);
 
         _settings = SettingsStore.Load();
+        // Set before the window is shown, so the handler (which ignores changes until loaded) does not run.
+        (_settings.Theme == ThemeManager.Light ? ThemeLightRadio : ThemeDarkRadio).IsChecked = true;
         _library = LibraryService.CreateDefault(_settings.LibraryVideoIds);
         _custom = new ObservableCollection<string>(_settings.VideoPaths);
 
@@ -109,6 +112,7 @@ public partial class SettingsWindow : Window
         ShowRejectedCheck.Checked += (_, _) => { _filter.ShowRejected = true; RefreshViews(); };
         ShowRejectedCheck.Unchecked += (_, _) => { _filter.ShowRejected = false; RefreshViews(); };
         _ready = true;
+        RefreshViews();
         UpdateSelectionText();
         UpdateDownloadedNote();
     }
@@ -117,9 +121,22 @@ public partial class SettingsWindow : Window
     {
         bool list = ViewBox.SelectedIndex == 1;
         LibraryList.ItemTemplate = (DataTemplate)FindResource(list ? "RowTemplate" : "CardTemplate");
-        LibraryList.ItemsPanel = list
-            ? new ItemsPanelTemplate(new FrameworkElementFactory(typeof(StackPanel)))
-            : new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        LibraryList.ItemsPanel = (ItemsPanelTemplate)FindResource(list ? "ListPanel" : "GridPanel");
+    }
+
+    /// <summary>Dark/Light switch: restyles the whole app at once and remembers the choice without touching other unsaved edits.</summary>
+    private void OnThemeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || sender is not RadioButton { Tag: string name })
+        {
+            return;
+        }
+
+        ThemeManager.Apply(name);
+        _settings.Theme = ThemeManager.Current;
+        SaverSettings stored = SettingsStore.Load();
+        stored.Theme = ThemeManager.Current;
+        SettingsStore.Save(stored);
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
@@ -146,12 +163,14 @@ public partial class SettingsWindow : Window
 
         _view.Refresh();
         _downloadedView.Refresh();
+        EmptyLibrary.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         UpdateSelectionText();
     }
 
     private void UpdateDownloadedNote()
     {
         List<LibraryItemViewModel> ready = _library.Items.Where(i => i.State == ItemState.Ready).ToList();
+        EmptyDownloaded.Visibility = ready.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DownloadedNote.Text = ready.Count == 0
             ? "Nothing downloaded yet. Preview and download videos on the Discover tab."
             : $"{ready.Count} video(s) on this PC, {VideoSupport.FormatFileSize(ready.Sum(i => i.SizeBytes))}. They play offline. Tick the ones that should be in the screen saver playlist.";
@@ -376,17 +395,17 @@ public partial class SettingsWindow : Window
         if (_custom.Count == 0)
         {
             CustomStatus.Text = "No videos added.";
-            CustomStatus.Foreground = Brushes.Gray;
+            CustomStatus.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         }
         else if (problems.Count == 0)
         {
             CustomStatus.Text = $"{_custom.Count} video(s) ready. If Windows cannot play one, the saver logs the reason and skips it.";
-            CustomStatus.Foreground = Brushes.DarkGreen;
+            CustomStatus.SetResourceReference(TextBlock.ForegroundProperty, "Ok");
         }
         else
         {
             CustomStatus.Text = $"{_custom.Count - problems.Count} of {_custom.Count} video(s) ready. Problem: {Path.GetFileName(problems[0].Path)} - {problems[0].Problem}";
-            CustomStatus.Foreground = Brushes.Firebrick;
+            CustomStatus.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
         }
     }
 
@@ -416,7 +435,7 @@ public partial class SettingsWindow : Window
     {
         ScreenSaverStatus status = _scr.GetStatus();
         ScrStatusText.Text = status.Describe();
-        ScrStatusText.Foreground = status.IsThisApp && status.Active && status.FileExists ? Brushes.DarkGreen : Brushes.Black;
+        ScrStatusText.SetResourceReference(TextBlock.ForegroundProperty, status.IsThisApp && status.Active && status.FileExists ? "Ok" : "Text");
     }
 
     private void OnInstallScrClick(object sender, RoutedEventArgs e)
@@ -433,7 +452,7 @@ public partial class SettingsWindow : Window
         }
 
         ScrResultText.Text = result.Message;
-        ScrResultText.Foreground = result.Ok ? Brushes.DarkGreen : Brushes.Firebrick;
+        ScrResultText.SetResourceReference(TextBlock.ForegroundProperty, result.Ok ? "Ok" : "Danger");
         RefreshScrStatus();
     }
 
@@ -441,7 +460,7 @@ public partial class SettingsWindow : Window
     {
         RegistrationResult result = _scr.Remove();
         ScrResultText.Text = result.Message;
-        ScrResultText.Foreground = result.Ok ? Brushes.DarkGreen : Brushes.Firebrick;
+        ScrResultText.SetResourceReference(TextBlock.ForegroundProperty, result.Ok ? "Ok" : "Danger");
         RefreshScrStatus();
     }
 

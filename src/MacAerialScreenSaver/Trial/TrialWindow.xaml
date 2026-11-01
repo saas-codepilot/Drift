@@ -5,6 +5,14 @@
         Width="1360" Height="820" MinWidth="900" MinHeight="560"
         Background="#FF1E1E1E"
         WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <!-- The trial is a test tool with its own dark look: keep it dark even when the app is in the Light theme. -->
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/Dark.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <DockPanel>
 
         <Border x:Name="TopBar" DockPanel.Dock="Top" Background="#FF2B2B2B" Padding="10,8,10,4">
