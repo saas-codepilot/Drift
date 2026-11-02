@@ -1,15 +1,15 @@
 MacAerialScreenSaver - install and test on Windows 10 (64-bit)
 
 What is in this folder
-  MacAerialScreenSaver.scr   the screen saver (single file)
-  MacAerialScreenSaver.exe   the same program; double-click to open the settings
+  AeroScape.scr   the screen saver (single file)
+  AeroScape.exe   the same program; double-click to open the settings
   Install-ScreenSaver.ps1    registers it with Windows
   Uninstall-ScreenSaver.ps1  removes it
 
 Requirements: .NET 8 Desktop Runtime (x64) and the WebView2 Runtime (already on most Windows 10 PCs).
 
 A. Set up videos (settings window)
-  1. Double-click MacAerialScreenSaver.exe.
+  1. Double-click AeroScape.exe.
   2. Library tab: press Download on a clip and wait for "Downloaded". If it fails, the card shows the reason;
      press "Test connection" for a step-by-step report (saved to %AppData%\MacAerialScreenSaver\diagnostics.txt).
   3. Tick "Use in screen saver". Press "Save and test" to try it right now (this is a TEST run, not Windows' own start).

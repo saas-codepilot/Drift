@@ -33,6 +33,18 @@ internal sealed class SaverSettings
     /// <summary>Minutes of inactivity before the standalone watcher starts the saver.</summary>
     public int IdleMinutes { get; set; } = 5;
 
+    /// <summary>Favourite library video ids (the star on a card). Kept across restarts.</summary>
+    public List<string> FavoriteIds { get; set; } = new();
+
+    /// <summary>When true the screen saver does not start (Windows idle start or tray "Start screensaver" still works manually).</summary>
+    public bool Paused { get; set; }
+
+    /// <summary>Closing the window keeps AeroScape running in the notification area (tray). Downloads continue.</summary>
+    public bool CloseToTray { get; set; } = true;
+
+    /// <summary>Start AeroScape hidden in the tray when you sign in to Windows.</summary>
+    public bool StartWithWindows { get; set; }
+
     /// <summary>"Dark" (default) or "Light". Applied instantly when changed and restored on the next start.</summary>
     public string Theme { get; set; } = "Dark";
 
@@ -46,6 +58,8 @@ internal sealed class SaverSettings
         FadeSeconds = double.IsNaN(FadeSeconds) ? 2.0 : Math.Clamp(FadeSeconds, 0.0, 8.0);
         Volume = double.IsNaN(Volume) ? 0.5 : Math.Clamp(Volume, 0.0, 1.0);
         IdleMinutes = Math.Clamp(IdleMinutes, 1, 240);
+        FavoriteIds ??= new List<string>();
+        FavoriteIds = FavoriteIds.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Theme = ThemeManager.Normalize(Theme);
     }
 }

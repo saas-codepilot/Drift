@@ -598,4 +598,18 @@
         <Setter Property="CornerRadius" Value="0,0,15,15" />
         <Setter Property="Padding" Value="14,10,14,12" />
     </Style>
+    <!-- favourite star: outline normally, filled gold when the video is a favourite -->
+    <Style x:Key="FavGlyph" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Text" Value="&#xE734;" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                <Setter Property="Text" Value="&#xE735;" />
+                <Setter Property="Foreground" Value="#F2B33D" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>

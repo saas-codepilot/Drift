@@ -22,6 +22,9 @@ internal enum LaunchMode
 
     /// <summary>/codecs [file] - ask WebView2 which codecs this PC can decode (H.264, VP9, AV1, HEVC) and write the answer. Not a Windows argument.</summary>
     Codecs,
+
+    /// <summary>/tray - start hidden in the notification area (used by "Start with Windows").</summary>
+    Tray,
 }
 
 /// <summary>
@@ -67,6 +70,7 @@ internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow, bool 
             "/diagnose" or "-diagnose" => LaunchMode.Diagnose,
             "/selftest" or "-selftest" => LaunchMode.SelfTest,
             "/codecs" or "-codecs" => LaunchMode.Codecs,
+            "/tray" or "-tray" => LaunchMode.Tray,
             _ => LaunchMode.Configure, // "/c", "-c", or anything unknown
         };
 

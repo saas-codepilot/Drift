@@ -2,7 +2,7 @@ name: Build and test
 
 # What this workflow checks:
 #   - the solution restores, builds in Release, and the unit tests pass
-#   - the published app contains MacAerialScreenSaver.exe and the WebView2 files the playback trial needs
+#   - the published app contains AeroScape.exe and the WebView2 files the playback trial needs
 #   - the app starts in preview mode (/p) and exits cleanly (a launch smoke test)
 #
 # What it does NOT check: fullscreen display, video playback, crossfades, real downloads from the video
@@ -79,8 +79,8 @@ jobs:
       - name: Check published output
         shell: pwsh
         run: |
-          if (-not (Test-Path "publish/MacAerialScreenSaver.exe")) {
-            throw "MacAerialScreenSaver.exe is missing from the publish output"
+          if (-not (Test-Path "publish/AeroScape.exe")) {
+            throw "AeroScape.exe is missing from the publish output"
           }
           # The playback trial window needs the WebView2 libraries next to the exe.
           foreach ($name in @("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.Wpf.dll")) {
@@ -98,7 +98,7 @@ jobs:
       - name: Smoke test - preview mode starts and exits cleanly
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD "publish/MacAerialScreenSaver.exe"
+          $exe = Join-Path $PWD "publish/AeroScape.exe"
           $p = Start-Process -FilePath $exe -ArgumentList "/p", "0" -PassThru
           $null = $p.Handle   # keeps the exit code available after the process ends
           if (-not $p.WaitForExit(30000)) {
@@ -118,13 +118,48 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $exe = "scr-publish/MacAerialScreenSaver.exe"
-          if (-not (Test-Path $exe)) { throw "single-file MacAerialScreenSaver.exe is missing" }
-          Copy-Item $exe dist/MacAerialScreenSaver.exe
-          Copy-Item $exe dist/MacAerialScreenSaver.scr
+          $exe = "scr-publish/AeroScape.exe"
+          if (-not (Test-Path $exe)) { throw "single-file AeroScape.exe is missing" }
+          Copy-Item $exe dist/AeroScape.exe
+          Copy-Item $exe dist/AeroScape.scr
           Copy-Item installer/* dist/
           Get-ChildItem scr-publish | Select-Object Name, Length
           Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Check the executable carries the AeroScape name and icon
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "dist/AeroScape.exe"
+          $vi = (Get-Item $exe).VersionInfo
+          Write-Host "ProductName=$($vi.ProductName) FileDescription=$($vi.FileDescription) Version=$($vi.ProductVersion)"
+          if ($vi.ProductName -ne "AeroScape") { throw "ProductName is '$($vi.ProductName)', expected AeroScape" }
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
+          if ($null -eq $icon -or $icon.Width -lt 16) { throw "no icon could be extracted from the exe" }
+          Write-Host "Embedded icon extracted: $($icon.Width)x$($icon.Height)"
+
+      - name: Build the installer and test install / uninstall
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host; $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=0.6.0" installer/AeroScape.iss | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          $setup = Join-Path $PWD "dist-installer/AeroScape-Setup.exe"
+          if (-not (Test-Path $setup)) { throw "AeroScape-Setup.exe was not produced" }
+          $dir = Join-Path $env:RUNNER_TEMP "aeroscape-install"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          foreach ($f in "AeroScape.exe","AeroScape.scr","unins000.exe") { if (-not (Test-Path (Join-Path $dir $f))) { throw "$f was not installed" } }
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\AeroScape.lnk"
+          if (-not (Test-Path $lnk)) { throw "Start Menu shortcut missing: $lnk" }
+          Write-Host "Installed OK; Start Menu shortcut present."
+          $u = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          Start-Sleep -Seconds 3
+          if (Test-Path $lnk) { throw "Start Menu shortcut remains after uninstall" }
+          if (Test-Path (Join-Path $dir "AeroScape.exe")) { throw "AeroScape.exe remains after uninstall" }
+          Write-Host "Uninstalled OK."
+          Copy-Item $setup dist/AeroScape-Setup.exe
 
       - name: Smoke test - the .scr starts in /p mode and exits cleanly
         shell: pwsh
@@ -141,7 +176,7 @@ jobs:
             return $proc.ExitCode
           }
           New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
-          $scr = Join-Path $PWD "dist/MacAerialScreenSaver.scr"
+          $scr = Join-Path $PWD "dist/AeroScape.scr"
           $lines = @("file: $scr", "size: $((Get-Item $scr).Length)")
           try { $code = Run-Exe $scr "/p 0" 30000; $lines += "exit code in /p mode: $code" } catch { $code = -1; $lines += "could not start: $($_.Exception.Message)" }
           $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
@@ -205,7 +240,7 @@ jobs:
           }
           $list = Join-Path $env:MAS_LIVE_DIR "clips\paths.txt"
           if (-not (Test-Path $list)) { throw "no downloaded clips from the live test" }
-          $code = Run-Exe (Join-Path $PWD "dist/MacAerialScreenSaver.scr") "/selftest `"$list`"" 150000
+          $code = Run-Exe (Join-Path $PWD "dist/AeroScape.scr") "/selftest `"$list`"" 150000
           $result = "$list.result.txt"
           $text = if (Test-Path $result) { Get-Content $result -Raw } else { "no result file was written (exit code $code)" }
           $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
@@ -223,7 +258,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
           $out = Join-Path $env:MAS_LIVE_DIR "9-codecs.txt"
           $psi = New-Object System.Diagnostics.ProcessStartInfo
-          $psi.FileName = (Join-Path $PWD "dist/MacAerialScreenSaver.scr")
+          $psi.FileName = (Join-Path $PWD "dist/AeroScape.scr")
           $psi.Arguments = "/codecs `"$out`""
           $psi.UseShellExecute = $false
           $proc = [System.Diagnostics.Process]::Start($psi)
@@ -251,5 +286,5 @@ jobs:
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: MacAerialScreenSaver-win
+          name: AeroScape-win
           path: dist/

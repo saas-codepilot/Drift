@@ -35,7 +35,7 @@ internal static class ThemeManager
             }
         }
 
-        merged.Insert(0, new ResourceDictionary { Source = new Uri($"pack://application:,,,/MacAerialScreenSaver;component/Themes/{Current}.xaml", UriKind.Absolute) });
+        merged.Insert(0, new ResourceDictionary { Source = new Uri($"pack://application:,,,/AeroScape;component/Themes/{Current}.xaml", UriKind.Absolute) });
 
         foreach (Window window in app.Windows)
         {

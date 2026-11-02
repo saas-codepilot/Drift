@@ -25,7 +25,7 @@ public sealed class ScreenSaverRegistrationTests : IDisposable
     private string FakeExe()
     {
         Directory.CreateDirectory(_root);
-        string path = Path.Combine(_root, "MacAerialScreenSaver.exe");
+        string path = Path.Combine(_root, "AeroScape.exe");
         File.WriteAllBytes(path, new byte[] { 1, 2, 3, 4 });
         return path;
     }
@@ -38,7 +38,7 @@ public sealed class ScreenSaverRegistrationTests : IDisposable
 
         Assert.True(r.Ok, r.Message);
         Assert.True(File.Exists(reg.InstalledPath));
-        Assert.EndsWith("MacAerialScreenSaver.scr", reg.InstalledPath);
+        Assert.EndsWith("AeroScape.scr", reg.InstalledPath);
         Assert.Equal(reg.InstalledPath, _desktop.Get("SCRNSAVE.EXE"));
         Assert.Equal("1", _desktop.Get("ScreenSaveActive"));
         Assert.Equal("420", _desktop.Get("ScreenSaveTimeOut"));
@@ -63,7 +63,7 @@ public sealed class ScreenSaverRegistrationTests : IDisposable
     {
         string baseDir = Path.Combine(_root, "multi");
         Directory.CreateDirectory(baseDir);
-        File.WriteAllText(Path.Combine(baseDir, "MacAerialScreenSaver.dll"), "x");
+        File.WriteAllText(Path.Combine(baseDir, "AeroScape.dll"), "x");
 
         RegistrationResult r = Make(baseDir).Install(FakeExe(), 5);
 

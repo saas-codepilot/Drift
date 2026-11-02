@@ -36,7 +36,7 @@ public partial class SettingsWindow : Window
         _settings = SettingsStore.Load();
         // Set before the window is shown, so the handler (which ignores changes until loaded) does not run.
         (_settings.Theme == ThemeManager.Light ? ThemeLightRadio : ThemeDarkRadio).IsChecked = true;
-        _library = LibraryService.CreateDefault(_settings.LibraryVideoIds);
+        _library = LibraryService.CreateDefault(_settings.LibraryVideoIds, _settings.FavoriteIds);
         _custom = new ObservableCollection<string>(_settings.VideoPaths);
 
         // Library tab
@@ -70,12 +70,84 @@ public partial class SettingsWindow : Window
         MuteCheck.Unchecked += OnMuteChanged;
 
         Loaded += async (_, _) => await RefreshInfoAsync();
-        Closing += (_, _) =>
+        Closing += OnWindowClosing;
+
+        // App options apply at once, like the theme, so they work even before any video is chosen.
+        PausedCheck.IsChecked = _settings.Paused;
+        CloseToTrayCheck.IsChecked = _settings.CloseToTray;
+        StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
+        UpdateStorageManager();
+    }
+
+    // ---- closing, tray ----
+
+    private bool _realClose;
+
+    /// <summary>Closes for real (Cancel, Exit from the tray). The X button hides to the tray instead when that option is on.</summary>
+    internal void CloseForReal()
+    {
+        _realClose = true;
+        Close();
+    }
+
+    internal void SyncPaused(bool paused) => PausedCheck.IsChecked = paused;
+
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (!_realClose && Application.Current is App { TrayAvailable: true } && SettingsStore.Load().CloseToTray)
         {
-            // A download that is still running is stopped; its partial file is kept so it can be resumed.
-            _refreshCts.Cancel();
-            _library.CancelAll();
-        };
+            // Keep running in the tray: downloads continue, and "Open Gallery" brings this window back.
+            e.Cancel = true;
+            Hide();
+            if (!_shownTrayHint)
+            {
+                _shownTrayHint = true;
+                ((App)Application.Current).NotifyTray("AeroScape is still running in the notification area. Right-click the icon for options or to exit.");
+            }
+
+            return;
+        }
+
+        // A download that is still running is stopped; its partial file is kept so it can be resumed.
+        _refreshCts.Cancel();
+        _library.CancelAll();
+    }
+
+    private static bool _shownTrayHint;
+
+    private void OnAppOptionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        bool paused = PausedCheck.IsChecked == true;
+        bool closeToTray = CloseToTrayCheck.IsChecked == true;
+        bool startup = StartWithWindowsCheck.IsChecked == true;
+        bool pausedChanged = SettingsStore.Load().Paused != paused;
+        SettingsStore.Update(s =>
+        {
+            s.Paused = paused;
+            s.CloseToTray = closeToTray;
+            s.StartWithWindows = startup;
+        });
+        _settings.Paused = paused;
+        _settings.CloseToTray = closeToTray;
+        _settings.StartWithWindows = startup;
+
+        if (!StartupRegistration.Set(startup, Environment.ProcessPath))
+        {
+            StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
+            MessageBox.Show(this, "Windows would not let AeroScape change its start-up entry. Check the log file for details.", "Start with Windows",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        if (pausedChanged && Application.Current is App app)
+        {
+            // Keep the tray menu text in step with this tick box.
+            app.SyncTrayPaused(paused);
+        }
     }
 
     // ---- Library tab ----
@@ -89,7 +161,7 @@ public partial class SettingsWindow : Window
 
         ResolutionBox.ItemsSource = new[] { "Any resolution", "1080p or better", "4K only" };
         DurationBox.ItemsSource = new[] { "Any length", "Under 1 minute", "1 to 3 minutes", "Over 3 minutes" };
-        StatusBox.ItemsSource = new[] { "All", "Not downloaded", "Downloaded", "Needs attention" };
+        StatusBox.ItemsSource = new[] { "All", "Not downloaded", "Downloaded", "Needs attention", "Favourites" };
         ViewBox.ItemsSource = new[] { "Grid", "List" };
         ResolutionBox.SelectedIndex = DurationBox.SelectedIndex = StatusBox.SelectedIndex = ViewBox.SelectedIndex = 0;
 
@@ -146,6 +218,9 @@ public partial class SettingsWindow : Window
             case nameof(LibraryItemViewModel.State):
                 RefreshViews();
                 UpdateDownloadedNote();
+                break;
+            case nameof(LibraryItemViewModel.IsFavorite):
+                RefreshViews();
                 break;
             case nameof(LibraryItemViewModel.MarkedForDownload):
             case nameof(LibraryItemViewModel.CanMark):
@@ -257,7 +332,76 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void UpdateStorageText() => StorageText.Text = _library.StorageText;
+    private void UpdateStorageText()
+    {
+        StorageText.Text = _library.StorageText;
+        UpdateStorageManager();
+    }
+
+    private void OnFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            bool now = !item.IsFavorite;
+            item.IsFavorite = now;
+            SettingsStore.Update(s =>
+            {
+                s.FavoriteIds.RemoveAll(i => string.Equals(i, item.Id, StringComparison.OrdinalIgnoreCase));
+                if (now)
+                {
+                    s.FavoriteIds.Add(item.Id);
+                }
+            });
+        }
+    }
+
+    // ---- storage manager (Downloads tab) ----
+
+    private void UpdateStorageManager()
+    {
+        if (StorageSummary is null)
+        {
+            return;
+        }
+
+        long used = _library.TotalBytes();
+        long free = _library.FreeSpaceBytes();
+        (int partCount, long partBytes) = _library.Incomplete();
+        string freeText = free >= 0 ? VideoSupport.FormatFileSize(free) + " free on this drive" : "free space unknown";
+        StorageSummary.Text = $"{VideoSupport.FormatFileSize(used)} of downloaded videos  \u00B7  {freeText}"
+                              + (partCount > 0 ? $"  \u00B7  {partCount} unfinished download(s) using {VideoSupport.FormatFileSize(partBytes)}" : "");
+        ClearIncompleteButton.IsEnabled = partCount > 0 && !_library.AnyBusy;
+        DeleteAllButton.IsEnabled = (used > 0 || partCount > 0) && !_library.AnyBusy;
+    }
+
+    private void OnClearIncompleteClick(object sender, RoutedEventArgs e)
+    {
+        int n = _library.ClearIncomplete();
+        UpdateStorageText();
+        RefreshViews();
+        MessageBox.Show(this, n == 0 ? "Nothing was removed." : $"Removed {n} unfinished download(s). Finished videos were not touched.", "Storage", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void OnDeleteAllClick(object sender, RoutedEventArgs e)
+    {
+        if (_library.AnyBusy)
+        {
+            MessageBox.Show(this, "A download is running. Cancel it first.", "Storage", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(this,
+            $"Delete all downloaded videos ({VideoSupport.FormatFileSize(_library.TotalBytes())}) and unfinished downloads from this PC?\n\nYour own videos (My Library) and your settings are not touched. You can download the videos again later.",
+            "Delete all downloads", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+        {
+            int n = _library.DeleteAllDownloads();
+            AppLog.Info($"Deleted all downloads ({n} videos) from the storage manager.");
+            UpdateStorageText();
+            UpdateDownloadedNote();
+            RefreshViews();
+        }
+    }
 
     private void OnTestConnectionClick(object sender, RoutedEventArgs e)
     {
@@ -486,7 +630,7 @@ public partial class SettingsWindow : Window
 
     private void OnCancelClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        CloseForReal();
     }
 
     private bool TrySave()
@@ -499,7 +643,7 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show(
                 this,
-                "Nothing to play yet. On the Library tab, download a video and tick 'Use in screen saver', or add your own video on the My videos tab.",
+                "Nothing to play yet. On the Discover tab, download a video and tick 'In screen saver', or add your own video on the My Library tab.",
                 "Choose a video first",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);

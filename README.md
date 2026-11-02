@@ -1,68 +1,19 @@
-# MacAerialScreenSaver
+# AeroScape - Cinematic Worlds for Windows
 
-A Windows screen saver, inspired by the macOS Aerial screen savers, that plays video fullscreen.
-Built with .NET 8 and WPF.
+A Windows screen saver and offline gallery of slow, cinematic aerial videos. Built with .NET 8 (WPF + WebView2).
+Formerly "MacAerialScreenSaver" (your settings and downloads in `%AppData%\MacAerialScreenSaver` are kept).
 
-## Status: Milestone 7 (measured clip quality, glossy Library, codec check)
+## What it does
+- **Discover** a catalogue of clips with real thumbnails, source, licence, resolution and duration; search, category and status filters, favourites, multi-select download.
+- **Downloads** are on demand, resumable and checked; downloaded videos stay available offline. A storage panel shows size and free space.
+- **My Library**: add your own MP4/MOV/WebM/MKV files.
+- **Playback**: fullscreen, crossfade between clips, Fill or Fit, shuffle, choose which videos play, multi-monitor option.
+- **Windows**: tray icon (Open Gallery, Start Screensaver, Pause/Resume, Exit), one running copy only, optional start with Windows, installs as the Windows screen saver.
 
-**New in Milestone 7**
-- Every catalogue clip is classified from measurements of the real file, made by the CI job "Measure clip motion" (`tools/motion`): dense optical flow in 6 windows per clip gives the camera's median speed as % of frame width per second; hard cuts, length, resolution, codec and frame rate are recorded too. Measured result: 20 / 20 / 10 (`docs/QUALITY_REPORT.md`). After a visual review against your reference (`catalog.curation.json`) the final verdicts are **17 Approved, 21 Review, 12 Rejected**, listed with reasons in `docs/CATALOGUE_REVIEW.md`. For example the Antarctic iceberg clip was measured "slow" but has a date/time stamp burned in, so it is Rejected. Only the first and end frames of most clips were actually seen; nobody watched the clips end to end. Rejected clips are hidden unless "Show clips not recommended" is ticked (clips you already downloaded stay visible). Review clips carry an "Under review" badge.
-- This measures *movement*, not beauty, and it cannot see text or watermarks (those were checked by eye on the contact sheets). Time-lapses (e.g. aurora, Mount Bromo) measure as "slow" because little moves between frames; whether they feel right is your call.
-- Glossy glass Library: rounded real thumbnails with a bottom scrim, resolution and length pills, a "On this PC" chip, selection outline, hover zoom, quiet ghost buttons with one accent button per card.
-- `MacAerialScreenSaver.exe /codecs` asks the real WebView2 which codecs this PC can decode. On the Windows CI machine (2 CPU cores, no GPU): H.264, VP9, AV1 and VP8 supported (software decoding), HEVC not supported. Your PC may differ (HEVC needs Microsoft's HEVC extension; AV1 hardware decode needs a recent GPU). Clips are never converted; a clip the player cannot decode is skipped and logged.
-- Not done: the reference video (`videoplayback.mp4`) was not available to me, so nothing was compared against it. The YouTube playlist (137 videos) still could not be listed, and no YouTube footage is downloaded (licence not verifiable). 4K playback smoothness and memory on a real GPU are not measured by CI.
+See `docs/AUDIT.md` for the audit, known limitations and what has and has not been verified.
 
-## Status before Milestone 7: Milestone 6 (curated Library with real thumbnails and preview)
-
-**New in Milestone 6**
-- Dark Library with 50 reviewed clips in Cityscapes, Earth from Space, Mountains, Oceans & Coastlines, Islands, Forests & Nature, Underwater and Landscapes. Every card shows a real frame cut by CI from the actual video file (`Library/thumbs`, embedded in the program), the real resolution, duration, size, licence and download state. A card without a picture says "Thumbnail not available".
-- Preview player: plays the small stream Wikimedia itself offers (about 360p), so previewing does not download the original. Downloaded videos preview from your PC. If the source has no stream, the button is hidden.
-- Tick videos, "Select all shown", "Download selected" with a confirmation (count, total size, skipped items), "Retry failed", per-card Cancel/Resume. Filters by category, search, resolution, length and status; grid or list view; a "Downloaded" tab to preview, add to or remove from the playlist, and delete.
-- The player draws no title, date or other text. Clips can carry trims so an end card in the original is never shown. Fill is the default picture size; "Show the whole picture" is optional.
-- All metadata comes from `catalog.resolved.json`, written by the CI "snapshot" job from the live Wikimedia API (works even where commons.wikimedia.org is blocked).
-
-**Not covered:** the reference YouTube playlist (137 videos) could not be read automatically (only its header was returned), and YouTube videos are not downloaded because their licence is not verifiable. The catalogue is Wikimedia Commons footage with allowed licences only (public domain, CC0, CC BY, CC BY-SA); Pexels/Pixabay/Mixkit were not added because their licences restrict redistribution and have no verified stable direct URLs. The look is "Aerial-style", not Apple's footage.
-
-## Status before Milestone 6: Milestone 5 (real downloads, verified quality, Windows screen saver registration)
-
-- **Library**: 58 freely licensed clips (Space, Oceans, Nature, Landscapes, Cities), all 1080p or 4K as reported by the
-  source API (not by the catalogue). Nothing downloads until you press **Download**; each card shows the real
-  resolution, duration, size, author and licence, with progress, cancel, resume and delete. Downloaded clips play offline.
-  Low-resolution or portrait files (for example your own) get a note and are shown at their real size, never enlarged
-  and relabelled HD.
-- **Download errors are specific.** The card says what failed (DNS, refused, timed out, TLS, proxy, HTTP status) and the
-  full technical chain is in `%AppData%\MacAerialScreenSaver\app.log`. **Test connection** (Library tab) checks DNS,
-  TCP, TLS, the Wikimedia API and the video server step by step and saves `diagnostics.txt`.
-- **Crossfade playlist** (WebView2, with a MediaElement fallback). A dissolve between videos, not a seamless loop.
-- **Windows screen saver**: the build is one file that can be `MacAerialScreenSaver.scr`. The **Windows screen saver**
-  tab (or `Install-ScreenSaver.ps1`) registers it for your user, with no administrator rights.
-- **Apple Aerial videos are not used.** See [docs/SOURCES.md](docs/SOURCES.md).
-
-### What has been verified, and what has not
-
-| Item | How it was checked |
-| --- | --- |
-| Wikimedia requests, real downloads (progress, cancel, **resume from the partial file**, SHA-1 and size check), offline playlist | Run on a **GitHub Windows machine with real internet** on every push ("Live test" step). Two real clips downloaded, cancelled at about 1 to 4 MB, resumed and verified |
-| All 58 catalogue titles exist, resolution/licence/size | Same live test asks the real API for each one; the report is in the CI run |
-| Single-file `.scr` starts and exits in `/p` mode | CI, on Windows |
-| Install script writes the three Windows registry values, the installed copy starts, uninstall removes it | CI, on Windows |
-| Real WebView2 plays downloaded WebM clips (decoded 1920x1080) and a 1 s crossfade completes, run from the `.scr` | CI "Self-test" step, on Windows |
-| 264 unit tests | CI with xUnit on Windows (also compiled and run on Linux while developing) |
-| **Why downloads failed on your PC** | **Not known.** On a normal Windows machine the same code works. Press **Test connection** on your PC; it names the failing step |
-| **Windows really starting the screen saver after the idle time** | **Not verified.** CI has no idle desktop. The registry values are verified; the actual start must be confirmed on your PC (see `INSTALL.txt`) |
-| Windows' own Screen Saver Settings dialog (Preview button, `/c`) | Not verified. The preview thumbnail stays black (`/p` is not drawn yet) |
-| Multi-monitor, 4K smoothness on your graphics hardware, DPI mixes | Not verified. CI machine has one 1024x768 display |
-
-## Install and test on Windows 10 (64-bit)
-
-1. In GitHub open **Actions**, open the newest green run on `main`, download the artifact **MacAerialScreenSaver-win** and
-   unzip it into one folder. It contains `MacAerialScreenSaver.scr`, `MacAerialScreenSaver.exe` (same program),
-   `Install-ScreenSaver.ps1`, `Uninstall-ScreenSaver.ps1` and `INSTALL.txt`.
-2. Follow `INSTALL.txt`. In short: open the `.exe`, download a clip on the Library tab, tick it, **Save and test**
-   (a trial run), then on the **Windows screen saver** tab press **Install**, and finally leave the PC idle to see Windows start it.
-
-**Test vs real:** "Save and test" starts `/s /test`, and the log says "manual TEST". A start by Windows (after the idle
-time, or Preview in the Windows dialog) logs "Started in screen saver mode (from Windows ...)". Check `app.log` to tell them apart.
+## Install
+Download the **AeroScape-win** artifact of the latest green run in GitHub Actions. Run `AeroScape-Setup.exe` (per-user, no administrator rights; needs the .NET 8 Desktop Runtime), or use `AeroScape.exe` / `AeroScape.scr` directly.
 
 ## Run the playback trial
 

@@ -69,13 +69,13 @@ internal sealed record RegistrationResult(bool Ok, string Message);
 
 /// <summary>
 /// Makes this program the user's Windows screen saver without administrator rights: the single-file program is copied
-/// to %LocalAppData%\MacAerialScreenSaver\MacAerialScreenSaver.scr and Windows is pointed at it
+/// to %LocalAppData%\MacAerialScreenSaver\AeroScape.scr and Windows is pointed at it
 /// (SCRNSAVE.EXE, ScreenSaveActive, ScreenSaveTimeOut in HKCU). Windows then starts it with "/s" after the idle time,
 /// and with "/c" and "/p" from the Screen Saver Settings dialog.
 /// </summary>
 internal sealed class ScreenSaverRegistration
 {
-    public const string FileName = "MacAerialScreenSaver.scr";
+    public const string FileName = "AeroScape.scr";
 
     private readonly IDesktopSettings _settings;
     private readonly string _folder;
@@ -96,7 +96,7 @@ internal sealed class ScreenSaverRegistration
     public string InstalledPath => System.IO.Path.Combine(_folder, FileName);
 
     /// <summary>The multi-file build keeps its code in separate files next to the exe, so a lone copy would not run.</summary>
-    public bool IsMultiFileBuild => File.Exists(System.IO.Path.Combine(_baseDirectory, "MacAerialScreenSaver.dll"));
+    public bool IsMultiFileBuild => File.Exists(System.IO.Path.Combine(_baseDirectory, "AeroScape.dll"));
 
     public ScreenSaverStatus GetStatus()
     {
@@ -113,8 +113,8 @@ internal sealed class ScreenSaverRegistration
         if (IsMultiFileBuild)
         {
             return new RegistrationResult(false,
-                "This copy is the multi-file build (it has MacAerialScreenSaver.dll next to it), which cannot be used as a screen saver file. " +
-                "Use MacAerialScreenSaver.exe or MacAerialScreenSaver.scr from the Windows download of the latest build (single file).");
+                "This copy is the multi-file build (it has AeroScape.dll next to it), which cannot be used as a screen saver file. " +
+                "Use AeroScape.exe or AeroScape.scr from the Windows download of the latest build (single file).");
         }
 
         if (string.IsNullOrEmpty(sourceExe) || !File.Exists(sourceExe))

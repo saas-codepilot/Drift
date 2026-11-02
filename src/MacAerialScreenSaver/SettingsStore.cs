@@ -38,6 +38,14 @@ internal static class SettingsStore
         }
     }
 
+    /// <summary>Loads the stored settings, changes them and saves again. For single settings that apply at once (theme, favourites, pause).</summary>
+    public static bool Update(Action<SaverSettings> change)
+    {
+        SaverSettings settings = Load();
+        change(settings);
+        return Save(settings);
+    }
+
     /// <summary>Saves settings. Returns false (and logs) instead of throwing.</summary>
     public static bool Save(SaverSettings settings)
     {

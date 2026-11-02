@@ -28,6 +28,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     private string _errorText = "";
     private long _partialBytes;
     private bool _isSelected;
+    private bool _isFavorite;
     private bool _marked;
     private bool _unavailable;
 
@@ -168,6 +169,13 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
     {
         get => _isSelected;
         set => Set(ref _isSelected, value);
+    }
+
+    /// <summary>The star on the card.</summary>
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set => Set(ref _isFavorite, value);
     }
 
     /// <summary>The "download this" tick box on the card. Separate from <see cref="IsSelected"/> ("play this in the screen saver").</summary>

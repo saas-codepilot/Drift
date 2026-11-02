@@ -16,6 +16,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        AppIdentity.Apply();
         ThemeManager.Apply(SettingsStore.Load().Theme);
 
         // A screen saver must never get stuck fullscreen, so any crash logs and exits.
@@ -38,7 +39,7 @@ public partial class App : Application
         switch (options.Mode)
         {
             case LaunchMode.Run:
-                RunSaver();
+                RunSaver(options.IsManualTest);
                 break;
 
             case LaunchMode.Preview:
@@ -62,20 +63,33 @@ public partial class App : Application
                 _ = RunDiagnoseAsync(options.Extra);
                 break;
 
+            case LaunchMode.Tray:
+                StartGalleryMode(startHidden: true);
+                break;
+
             default:
-                ShowSettings();
+                StartGalleryMode(startHidden: false);
                 break;
         }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
+        _galleryMutex?.Dispose();
         _singleInstance?.Dispose();
         base.OnExit(e);
     }
 
-    private void RunSaver()
+    private void RunSaver(bool manualTest)
     {
+        if (!manualTest && SettingsStore.Load().Paused)
+        {
+            AppLog.Info("The screen saver is paused (tray menu, Pause Screensaver); not starting.");
+            Shutdown();
+            return;
+        }
+
         _singleInstance = new Mutex(initiallyOwned: true, @"Local\MacAerialScreenSaver.Run", out bool isFirstInstance);
         if (!isFirstInstance)
         {
@@ -128,6 +142,28 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[Math.Max(0, videoMonitor)].Activate();
+
+        // Locking the PC, signing out, switching user or going to sleep ends the saver instead of leaving it behind the lock screen.
+        void StopBecauseOfSession() => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            AppLog.Info("Session lock, sign-out or sleep: closing the screen saver.");
+            Shutdown();
+        }));
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
+        {
+            if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionLogoff
+                or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect or Microsoft.Win32.SessionSwitchReason.RemoteConnect)
+            {
+                StopBecauseOfSession();
+            }
+        };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+            {
+                StopBecauseOfSession();
+            }
+        };
     }
 
     /// <summary>
@@ -257,10 +293,166 @@ public partial class App : Application
         window.Show();
     }
 
-    private void ShowSettings()
+    // ---- gallery window, tray icon, single instance ----
+
+    private TrayManager? _tray;
+    private SettingsWindow? _gallery;
+    private Mutex? _galleryMutex;
+    private EventWaitHandle? _showSignal;
+    private bool _exiting;
+
+    private const string ShowSignalName = @"Local\AeroScape.ShowGallery";
+
+    /// <summary>True while the tray icon exists, so closing the window can hide it instead of quitting.</summary>
+    internal bool TrayAvailable => _tray is not null;
+
+    /// <summary>
+    /// Opens the gallery (or hands over to the copy that is already running) and puts the icon in the tray.
+    /// Starting AeroScape a second time never opens a second window: it asks the first copy to show itself and exits.
+    /// </summary>
+    private void StartGalleryMode(bool startHidden)
     {
-        var window = new SettingsWindow();
-        window.Closed += (_, _) => Shutdown();
-        window.Show();
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
+        _galleryMutex = new Mutex(initiallyOwned: true, @"Local\AeroScape.Gallery", out bool isFirst);
+        if (!isFirst)
+        {
+            AppLog.Info("AeroScape is already running; asking it to show its window.");
+            try
+            {
+                _showSignal.Set();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Error("Could not signal the running copy", ex);
+            }
+
+            _showSignal.Dispose();
+            _showSignal = null;
+            Shutdown();
+            return;
+        }
+
+        var waiter = new Thread(() =>
+        {
+            while (_showSignal is { } signal && signal.WaitOne())
+            {
+                if (_exiting)
+                {
+                    break;
+                }
+
+                Dispatcher.BeginInvoke(new Action(OpenGallery));
+            }
+        }) { IsBackground = true, Name = "AeroScape show-window signal" };
+        waiter.Start();
+
+        SaverSettings settings = SettingsStore.Load();
+        try
+        {
+            _tray = new TrayManager(settings.Paused);
+            _tray.OpenRequested += OpenGallery;
+            _tray.StartRequested += StartSaverNow;
+            _tray.PauseToggled += TogglePause;
+            _tray.ExitRequested += ExitApp;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException)
+        {
+            AppLog.Error("Could not create the tray icon; the window will close normally", ex);
+            _tray = null;
+        }
+
+        if (!startHidden || _tray is null)
+        {
+            OpenGallery();
+        }
+    }
+
+    private void OpenGallery()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (_gallery is null)
+        {
+            _gallery = new SettingsWindow();
+            _gallery.Closed += (_, _) =>
+            {
+                _gallery = null;
+                // A real close (Cancel button, or the tray option is off) ends the program when there is no tray to return to.
+                if (_tray is null || !SettingsStore.Load().CloseToTray)
+                {
+                    ExitApp();
+                }
+            };
+            _gallery.Show();
+        }
+        else
+        {
+            if (!_gallery.IsVisible)
+            {
+                _gallery.Show();
+            }
+
+            if (_gallery.WindowState == WindowState.Minimized)
+            {
+                _gallery.WindowState = WindowState.Normal;
+            }
+        }
+
+        _gallery.Activate();
+    }
+
+    internal void StartSaverNow()
+    {
+        string? exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe))
+        {
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = exe, Arguments = "/s /test", UseShellExecute = false })?.Dispose();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            AppLog.Error("Could not start the screen saver from the tray", ex);
+            _tray?.ShowBalloon("AeroScape", "The screen saver could not be started: " + ex.Message);
+        }
+    }
+
+    internal void TogglePause()
+    {
+        bool paused = !SettingsStore.Load().Paused;
+        SettingsStore.Update(s => s.Paused = paused);
+        _tray?.SetPaused(paused);
+        _gallery?.SyncPaused(paused);
+    }
+
+    internal void SyncTrayPaused(bool paused) => _tray?.SetPaused(paused);
+
+    internal void NotifyTray(string text) => _tray?.ShowBalloon("AeroScape", text);
+
+    internal void ExitApp()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _exiting = true;
+        try
+        {
+            _showSignal?.Set();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already closed.
+        }
+
+        _gallery?.CloseForReal();
+        Shutdown();
     }
 }

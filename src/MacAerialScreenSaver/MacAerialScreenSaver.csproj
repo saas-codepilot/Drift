@@ -7,10 +7,28 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
-    <AssemblyName>MacAerialScreenSaver</AssemblyName>
+    <AssemblyName>AeroScape</AssemblyName>
+    <ApplicationIcon>Assets\AeroScape.ico</ApplicationIcon>
+    <Product>AeroScape</Product>
+    <AssemblyTitle>AeroScape</AssemblyTitle>
+    <Description>AeroScape - Cinematic Worlds for Windows</Description>
+    <Company>AeroScape</Company>
+    <Copyright>AeroScape</Copyright>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms is only used for the tray icon; keep its type names out of the WPF code. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\AeroScape.ico" />
+    <Resource Include="Assets\AeroScape.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Web video engine: the trial window and the screen saver's crossfade player. -->

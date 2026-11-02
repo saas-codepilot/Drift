@@ -137,6 +137,71 @@ internal sealed class LibraryStore
         }
     }
 
+    public long FreeSpaceBytes()
+    {
+        try
+        {
+            Directory.CreateDirectory(VideosFolder);
+            return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(VideosFolder))!).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return -1;
+        }
+    }
+
+    private IEnumerable<string> PartFiles()
+    {
+        try
+        {
+            return Directory.Exists(VideosFolder) ? Directory.GetFiles(VideosFolder, "*.part") : Array.Empty<string>();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    public (int Count, long Bytes) IncompleteSummary()
+    {
+        long bytes = 0;
+        int count = 0;
+        foreach (string f in PartFiles())
+        {
+            try
+            {
+                bytes += new FileInfo(f).Length;
+                count++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Skip a file that vanished or cannot be read.
+            }
+        }
+
+        return (count, bytes);
+    }
+
+    /// <summary>Deletes ".part" files only. Finished videos are never touched.</summary>
+    public int ClearIncomplete()
+    {
+        int removed = 0;
+        foreach (string f in PartFiles())
+        {
+            try
+            {
+                File.Delete(f);
+                removed++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Error("Could not delete a partial download", ex);
+            }
+        }
+
+        return removed;
+    }
+
     public long TotalBytesOnDisk()
     {
         lock (_lock)

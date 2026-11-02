@@ -4,7 +4,7 @@ internal enum ResolutionFilter { Any, UhdOnly, FullHdOrBetter }
 
 internal enum DurationFilter { Any, UnderOneMinute, OneToThreeMinutes, OverThreeMinutes }
 
-internal enum StatusFilter { All, NotDownloaded, Downloaded, NeedsAttention }
+internal enum StatusFilter { All, NotDownloaded, Downloaded, NeedsAttention, Favorites }
 
 /// <summary>Search, category, resolution, duration and download-status filters for the library grid. No window code.</summary>
 internal sealed class LibraryFilter
@@ -70,6 +70,7 @@ internal sealed class LibraryFilter
             StatusFilter.Downloaded => item.State == ItemState.Ready,
             StatusFilter.NotDownloaded => item.State != ItemState.Ready,
             StatusFilter.NeedsAttention => item.State == ItemState.Failed || item.Unavailable || (item.State == ItemState.NotDownloaded && item.PartialBytes > 0),
+            StatusFilter.Favorites => item.IsFavorite,
             _ => true,
         };
     }

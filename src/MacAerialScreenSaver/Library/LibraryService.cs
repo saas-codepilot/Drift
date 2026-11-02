@@ -18,7 +18,7 @@ internal sealed class LibraryService
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private readonly Dictionary<string, CancellationTokenSource> _running = new(StringComparer.OrdinalIgnoreCase);
 
-    public LibraryService(Catalog catalog, LibraryStore store, SourceRegistry sources, DownloadManager downloads, IEnumerable<string> selectedIds, CatalogQuality? quality = null)
+    public LibraryService(Catalog catalog, LibraryStore store, SourceRegistry sources, DownloadManager downloads, IEnumerable<string> selectedIds, CatalogQuality? quality = null, IEnumerable<string>? favoriteIds = null)
     {
         _catalog = catalog;
         _store = store;
@@ -26,11 +26,13 @@ internal sealed class LibraryService
         _downloads = downloads;
 
         var selected = new HashSet<string>(selectedIds, StringComparer.OrdinalIgnoreCase);
+        var favorites = new HashSet<string>(favoriteIds ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         Items = catalog.Items.Select(i =>
         {
             var vm = new LibraryItemViewModel(i, catalog.FindSource(i.SourceId));
             vm.Info = store.GetMetadata(i.Id);
             vm.Quality = quality?.Find(i.Id);
+            vm.IsFavorite = favorites.Contains(i.Id);
             ApplyStoreState(vm);
             vm.IsSelected = selected.Contains(i.Id) && vm.State == ItemState.Ready;
             return vm;
@@ -38,7 +40,7 @@ internal sealed class LibraryService
     }
 
     /// <summary>The real thing: built-in plus user catalog, the offline folder under %AppData%, Commons and direct-URL sources.</summary>
-    public static LibraryService CreateDefault(IEnumerable<string> selectedIds)
+    public static LibraryService CreateDefault(IEnumerable<string> selectedIds, IEnumerable<string>? favoriteIds = null)
     {
         Catalog catalog = CatalogLoader.Load();
         var store = new LibraryStore(LibraryStore.DefaultFolder);
@@ -47,7 +49,7 @@ internal sealed class LibraryService
         HttpClient http = NetClient.Create();
 
         var sources = new SourceRegistry(catalog, new IVideoSource[] { new CommonsSource(http, ResolvedSnapshot.LoadEmbedded()), new DirectUrlSource(http) });
-        return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds, CatalogQuality.LoadEmbedded());
+        return new LibraryService(catalog, store, sources, new DownloadManager(http, store), selectedIds, CatalogQuality.LoadEmbedded(), favoriteIds);
     }
 
     public IReadOnlyList<LibraryItemViewModel> Items { get; }
@@ -57,6 +59,57 @@ internal sealed class LibraryService
     public string StorageText => $"{VideoSupport.FormatFileSize(_store.TotalBytesOnDisk())} used by downloaded videos";
 
     public string FolderPath => _store.VideosFolder;
+
+    /// <summary>Free space on the drive that holds the downloads, or -1 when it cannot be read.</summary>
+    public long FreeSpaceBytes() => _store.FreeSpaceBytes();
+
+    public long TotalBytes() => _store.TotalBytesOnDisk();
+
+    /// <summary>Partly downloaded files (kept so a download can resume).</summary>
+    public (int Count, long Bytes) Incomplete() => _store.IncompleteSummary();
+
+    public bool AnyBusy => Items.Any(i => i.IsBusy);
+
+    /// <summary>Deletes every downloaded video and every partial file. Nothing is touched while a download is running.</summary>
+    public int DeleteAllDownloads()
+    {
+        if (AnyBusy)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (LibraryItemViewModel vm in Items.Where(i => i.State == ItemState.Ready).ToList())
+        {
+            Delete(vm);
+            count++;
+        }
+
+        _store.ClearIncomplete();
+        foreach (LibraryItemViewModel vm in Items.Where(i => i.State != ItemState.Ready && i.PartialBytes > 0))
+        {
+            ApplyStoreState(vm);
+        }
+
+        return count;
+    }
+
+    /// <summary>Deletes only the partial files. Returns how many were removed.</summary>
+    public int ClearIncomplete()
+    {
+        if (AnyBusy)
+        {
+            return 0;
+        }
+
+        int n = _store.ClearIncomplete();
+        foreach (LibraryItemViewModel vm in Items.Where(i => i.State != ItemState.Ready))
+        {
+            ApplyStoreState(vm);
+        }
+
+        return n;
+    }
 
     /// <summary>Ids of the ready videos the user ticked.</summary>
     public IReadOnlyList<string> SelectedReadyIds() => Items.Where(i => i.IsSelected && i.State == ItemState.Ready).Select(i => i.Id).ToList();
