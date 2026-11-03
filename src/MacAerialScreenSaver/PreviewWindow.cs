@@ -44,7 +44,8 @@ internal sealed class PreviewWindow : Window
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         var title = new TextBlock { Text = item.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
-        _info.Text = item.DetailsText + (item.LicenseShort.Length > 0 ? "  -  " + item.LicenseShort : "");
+        _info.Text = item.Category + "  -  " + item.DetailsText + (item.LicenseShort.Length > 0 ? "  -  " + item.LicenseShort : "") + "\n" + item.StatusText
+                     + (string.IsNullOrWhiteSpace(item.Description) ? "" : "\n" + item.Description);
         _info.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _state.Text = _localPath is not null
             ? "Playing the downloaded file from your PC."

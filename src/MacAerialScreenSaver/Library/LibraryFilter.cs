@@ -6,6 +6,32 @@ internal enum DurationFilter { Any, UnderOneMinute, OneToThreeMinutes, OverThree
 
 internal enum StatusFilter { All, NotDownloaded, Downloaded, NeedsAttention, Favorites }
 
+/// <summary>Maps the catalogue's source categories onto the eight gallery categories (plus "Landscapes" for what fits none).</summary>
+internal static class CategoryMap
+{
+    public static readonly IReadOnlyList<string> Main = new[]
+    {
+        "Cities", "Oceans", "Mountains", "Forests", "Islands", "Deserts", "Space", "Underwater",
+    };
+
+    public const string Landscapes = "Landscapes";
+
+    public static string Display(string raw) => (raw ?? "").Trim().ToLowerInvariant() switch
+    {
+        "cityscapes" or "cities" => "Cities",
+        "oceans & coastlines" or "oceans" => "Oceans",
+        "mountains" => "Mountains",
+        "forests & nature" or "forests" => "Forests",
+        "islands" => "Islands",
+        "deserts" => "Deserts",
+        "earth from space" or "space" => "Space",
+        "underwater" => "Underwater",
+        _ => Landscapes,
+    };
+}
+
+internal enum SortKey { Default, TitleAZ, Longest, Shortest, LargestFile, SmallestFile, HighestResolution, FavouritesFirst }
+
 /// <summary>Search, category, resolution, duration and download-status filters for the library grid. No window code.</summary>
 internal sealed class LibraryFilter
 {

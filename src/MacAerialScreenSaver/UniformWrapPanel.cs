@@ -19,6 +19,12 @@ internal sealed class UniformWrapPanel : Panel
         DependencyProperty.Register(nameof(Gap), typeof(double), typeof(UniformWrapPanel),
             new FrameworkPropertyMetadata(16.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    /// <summary>The width every cell currently has. Cards bind their thumbnail height to this, so no second layout pass is needed.</summary>
+    public static readonly DependencyProperty ItemWidthProperty =
+        DependencyProperty.Register(nameof(ItemWidth), typeof(double), typeof(UniformWrapPanel), new FrameworkPropertyMetadata(270.0));
+
+    public double ItemWidth { get => (double)GetValue(ItemWidthProperty); private set => SetValue(ItemWidthProperty, value); }
+
     public double MinItemWidth { get => (double)GetValue(MinItemWidthProperty); set => SetValue(MinItemWidthProperty, value); }
 
     public double Gap { get => (double)GetValue(GapProperty); set => SetValue(GapProperty, value); }
@@ -41,6 +47,7 @@ internal sealed class UniformWrapPanel : Panel
         double width = double.IsInfinity(availableSize.Width) ? MinItemWidth : availableSize.Width;
         _columns = ColumnsFor(width, MinItemWidth, Gap);
         _itemWidth = Math.Max(1, Math.Floor((width - Gap * (_columns - 1)) / _columns));
+        ItemWidth = _itemWidth;
 
         double total = 0;
         double rowHeight = 0;

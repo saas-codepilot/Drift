@@ -72,7 +72,7 @@ internal sealed class LibraryItemViewModel : INotifyPropertyChanged
 
     public string Title => Item.Title;
 
-    public string Category => Item.Category;
+    public string Category => CategoryMap.Display(Item.Category);
 
     public string Description => Item.Description;
 

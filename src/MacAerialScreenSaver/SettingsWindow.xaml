@@ -47,7 +47,7 @@
 
                     <!-- row 0: cinematic thumbnail with rounded upper corners, reflection and darkening at the base -->
                     <Border Grid.Row="0" CornerRadius="15,15,0,0" Background="{DynamicResource ThumbBg}" Margin="1,1,1,0"
-                            Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Ratio}, ConverterParameter=0.5625}">
+                            Height="{Binding ItemWidth, RelativeSource={RelativeSource AncestorType=local:UniformWrapPanel}, Converter={StaticResource Ratio}, ConverterParameter=0.5625, FallbackValue=150}">
                         <Grid>
                             <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
                             <Border CornerRadius="15,15,0,0">
@@ -207,7 +207,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Border Grid.Row="0" CornerRadius="15,15,0,0" Background="{DynamicResource ThumbBg}" Margin="1,1,1,0"
-                            Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Ratio}, ConverterParameter=0.5625}">
+                            Height="{Binding ItemWidth, RelativeSource={RelativeSource AncestorType=local:UniformWrapPanel}, Converter={StaticResource Ratio}, ConverterParameter=0.5625, FallbackValue=150}">
                         <Grid>
                             <Border CornerRadius="15,15,0,0">
                                 <Border.Background>
@@ -338,6 +338,7 @@
                         <ComboBox x:Name="ResolutionBox" Width="150" Margin="0,0,10,8" />
                         <ComboBox x:Name="DurationBox" Width="150" Margin="0,0,10,8" />
                         <ComboBox x:Name="StatusBox" Width="160" Margin="0,0,10,8" />
+                        <ComboBox x:Name="SortBox" Width="170" Margin="0,0,10,8" ToolTip="Sort order" />
                         <ComboBox x:Name="ViewBox" Width="100" Margin="0,0,0,8" />
                     </WrapPanel>
 
@@ -354,6 +355,7 @@
                         <Button Content="Refresh info" Click="OnRefreshClick" Margin="0,0,8,8" />
                         <Button Content="Test connection" Click="OnTestConnectionClick" Margin="0,0,14,8"
                                 ToolTip="Checks DNS, TLS, the Wikimedia API and the video server step by step and shows exactly where it fails." />
+                        <TextBlock x:Name="ResultCount" VerticalAlignment="Center" Margin="0,0,16,8" Foreground="{DynamicResource Text}" FontWeight="SemiBold" />
                         <TextBlock x:Name="SelectionText" VerticalAlignment="Center" Margin="0,0,16,8" Foreground="{DynamicResource Muted}" />
                         <CheckBox x:Name="ShowRejectedCheck" Content="Show clips not recommended" Margin="0,0,0,8" VerticalAlignment="Center"
                                   ToolTip="Clips that CI measured as too fast, too short or cut up are hidden by default." />
@@ -488,6 +490,51 @@
             </TabItem>
 
             <!-- ============ Windows screen saver ============ -->
+            <!-- ============ Screen saver playlist ============ -->
+            <TabItem Header="Playlist">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <ContentControl Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="18,14" Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock Text="Screen saver playlist" Style="{StaticResource Eyebrow}" />
+                            <TextBlock x:Name="PlaylistSummary" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,2" TextWrapping="Wrap" />
+                            <TextBlock Text="Tick the downloaded videos that should play. Use Move up / Move down to set the order used by Sequential play." Style="{StaticResource BodyMuted}" Margin="0,0,0,10" />
+                            <WrapPanel>
+                                <Button Content="Select all" Click="OnPlaylistSelectAll" Margin="0,0,8,8" />
+                                <Button Content="Select none" Click="OnPlaylistSelectNone" Margin="0,0,8,8" />
+                                <Button Content="Move up" Click="OnPlaylistMoveUp" Margin="0,0,8,8" />
+                                <Button Content="Move down" Click="OnPlaylistMoveDown" Margin="0,0,16,8" />
+                                <RadioButton x:Name="PlaylistSequential" Content="Sequential" GroupName="PlaylistOrder" VerticalAlignment="Center" Margin="0,0,12,8" Checked="OnPlaylistModeChecked" />
+                                <RadioButton x:Name="PlaylistShuffle" Content="Shuffle" GroupName="PlaylistOrder" VerticalAlignment="Center" Margin="0,0,16,8" Checked="OnPlaylistModeChecked" />
+                                <Button Style="{StaticResource PrimaryButton}" Content="Save playlist" Click="OnPlaylistSave" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ContentControl>
+                    <Grid Grid.Row="1">
+                        <ListBox x:Name="PlaylistList" SelectionMode="Single" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4,5" LastChildFill="True">
+                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <Run Text="{Binding DurationText, Mode=OneWay}" /><Run Text="  &#183;  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="EmptyPlaylist" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+                            <TextBlock Text="No downloaded videos yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Download videos on the Discover tab. They appear here and can be added to the playlist." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
             <TabItem Header="Windows screen saver">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ContentControl Style="{StaticResource GlassPanel}" Padding="28" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,36"><StackPanel>
