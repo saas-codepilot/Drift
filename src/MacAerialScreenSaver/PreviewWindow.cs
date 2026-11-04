@@ -25,6 +25,12 @@ internal sealed class PreviewWindow : Window
     private readonly WebView2 _web = new() { DefaultBackgroundColor = System.Drawing.Color.Black };
     private readonly TextBlock _info = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+    private Button _retry = null!;
+    private StackPanel _top = null!;
+    private StackPanel _bottom = null!;
+    private string? _html;
+    private WindowStyle _savedStyle;
+    private WindowState _savedState;
 
     public PreviewWindow(LibraryItemViewModel item, string? localPath, Func<LibraryItemViewModel, Task> download)
     {
@@ -44,7 +50,7 @@ internal sealed class PreviewWindow : Window
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         var title = new TextBlock { Text = item.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
-        _info.Text = item.Category + "  -  " + item.DetailsText + (item.LicenseShort.Length > 0 ? "  -  " + item.LicenseShort : "") + "\n" + item.StatusText
+        _info.Text = item.Category + "  -  " + item.DetailsText + (item.LicenseShort.Length > 0 ? "  -  " + item.LicenseShort : "") + "\n" + (item.Id.StartsWith("file:", StringComparison.Ordinal) ? "Your own file: played from where it is on your PC and never uploaded." : item.StatusText)
                      + (string.IsNullOrWhiteSpace(item.Description) ? "" : "\n" + item.Description);
         _info.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _state.Text = _localPath is not null
@@ -77,6 +83,11 @@ internal sealed class PreviewWindow : Window
             buttons.Children.Add(page);
         }
 
+        _retry = Make("Retry", false);
+        _retry.Visibility = Visibility.Collapsed;
+        _retry.Click += async (_, _) => await RetryAsync();
+        buttons.Children.Insert(0, _retry);
+
         Button close = Make("Close preview", false);
         close.Click += (_, _) => Close();
         buttons.Children.Add(close);
@@ -91,6 +102,8 @@ internal sealed class PreviewWindow : Window
         var root = new DockPanel { Margin = new Thickness(16) };
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
+        _top = top;
+        _bottom = bottom;
         root.Children.Add(top);
         root.Children.Add(bottom);
         root.Children.Add(_web);
@@ -143,6 +156,7 @@ internal sealed class PreviewWindow : Window
         {
             AppLog.Error("The preview could not start WebView2", ex);
             _state.Text = "The preview player could not start (" + ex.Message + "). The WebView2 Runtime from Microsoft is needed.";
+            _retry.Visibility = Visibility.Visible;
             return;
         }
 
@@ -150,13 +164,48 @@ internal sealed class PreviewWindow : Window
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
         core.WebMessageReceived += (_, e) => OnMessage(e);
+        core.ContainsFullScreenElementChanged += (_, _) => SetFullScreen(core.ContainsFullScreenElement);
         if (host is not null && folder is not null)
         {
             core.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Allow);
         }
 
         AppLog.Info($"Preview of '{_item.Title}': {(_localPath is not null ? "downloaded file" : "source stream " + _item.PreviewUrl)}");
-        core.NavigateToString(PreviewHtml.Page(src));
+        _html = PreviewHtml.Page(src);
+        core.NavigateToString(_html);
+    }
+
+    /// <summary>The player's own full-screen button makes this window cover the screen too (and leaves it again).</summary>
+    private void SetFullScreen(bool on)
+    {
+        if (on)
+        {
+            _savedStyle = WindowStyle;
+            _savedState = WindowState;
+            _top.Visibility = _bottom.Visibility = Visibility.Collapsed;
+            WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            _top.Visibility = _bottom.Visibility = Visibility.Visible;
+            WindowStyle = _savedStyle;
+            WindowState = _savedState;
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        _retry.Visibility = Visibility.Collapsed;
+        _state.Text = "Trying again...";
+        if (_web.CoreWebView2 is not null && _html is not null)
+        {
+            _web.CoreWebView2.NavigateToString(_html);
+        }
+        else
+        {
+            await StartAsync();
+        }
     }
 
     private void OnMessage(CoreWebView2WebMessageReceivedEventArgs e)
@@ -179,6 +228,7 @@ internal sealed class PreviewWindow : Window
                 string text = doc.RootElement.GetProperty("text").GetString() ?? "unknown error";
                 AppLog.Error("Preview failed: " + text);
                 _state.Text = "The preview could not be played: " + text + (_item.HasPageUrl ? " You can still watch it on the source page." : "");
+                _retry.Visibility = Visibility.Visible;
             }
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)

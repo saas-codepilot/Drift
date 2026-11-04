@@ -39,6 +39,12 @@ internal sealed class SaverSettings
     /// <summary>Favourite personal video files (full paths), starred on the My Library tab.</summary>
     public List<string> FavoriteLocalPaths { get; set; } = new();
 
+    /// <summary>When true, the PC is put to sleep after the screen saver has run without a break for <see cref="SleepAfterMinutes"/>.</summary>
+    public bool SleepAfterSaver { get; set; }
+
+    /// <summary>Minutes the screen saver runs before the PC sleeps (only used when <see cref="SleepAfterSaver"/> is on).</summary>
+    public int SleepAfterMinutes { get; set; } = SleepTimer.DefaultMinutes;
+
     /// <summary>When true the screen saver does not start (Windows idle start or tray "Start screensaver" still works manually).</summary>
     public bool Paused { get; set; }
 
@@ -61,6 +67,7 @@ internal sealed class SaverSettings
         FadeSeconds = double.IsNaN(FadeSeconds) ? 2.0 : Math.Clamp(FadeSeconds, 0.0, 8.0);
         Volume = double.IsNaN(Volume) ? 0.5 : Math.Clamp(Volume, 0.0, 1.0);
         IdleMinutes = Math.Clamp(IdleMinutes, 1, 240);
+        SleepAfterMinutes = SleepTimer.ClampMinutes(SleepAfterMinutes);
         FavoriteIds ??= new List<string>();
         FavoriteIds = FavoriteIds.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         FavoriteLocalPaths ??= new List<string>();

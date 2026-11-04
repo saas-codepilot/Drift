@@ -23,7 +23,7 @@
 
 ## Still open (honest list)
 - Next / previous controls while the saver runs are **not** implemented: any key must exit the saver, so there is no safe key for them. Shuffle exists.
-- Windows' own preview box in the Screen Saver dialog (`/p`) stays black.
+- Windows' own preview box in the Screen Saver dialog (`/p`) now shows the AeroScape icon on a dark background (not the video); written in this milestone and **not yet seen on a real PC**.
 - No Apple Aerial catalogue: Apple's videos are not licensed for redistribution, and this project only uses clips whose licence has been verified.
 - Thumbnails are stored as small JPGs inside the program; videos are only decoded when previewed or played.
 - The installer needs the .NET 8 Desktop Runtime to be installed (the program is framework-dependent to keep the download small).
@@ -55,3 +55,39 @@ What was checked, from the code and data (nothing here could be rendered; the wi
 
 ## Catalogue additions this milestone
 Reviewed contact sheets (real frames) of the 56 candidates that were not in the catalogue. Only **ISS 4K Crew Earth Observations** (NASA, public domain, 3840x2160, 67 s) was clean enough. Rejected for what is visible in the frames: Crew Earth Observations (4K) (faint watermark), Europe from Space in 4K (city labels and overlay), Aurora Australis (timestamp), Alexander Gerst timelapses (ESA logo burned in, very dark), Jeff's Earth (black frames), Belarus forest (heavy motion blur), Lala Lake (logo). **Deserts stay empty**: no desert aerial that is both freely licensed and clean was found on Commons. Pexels, Pixabay and Mixkit were not added: their licences forbid redistributing the files and this project has no verified direct-download path for them.
+
+
+## Milestone: remaining core features - classification at 684ac31
+| Item in the brief | State at 684ac31 | Done in this milestone |
+|---|---|---|
+| Detail/preview view with title, category, duration, resolution, size, licence/source | Already working (window with loading, error and "no preview stream" text, play/pause/scrub, Download, Skip, Source page, Close) | Reused. Added **Retry** after a failure and **full screen** (the player's own full-screen button now makes the window cover the screen) |
+| Preview of a personal file | Missing | **Preview** button on each My Library row (same window, file played from where it is) |
+| "Location" in the detail view | Not available: Commons gives no reliable location field, so none is shown rather than guessed | - |
+| Crossfade, fill/fit, shuffle/sequential, no repeats until the list has played through | Already working (`PlaylistController` plays a full shuffled pass before any repeat and never starts a pass with the clip just played) | Reused |
+| Missing/deleted/corrupt videos in the saver | Already handled (skipped, logged) | Test added in the previous milestone |
+| Idle start, input exit, lock/sleep/display-change safeguards | Already working | Reused |
+| Windows preview box (`/p`) black | Not implemented | Small child window with the icon (see above). Falls back to exiting quietly if it cannot draw |
+| **Sleep the PC after the screen saver** | Not implemented | **New** (below) |
+| Search, sort, category, favourites | Already working | Nothing genuinely missing, so unchanged |
+| Playlist (all/none, order, shuffle, persistence) | Already working | Reused |
+| Local MP4/MOV import, missing-file flag, remove (never deletes the original) | Done in the previous milestone | Preview added |
+| Storage totals, free space, cancel, retry, incomplete cleanup | Already working | Reused |
+| Installer, tray, single instance, icon, start with Windows, upgrade keeps data | Already working, checked by CI (install/uninstall) | Reused |
+| 25-30 more verified clips | Not met | See "Catalogue" below |
+
+### Sleep after the screen saver
+- Settings, on the **Windows screen saver** tab: a checkbox and a minutes list (1, 5, 10, 15, 20, 30, 45, 60, 90, 120; default 30; 1 is for testing). Saved with Save. Default: off.
+- The count starts when the saver windows are on screen (from Windows after the idle time, or from Start Screensaver / Save and test), never when the gallery opens. It belongs to that one saver process: any exit (key, mouse, lock, sleep, display change) stops it, and a later run builds a new timer, so an old timer cannot fire later.
+- When the time is up the saver closes first, then the program asks Windows to sleep through `Application.SetSuspendState(Suspend, force: false, disableWakeEvent: false)` (the managed wrapper of the documented `SetSuspendState` Win32 API). Not forced, not hibernate. Windows' power policy still applies; a refusal or error is written to `app.log` and the PC simply stays awake.
+- Tests (`SleepTimerTests`): a fake clock moves time, so CI never sleeps a machine. They cover not starting early, firing exactly once, cancel, restart, a stale timer never affecting a new run, the 1-minute test value, clamping, defaults, old settings files and a settings round trip.
+- **Not verified on a real PC** (CI has no sleep state): the real call to Windows and what a given PC does with it.
+
+### Real-PC check of sleep (about 3 minutes)
+1. Settings, Windows screen saver tab: tick "Put the PC to sleep...", choose **1** minute, click **Save** (the tray's Start Screensaver reads the saved file).
+2. Close nothing else that blocks sleep (a video call, a download manager). Tray icon, **Start Screensaver**. Leave mouse and keyboard alone.
+3. After about 1 minute the saver should close and the PC should go to sleep. Wake it. Then open `%AppData%\MacAerialScreenSaver\app.log` and look for `Sleep after the screen saver is on`, `closing it and putting the PC to sleep` and `Sleep requested from Windows.`
+4. Cancel check: start the saver again and press a key after 20 seconds. The PC must stay awake past the minute, and the log must not show a sleep request for that run.
+5. If it does not sleep, the log line `Sleep after the screen saver did not work: ...` gives the reason. Afterwards set the minutes back to 30 or untick the box.
+
+### Catalogue
+Nothing was added in this milestone: no further candidate that passed the same visual checks was found, and the Desert category is still empty. The shortfall is reported, not padded.

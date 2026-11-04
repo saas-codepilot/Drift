@@ -43,8 +43,14 @@ public partial class App : Application
                 break;
 
             case LaunchMode.Preview:
-                // The tiny preview pane in Windows' dialog is not supported yet. Exit quietly.
-                Shutdown();
+                // Windows' own preview box: a small child window with the AeroScape icon. Without a real window handle
+                // (the CI smoke test passes 0) or if drawing fails, exit quietly.
+                _previewPane = PreviewPane.TryOpen(options.ParentWindow, () => Dispatcher.BeginInvoke(new Action(Shutdown)));
+                if (_previewPane is null)
+                {
+                    Shutdown();
+                }
+
                 break;
 
             case LaunchMode.Trial:
@@ -73,12 +79,53 @@ public partial class App : Application
         }
     }
 
+    // Sleep after the screen saver: the timer belongs to one saver run (this process), is stopped on every exit, and the
+    // sleep request is made only after the saver windows are gone, so the PC wakes to the lock screen and not to a saver.
+    private PreviewPane? _previewPane;
+    private System.Windows.Threading.DispatcherTimer? _sleepTicker;
+    private SleepTimer? _sleepTimer;
+    private bool _sleepWhenClosed;
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _previewPane?.Dispose();
+        _sleepTicker?.Stop();
+        _sleepTimer?.Cancel();
         _tray?.Dispose();
         _galleryMutex?.Dispose();
         _singleInstance?.Dispose();
         base.OnExit(e);
+
+        if (_sleepWhenClosed)
+        {
+            string? problem = PcSleep.Request();
+            AppLog.Info(problem is null ? "Sleep requested from Windows." : "Sleep after the screen saver did not work: " + problem);
+        }
+    }
+
+    private void StartSleepTimer(SaverSettings settings)
+    {
+        if (!settings.SleepAfterSaver)
+        {
+            return;
+        }
+
+        var after = TimeSpan.FromMinutes(SleepTimer.ClampMinutes(settings.SleepAfterMinutes));
+        _sleepTimer = new SleepTimer(after);
+        _sleepTimer.Start();
+        _sleepTicker = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _sleepTicker.Tick += (_, _) =>
+        {
+            if (_sleepTimer is not null && _sleepTimer.Poll())
+            {
+                _sleepTicker?.Stop();
+                _sleepWhenClosed = true;
+                AppLog.Info($"The screen saver has run for {after.TotalMinutes:0} minute(s): closing it and putting the PC to sleep.");
+                Shutdown();
+            }
+        };
+        _sleepTicker.Start();
+        AppLog.Info($"Sleep after the screen saver is on: the PC will sleep {after.TotalMinutes:0} minute(s) after the saver started, unless you use it first.");
     }
 
     private void RunSaver(bool manualTest)
@@ -142,6 +189,8 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[Math.Max(0, videoMonitor)].Activate();
+
+        StartSleepTimer(settings);
 
         // Locking the PC, signing out, switching user or going to sleep ends the saver instead of leaving it behind the lock screen.
         void StopBecauseOfSession() => Dispatcher.BeginInvoke(new Action(() =>

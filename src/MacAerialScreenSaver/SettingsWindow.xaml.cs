@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
     private bool _ready;
     private sealed record CategoryEntry(string Name, string Label);
     private static readonly int[] IdleChoices = { 1, 2, 3, 5, 10, 15, 20, 30, 60 };
+    private static readonly int[] SleepChoices = { 1, 5, 10, 15, 20, 30, 45, 60, 90, 120 };
 
     public SettingsWindow()
     {
@@ -64,6 +65,10 @@ public partial class SettingsWindow : Window
         // Windows screen saver tab
         IdleBox.ItemsSource = IdleChoices;
         IdleBox.SelectedItem = IdleChoices.OrderBy(c => Math.Abs(c - _settings.IdleMinutes)).First();
+        SleepBox.ItemsSource = SleepChoices;
+        SleepBox.SelectedItem = SleepChoices.OrderBy(c => Math.Abs(c - _settings.SleepAfterMinutes)).First();
+        SleepCheck.IsChecked = _settings.SleepAfterSaver;
+        SleepBox.IsEnabled = _settings.SleepAfterSaver;
         RefreshScrStatus();
 
         // Hooked up after the initial values are set, so setting them does not trigger the handler.
@@ -684,6 +689,31 @@ public partial class SettingsWindow : Window
         RefreshCustomStatus();
     }
 
+    private void OnPreviewLocalClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not LocalVideoItem item)
+        {
+            return;
+        }
+
+        item.Refresh();
+        RefreshCustomStatus();
+        if (item.IsProblem)
+        {
+            MessageBox.Show(this, item.StatusText, "Cannot preview " + item.FileName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var entry = new CatalogItem
+        {
+            Id = "file:" + item.Path,
+            Title = item.FileName,
+            Category = "Your file",
+            Description = item.Folder,
+        };
+        new PreviewWindow(new LibraryItemViewModel(entry, null), item.Path, _ => Task.CompletedTask) { Owner = this }.ShowDialog();
+    }
+
     private void OnRemoveLocalRowClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is LocalVideoItem item)
@@ -774,6 +804,13 @@ public partial class SettingsWindow : Window
 
     // ---- Windows screen saver tab ----
 
+    private int SelectedSleepMinutes => SleepBox.SelectedItem is int m ? m : SleepTimer.DefaultMinutes;
+
+    private void OnSleepOptionChanged(object sender, RoutedEventArgs e)
+    {
+        SleepBox.IsEnabled = SleepCheck.IsChecked == true;
+    }
+
     private int SelectedIdleMinutes => IdleBox.SelectedItem is int m ? m : 5;
 
     private void RefreshScrStatus()
@@ -861,6 +898,8 @@ public partial class SettingsWindow : Window
         _settings.Muted = MuteCheck.IsChecked == true;
         _settings.Volume = VolumeSlider.Value;
         _settings.IdleMinutes = SelectedIdleMinutes;
+        _settings.SleepAfterSaver = SleepCheck.IsChecked == true;
+        _settings.SleepAfterMinutes = SelectedSleepMinutes;
         _settings.Normalize();
 
         if (!SettingsStore.Save(_settings))
