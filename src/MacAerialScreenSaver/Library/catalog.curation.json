@@ -201,6 +201,10 @@
   "flight-over-a-rectangular-iceberg-in-the-ant": {
    "status": "Rejected",
    "reason": "A date and time stamp is burned into the bottom of the picture (2018-10-16 ...); it cannot be trimmed away. Seen: five frames."
+  },
+  "iss-4k-crew-earth-observations": {
+   "status": "Review",
+   "reason": "Clean curved horizon with cloud and desert terrain, 4K, NASA end card trimmed. Seen: first and end frames only. CI measured one cut in the sampled parts, so it stays Review until someone watches it through."
   }
  }
 }
