@@ -1,5 +1,5 @@
 {
- "generatedUtc": "2026-10-30T23:12:49Z",
+ "generatedUtc": "2026-11-04T12:50:13Z",
  "method": "Farneback optical flow, 6 windows x 3.0s at 4 fps, 320x180 grey; Approved <= 3.0%/s, Rejected >= 7.0%/s of frame width per second",
  "items": {
   "neowise-from-the-international-space-station": {
@@ -29,7 +29,7 @@
    "playableSeconds": 89.261,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 1.66,
+   "speedPctPerSec": 1.39,
    "maxWindowSpeed": 1.95,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -37,8 +37,8 @@
   "stanley-hong-kong": {
    "title": "Stanley Hong Kong Drone 2020",
    "category": "Cityscapes",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "vp9",
+   "fps": 25.0,
    "width": 4096,
    "height": 2160,
    "durationSeconds": 29.16,
@@ -59,9 +59,9 @@
    "height": 2160,
    "durationSeconds": 89.24,
    "playableSeconds": 89.24,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 1.9,
+   "speedPctPerSec": 2.36,
    "maxWindowSpeed": 4.19,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -69,8 +69,8 @@
   "lido-island-newport-beach-california-by-don": {
    "title": "Lido Island Newport Beach California by Don Ramey Logan",
    "category": "Cityscapes",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "av1",
+   "fps": 24.0,
    "width": 3840,
    "height": 2160,
    "durationSeconds": 201.97,
@@ -123,9 +123,9 @@
    "height": 2158,
    "durationSeconds": 384.333,
    "playableSeconds": 369.333,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 2.93,
+   "speedPctPerSec": 2.54,
    "maxWindowSpeed": 8.23,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -133,8 +133,8 @@
   "night-view-chicago": {
    "title": "Night view of Chicago",
    "category": "Cityscapes",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "vp8",
+   "fps": 23.98,
    "width": 1920,
    "height": 1080,
    "durationSeconds": 19.508,
@@ -171,18 +171,18 @@
    "height": 1080,
    "durationSeconds": 146.937,
    "playableSeconds": 146.937,
-   "sampledWindows": 4,
-   "cuts": 1,
-   "speedPctPerSec": 1.21,
-   "maxWindowSpeed": 1.73,
-   "status": "Review",
-   "reason": "a cut was found in the sampled parts"
+   "sampledWindows": 5,
+   "cuts": 0,
+   "speedPctPerSec": 1.13,
+   "maxWindowSpeed": 1.8,
+   "status": "Approved",
+   "reason": "slow, steady, long enough, 1080p or better"
   },
   "aerial-views-of-windang-island-and-lake-illa": {
    "title": "Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia",
    "category": "Oceans & Coastlines",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "vp9",
+   "fps": 23.98,
    "width": 3840,
    "height": 2160,
    "durationSeconds": 93.592,
@@ -203,12 +203,12 @@
    "height": 2160,
    "durationSeconds": 245.066,
    "playableSeconds": 242.066,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 3.02,
+   "speedPctPerSec": 2.6,
    "maxWindowSpeed": 5.53,
-   "status": "Review",
-   "reason": "moderately fast movement (3.0%/s)"
+   "status": "Approved",
+   "reason": "slow, steady, long enough, 1080p or better"
   },
   "aerial-view-of-sand-beach-top-view-sea-waves": {
    "title": "Aerial view of sand beach. Top view sea waves. Drone footage",
@@ -221,7 +221,7 @@
    "playableSeconds": 56.023,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 0.81,
+   "speedPctPerSec": 0.77,
    "maxWindowSpeed": 0.99,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -235,12 +235,12 @@
    "height": 2160,
    "durationSeconds": 129.863,
    "playableSeconds": 117.863,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 1.05,
+   "speedPctPerSec": 3.03,
    "maxWindowSpeed": 7.65,
-   "status": "Approved",
-   "reason": "slow, steady, long enough, 1080p or better"
+   "status": "Review",
+   "reason": "moderately fast movement (3.0%/s)"
   },
   "destination-oregon-coast-perfect-for-cinemat": {
    "title": "Destination Oregon Coast - Perfect For Cinematic Drones",
@@ -251,9 +251,9 @@
    "height": 2160,
    "durationSeconds": 191.157,
    "playableSeconds": 179.157,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 1,
-   "speedPctPerSec": 1.93,
+   "speedPctPerSec": 1.91,
    "maxWindowSpeed": 7.84,
    "status": "Review",
    "reason": "a cut was found in the sampled parts"
@@ -261,8 +261,8 @@
   "ynys-aberteifi-recently-translate-to-cardiga": {
    "title": "Ynys Aberteifi (recently translate to Cardigan Island), Y Ferwig, Ceredigion, Cymru - Wales - 01",
    "category": "Islands",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "av1",
+   "fps": 23.98,
    "width": 3840,
    "height": 2160,
    "durationSeconds": 350.808,
@@ -299,12 +299,12 @@
    "height": 2160,
    "durationSeconds": 259.0,
    "playableSeconds": 256.0,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 4.99,
-   "maxWindowSpeed": 7.81,
+   "speedPctPerSec": 6.36,
+   "maxWindowSpeed": 14.29,
    "status": "Review",
-   "reason": "moderately fast movement (5.0%/s)"
+   "reason": "moderately fast movement (6.4%/s); a section moves fast (14.3%/s)"
   },
   "wallis-et-futuna-16-ans-apres": {
    "title": "WALLIS ET FUTUNA - 16 ans apr\u00e8s",
@@ -316,11 +316,11 @@
    "durationSeconds": 307.581,
    "playableSeconds": 304.581,
    "sampledWindows": 5,
-   "cuts": 3,
-   "speedPctPerSec": 5.77,
-   "maxWindowSpeed": 12.01,
+   "cuts": 5,
+   "speedPctPerSec": 9.43,
+   "maxWindowSpeed": 13.08,
    "status": "Rejected",
-   "reason": "moderately fast movement (5.8%/s); a section moves fast (12.0%/s); 3 hard cuts in the sampled parts (not one continuous shot)"
+   "reason": "camera/scene moves too fast (9.4% of the frame width per second); a section moves fast (13.1%/s); 5 hard cuts in the sampled parts (not one continuous shot)"
   },
   "aerial-views-of-green-sea-turtle-chelonia-my": {
    "title": "Aerial views of green sea turtle (Chelonia mydas) tracks in the sand at Lady Musgrave Island, Queensland, Australia",
@@ -331,12 +331,12 @@
    "height": 2160,
    "durationSeconds": 209.442,
    "playableSeconds": 209.442,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 9.04,
+   "speedPctPerSec": 8.52,
    "maxWindowSpeed": 11.89,
    "status": "Rejected",
-   "reason": "camera/scene moves too fast (9.0% of the frame width per second); a section moves fast (11.9%/s)"
+   "reason": "camera/scene moves too fast (8.5% of the frame width per second); a section moves fast (11.9%/s)"
   },
   "eglwys-llangwyfan-ynys-cribinau-ynys-mon-ang": {
    "title": "Eglwys Llangwyfan, Ynys Cribinau, Ynys M\u00f4n, Anglesey, Cymru (Wales) 2",
@@ -395,12 +395,12 @@
    "height": 2160,
    "durationSeconds": 136.603,
    "playableSeconds": 136.603,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 6.5,
+   "speedPctPerSec": 4.83,
    "maxWindowSpeed": 12.58,
    "status": "Review",
-   "reason": "moderately fast movement (6.5%/s); a section moves fast (12.6%/s)"
+   "reason": "moderately fast movement (4.8%/s); a section moves fast (12.6%/s)"
   },
   "piz-campagnung-aerial-video": {
    "title": "Piz Campagnung, aerial video",
@@ -411,18 +411,18 @@
    "height": 1080,
    "durationSeconds": 130.12,
    "playableSeconds": 130.12,
-   "sampledWindows": 4,
+   "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 3.52,
+   "speedPctPerSec": 2.3,
    "maxWindowSpeed": 8.14,
-   "status": "Review",
-   "reason": "moderately fast movement (3.5%/s)"
+   "status": "Approved",
+   "reason": "slow, steady, long enough, 1080p or better"
   },
   "piz-surgonda-aerial-video": {
    "title": "Piz Surgonda, aerial video",
    "category": "Mountains",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "vp8",
+   "fps": 29.97,
    "width": 1920,
    "height": 1080,
    "durationSeconds": 92.328,
@@ -430,7 +430,7 @@
    "sampledWindows": 5,
    "cuts": 0,
    "speedPctPerSec": 0.73,
-   "maxWindowSpeed": 2.89,
+   "maxWindowSpeed": 8.1,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
   },
@@ -445,10 +445,10 @@
    "playableSeconds": 56.359,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 10.33,
+   "speedPctPerSec": 9.81,
    "maxWindowSpeed": 16.11,
    "status": "Rejected",
-   "reason": "camera/scene moves too fast (10.3% of the frame width per second); a section moves fast (16.1%/s)"
+   "reason": "camera/scene moves too fast (9.8% of the frame width per second); a section moves fast (16.1%/s)"
   },
   "muchetta-aerial-video": {
    "title": "Muchetta, aerial video",
@@ -461,26 +461,26 @@
    "playableSeconds": 48.685,
    "sampledWindows": 4,
    "cuts": 0,
-   "speedPctPerSec": 7.72,
+   "speedPctPerSec": 7.13,
    "maxWindowSpeed": 11.23,
    "status": "Rejected",
-   "reason": "camera/scene moves too fast (7.7% of the frame width per second); a section moves fast (11.2%/s)"
+   "reason": "camera/scene moves too fast (7.1% of the frame width per second); a section moves fast (11.2%/s)"
   },
   "alplihorn-albula-range-aerial-video": {
    "title": "\u00c4lplihorn (Albula Range), aerial video",
    "category": "Mountains",
-   "codec": "vp8",
-   "fps": 29.97,
+   "codec": "",
+   "fps": 0.0,
    "width": 1920,
    "height": 1080,
    "durationSeconds": 74.644,
    "playableSeconds": 74.644,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 4.83,
+   "speedPctPerSec": 6.49,
    "maxWindowSpeed": 10.77,
    "status": "Review",
-   "reason": "moderately fast movement (4.8%/s)"
+   "reason": "moderately fast movement (6.5%/s)"
   },
   "test-area-of-wsl-institute-for-snow-and-aval": {
    "title": "Test area of WSL Institute for Snow and Avalanche Research SLF, Weissfluhjoch, aerial video",
@@ -493,10 +493,10 @@
    "playableSeconds": 81.60300000000001,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 2.93,
+   "speedPctPerSec": 4.74,
    "maxWindowSpeed": 5.16,
-   "status": "Approved",
-   "reason": "slow, steady, long enough, 1080p or better"
+   "status": "Review",
+   "reason": "moderately fast movement (4.7%/s)"
   },
   "aerial-views-of-the-swiss-alps": {
    "title": "Aerial views of the Swiss Alps",
@@ -539,9 +539,9 @@
    "height": 1080,
    "durationSeconds": 220.917,
    "playableSeconds": 212.917,
-   "sampledWindows": 4,
+   "sampledWindows": 5,
    "cuts": 1,
-   "speedPctPerSec": 0.73,
+   "speedPctPerSec": 0.33,
    "maxWindowSpeed": 0.86,
    "status": "Review",
    "reason": "a cut was found in the sampled parts"
@@ -571,9 +571,9 @@
    "height": 1080,
    "durationSeconds": 21.521,
    "playableSeconds": 21.521,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 0.6,
+   "speedPctPerSec": 0.48,
    "maxWindowSpeed": 0.9,
    "status": "Review",
    "reason": "short (22 s)"
@@ -587,9 +587,9 @@
    "height": 2160,
    "durationSeconds": 527.568,
    "playableSeconds": 527.568,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 1.04,
+   "speedPctPerSec": 0.94,
    "maxWindowSpeed": 1.29,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -603,10 +603,10 @@
    "height": 2160,
    "durationSeconds": 227.293,
    "playableSeconds": 224.293,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 0.69,
-   "maxWindowSpeed": 1.66,
+   "speedPctPerSec": 1.15,
+   "maxWindowSpeed": 1.83,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
   },
@@ -621,7 +621,7 @@
    "playableSeconds": 120.19999999999999,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 0.31,
+   "speedPctPerSec": 0.52,
    "maxWindowSpeed": 2.48,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -635,12 +635,12 @@
    "height": 2160,
    "durationSeconds": 99.302,
    "playableSeconds": 99.302,
-   "sampledWindows": 6,
+   "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 5.47,
-   "maxWindowSpeed": 6.51,
+   "speedPctPerSec": 5.17,
+   "maxWindowSpeed": 5.9,
    "status": "Review",
-   "reason": "moderately fast movement (5.5%/s)"
+   "reason": "moderately fast movement (5.2%/s)"
   },
   "landwasserviadukt-aerial-video": {
    "title": "Landwasserviadukt, aerial video",
@@ -651,12 +651,12 @@
    "height": 2160,
    "durationSeconds": 169.752,
    "playableSeconds": 166.752,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 4.45,
+   "speedPctPerSec": 3.55,
    "maxWindowSpeed": 14.05,
    "status": "Review",
-   "reason": "moderately fast movement (4.5%/s); a section moves fast (14.1%/s)"
+   "reason": "moderately fast movement (3.5%/s); a section moves fast (14.1%/s)"
   },
   "monte-bre-aerial-recording": {
    "title": "Monte Br\u00e8, aerial recording",
@@ -667,12 +667,12 @@
    "height": 1080,
    "durationSeconds": 154.963,
    "playableSeconds": 154.963,
-   "sampledWindows": 4,
+   "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 3.5,
+   "speedPctPerSec": 4.24,
    "maxWindowSpeed": 6.5,
    "status": "Review",
-   "reason": "moderately fast movement (3.5%/s)"
+   "reason": "moderately fast movement (4.2%/s)"
   },
   "drone-footage-from-matka-canyon-skopje-maced": {
    "title": "Drone footage from Matka Canyon, Skopje, Macedonia.",
@@ -685,7 +685,7 @@
    "playableSeconds": 341.63800000000003,
    "sampledWindows": 5,
    "cuts": 0,
-   "speedPctPerSec": 0.56,
+   "speedPctPerSec": 0.27,
    "maxWindowSpeed": 7.64,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
@@ -699,18 +699,18 @@
    "height": 1080,
    "durationSeconds": 35.435,
    "playableSeconds": 33.435,
-   "sampledWindows": 4,
-   "cuts": 3,
-   "speedPctPerSec": 3.15,
+   "sampledWindows": 5,
+   "cuts": 2,
+   "speedPctPerSec": 1.02,
    "maxWindowSpeed": 8.46,
    "status": "Rejected",
-   "reason": "moderately fast movement (3.1%/s); 3 hard cuts in the sampled parts (not one continuous shot)"
+   "reason": "2 hard cuts in the sampled parts (not one continuous shot)"
   },
   "aerial-views-of-vineyards-in-autumn-in-the-a": {
    "title": "Aerial views of vineyards in Autumn in the Alsace wine region of France",
    "category": "Landscapes",
-   "codec": "",
-   "fps": 0.0,
+   "codec": "vp9",
+   "fps": 29.97,
    "width": 3840,
    "height": 2160,
    "durationSeconds": 224.39000000000001,
@@ -747,10 +747,10 @@
    "height": 2160,
    "durationSeconds": 99.681,
    "playableSeconds": 96.681,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 1.7,
-   "maxWindowSpeed": 2.49,
+   "speedPctPerSec": 1.75,
+   "maxWindowSpeed": 2.62,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
   },
@@ -763,10 +763,10 @@
    "height": 2160,
    "durationSeconds": 191.649,
    "playableSeconds": 191.649,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 1.15,
-   "maxWindowSpeed": 2.0,
+   "speedPctPerSec": 1.57,
+   "maxWindowSpeed": 2.31,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
   },
@@ -779,12 +779,12 @@
    "height": 2160,
    "durationSeconds": 23.837,
    "playableSeconds": 23.837,
-   "sampledWindows": 5,
+   "sampledWindows": 6,
    "cuts": 0,
-   "speedPctPerSec": 3.43,
+   "speedPctPerSec": 3.59,
    "maxWindowSpeed": 4.09,
    "status": "Review",
-   "reason": "moderately fast movement (3.4%/s); short (24 s)"
+   "reason": "moderately fast movement (3.6%/s); short (24 s)"
   },
   "flight-over-a-rectangular-iceberg-in-the-ant": {
    "title": "Flight Over a Rectangular Iceberg in the Antarctic",
@@ -795,12 +795,28 @@
    "height": 1080,
    "durationSeconds": 88.07300000000001,
    "playableSeconds": 88.07300000000001,
-   "sampledWindows": 4,
+   "sampledWindows": 5,
    "cuts": 0,
    "speedPctPerSec": 0.01,
-   "maxWindowSpeed": 0.03,
+   "maxWindowSpeed": 0.5,
    "status": "Approved",
    "reason": "slow, steady, long enough, 1080p or better"
+  },
+  "iss-4k-crew-earth-observations": {
+   "title": "ISS 4K Crew Earth Observations",
+   "category": "Earth from Space",
+   "codec": "vp9",
+   "fps": 23.98,
+   "width": 3840,
+   "height": 2160,
+   "durationSeconds": 66.866,
+   "playableSeconds": 58.866,
+   "sampledWindows": 6,
+   "cuts": 1,
+   "speedPctPerSec": 0.54,
+   "maxWindowSpeed": 0.86,
+   "status": "Review",
+   "reason": "a cut was found in the sampled parts"
   }
  }
 }
