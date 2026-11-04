@@ -59,3 +59,8 @@ Reference: Dubai sunrise, 4K, a slow continuous push-in, hazy pastel light (see 
 | 48 | Rejected | Aerial views of Windang Island and Lake Illawarra entrance, NSW, Australia | Oceans & Coastlines | 4.68 | 5 | ? | ? | 3840x2160 | 94 s | Several different shots joined by hard cuts (5 found). Seen: first and end frames. |
 | 49 | Rejected | Destination Oregon Coast - Perfect For Cinematic Drones | Oceans & Coastlines | 1.93 | 1 | vp9 | 29.97 | 3840x2160 | 191 s | FPV-style flight close to cliffs with motion blur, ends with a promotional card; action-style. Seen: first and end frames. |
 | 50 | Rejected | Flight Over a Rectangular Iceberg in the Antarctic | Other Aerial Views | 0.01 | 0 | vp8 | 29.97 | 1920x1080 | 88 s | A date and time stamp is burned into the bottom of the picture (2018-10-16 ...); it cannot be trimmed away. Seen: five frames. |
+
+## Added after the review above
+| Verdict (measured only) | Clip | Category | Camera speed %/s | Cuts | Codec | fps | Size | Length | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| Review | ISS 4K Crew Earth Observations | Earth from Space | 0.54 | 1 | vp9 | 23.98 | 3840x2160 | 67 s | Public domain (NASA). Clean first frames (curved horizon, cloud and desert terrain); the NASA end card is trimmed (8 s). CI found one cut in the sampled parts, so it stays Review until someone watches it through. Not visually approved. |

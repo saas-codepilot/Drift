@@ -10,6 +10,7 @@ name: Build and test
 # device, or user input, so those must be tested by hand on a Windows PC (see the README).
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
