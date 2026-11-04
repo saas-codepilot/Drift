@@ -7,7 +7,7 @@ $allowed = '^(Public domain|CC0|CC BY( |-)|CC BY-SA|PD)'
 $n = 0
 foreach ($q in $Queries) {
   $n++
-  if ($n -gt 9) { break }
+  if ($n -gt 40) { break }
   $url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=50" +
          "&gsrsearch=" + [uri]::EscapeDataString("$q filetype:video") +
          "&prop=imageinfo&iiprop=" + [uri]::EscapeDataString("url|size|mime|extmetadata") +
