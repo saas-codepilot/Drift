@@ -38,3 +38,20 @@
 | Overlays | Clock, date, weather-style overlays | None (not requested) |
 
 Decision: do **not** migrate. Electron would add roughly a browser's worth of download size and memory for no capability this project lacks, and the core value (verified licences, resumable verified downloads) already exists here. Ideas worth borrowing later: optional clock overlay, and a JSON-editable catalogue (this project already reads `catalog.user.json`).
+
+
+## Milestone: why Discover showed only five videos (investigated at b5fbd78)
+What was checked, from the code and data (nothing here could be rendered; the window was not seen):
+- The embedded catalogue holds 50 entries (51 after this change). `CatalogLoader` does not drop or cap entries.
+- `LibraryService` builds one card per catalogue entry. No `Take`, page size or "downloaded only" filter exists.
+- `LibraryFilter` hides only clips whose measured/curated verdict is Rejected (12 of 50) unless they are downloaded or "Show clips not recommended" is ticked, so the default Discover list is 38 clips (a unit test asserts at least 30).
+- So the data and the filter cannot produce five cards. The five you saw match the number of clips you had downloaded.
+- The remaining suspect is layout: the installed build (e3d6050) laid the cards out with a panel that sized thumbnails in a second pass, and the grid sat in a scroll viewer with a large bottom margin. b5fbd78 made the panel compute card width in one pass, added a visible "N of M shown" line and a log line (`Discover: N catalogue entries, N shown by default...` in `app.log`). **If the new build still shows five cards, send that log line**: it tells us whether the list is short or only the drawing is.
+
+## Milestone: personal library, display changes
+- My Library rows are now `LocalVideoItem` (path only; file never copied or uploaded): size, "Your file" label, favourite star, per-row Remove, "Remove missing files", empty state. Files are re-checked every time the window is activated, so a moved or deleted file is flagged immediately.
+- The saver skips missing or unsupported personal files and logs why (unchanged, now covered by a test).
+- The saver closes when the display layout changes (monitor plugged, unplugged, resolution change) after the first 4 seconds, because windows would otherwise sit on the wrong monitors. Not verified on a real multi-monitor PC.
+
+## Catalogue additions this milestone
+Reviewed contact sheets (real frames) of the 56 candidates that were not in the catalogue. Only **ISS 4K Crew Earth Observations** (NASA, public domain, 3840x2160, 67 s) was clean enough. Rejected for what is visible in the frames: Crew Earth Observations (4K) (faint watermark), Europe from Space in 4K (city labels and overlay), Aurora Australis (timestamp), Alexander Gerst timelapses (ESA logo burned in, very dark), Jeff's Earth (black frames), Belarus forest (heavy motion blur), Lala Lake (logo). **Deserts stay empty**: no desert aerial that is both freely licensed and clean was found on Commons. Pexels, Pixabay and Mixkit were not added: their licences forbid redistributing the files and this project has no verified direct-download path for them.

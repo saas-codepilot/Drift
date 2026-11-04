@@ -36,6 +36,9 @@ internal sealed class SaverSettings
     /// <summary>Favourite library video ids (the star on a card). Kept across restarts.</summary>
     public List<string> FavoriteIds { get; set; } = new();
 
+    /// <summary>Favourite personal video files (full paths), starred on the My Library tab.</summary>
+    public List<string> FavoriteLocalPaths { get; set; } = new();
+
     /// <summary>When true the screen saver does not start (Windows idle start or tray "Start screensaver" still works manually).</summary>
     public bool Paused { get; set; }
 
@@ -60,6 +63,8 @@ internal sealed class SaverSettings
         IdleMinutes = Math.Clamp(IdleMinutes, 1, 240);
         FavoriteIds ??= new List<string>();
         FavoriteIds = FavoriteIds.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        FavoriteLocalPaths ??= new List<string>();
+        FavoriteLocalPaths = FavoriteLocalPaths.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Theme = ThemeManager.Normalize(Theme);
     }
 }

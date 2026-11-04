@@ -432,6 +432,15 @@
       "sourceId": "commons",
       "sourceKey": "File:Flight Over a Rectangular Iceberg in the Antarctic.webm",
       "description": "Flight over a tabular iceberg in the Antarctic (public domain, 1080p)."
+    },
+    {
+      "id": "iss-4k-crew-earth-observations",
+      "title": "ISS 4K Crew Earth Observations",
+      "category": "Earth from Space",
+      "sourceId": "commons",
+      "sourceKey": "File:ISS 4K Crew Earth Observations.webm",
+      "description": "NASA 4K view of Earth's curved horizon, cloud and desert terrain, from the International Space Station (public domain).",
+      "endTrimSeconds": 8.0
     }
   ]
 }

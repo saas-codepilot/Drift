@@ -164,6 +164,18 @@ public partial class App : Application
                 StopBecauseOfSession();
             }
         };
+
+        // A monitor plugged in, unplugged or changed in resolution leaves our windows in the wrong places, so the saver
+        // ends and the next start lays itself out again. Windows can raise this event while the saver is starting, so the first seconds are ignored.
+        DateTime startedAt = DateTime.UtcNow;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
+        {
+            if ((DateTime.UtcNow - startedAt).TotalSeconds > 4)
+            {
+                AppLog.Info("The display layout changed: closing the screen saver.");
+                Dispatcher.BeginInvoke(new Action(Shutdown));
+            }
+        };
     }
 
     /// <summary>

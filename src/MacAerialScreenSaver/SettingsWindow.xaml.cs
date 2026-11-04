@@ -18,7 +18,7 @@ public partial class SettingsWindow : Window
 {
     private readonly SaverSettings _settings;
     private readonly LibraryService _library;
-    private readonly ObservableCollection<string> _custom;
+    private readonly ObservableCollection<LocalVideoItem> _custom;
     private readonly CancellationTokenSource _refreshCts = new();
     private readonly ScreenSaverRegistration _scr = ScreenSaverRegistration.CreateDefault();
     private readonly LibraryFilter _filter = new();
@@ -37,7 +37,8 @@ public partial class SettingsWindow : Window
         // Set before the window is shown, so the handler (which ignores changes until loaded) does not run.
         (_settings.Theme == ThemeManager.Light ? ThemeLightRadio : ThemeDarkRadio).IsChecked = true;
         _library = LibraryService.CreateDefault(_settings.LibraryVideoIds, _settings.FavoriteIds);
-        _custom = new ObservableCollection<string>(_settings.VideoPaths);
+        var localFavorites = new HashSet<string>(_settings.FavoriteLocalPaths, StringComparer.OrdinalIgnoreCase);
+        _custom = new ObservableCollection<LocalVideoItem>(_settings.VideoPaths.Select(p => new LocalVideoItem(p, localFavorites.Contains(p))));
 
         // Library tab
         SetUpLibraryView();
@@ -70,6 +71,7 @@ public partial class SettingsWindow : Window
         MuteCheck.Unchecked += OnMuteChanged;
 
         Loaded += async (_, _) => await RefreshInfoAsync();
+        Activated += (_, _) => { if (_ready) { RecheckCustomFiles(); } };
         Closing += OnWindowClosing;
 
         // App options apply at once, like the theme, so they work even before any video is chosen.
@@ -662,9 +664,9 @@ public partial class SettingsWindow : Window
         {
             foreach (string file in dialog.FileNames)
             {
-                if (!_custom.Contains(file, StringComparer.OrdinalIgnoreCase))
+                if (!_custom.Any(c => string.Equals(c.Path, file, StringComparison.OrdinalIgnoreCase)))
                 {
-                    _custom.Add(file);
+                    _custom.Add(new LocalVideoItem(file));
                 }
             }
 
@@ -674,9 +676,56 @@ public partial class SettingsWindow : Window
 
     private void OnRemoveCustomClick(object sender, RoutedEventArgs e)
     {
-        foreach (string file in CustomList.SelectedItems.Cast<string>().ToList())
+        foreach (LocalVideoItem item in CustomList.SelectedItems.Cast<LocalVideoItem>().ToList())
         {
-            _custom.Remove(file);
+            _custom.Remove(item);
+        }
+
+        RefreshCustomStatus();
+    }
+
+    private void OnRemoveLocalRowClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LocalVideoItem item)
+        {
+            _custom.Remove(item);
+            RefreshCustomStatus();
+        }
+    }
+
+    private void OnRemoveMissingClick(object sender, RoutedEventArgs e)
+    {
+        foreach (LocalVideoItem item in _custom.Where(c => c.Status == LocalFileStatus.Missing).ToList())
+        {
+            _custom.Remove(item);
+        }
+
+        RefreshCustomStatus();
+    }
+
+    private void OnLocalFavoriteClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LocalVideoItem item)
+        {
+            bool now = !item.IsFavorite;
+            item.IsFavorite = now;
+            SettingsStore.Update(s =>
+            {
+                s.FavoriteLocalPaths.RemoveAll(p => string.Equals(p, item.Path, StringComparison.OrdinalIgnoreCase));
+                if (now)
+                {
+                    s.FavoriteLocalPaths.Add(item.Path);
+                }
+            });
+        }
+    }
+
+    /// <summary>Checks every personal file again, so a file moved or deleted since the list was shown is flagged.</summary>
+    private void RecheckCustomFiles()
+    {
+        foreach (LocalVideoItem item in _custom)
+        {
+            item.Refresh();
         }
 
         RefreshCustomStatus();
@@ -684,7 +733,10 @@ public partial class SettingsWindow : Window
 
     private void RefreshCustomStatus()
     {
-        var problems = _custom.Select(p => (Path: p, Problem: MediaFormats.Problem(p))).Where(x => x.Problem is not null).ToList();
+        var problems = _custom.Where(c => c.IsProblem).Select(c => (Path: c.Path, Problem: c.StatusText)).ToList();
+        EmptyCustom.Visibility = _custom.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        int missing = _custom.Count(c => c.Status == LocalFileStatus.Missing);
+        RemoveMissingButton.Visibility = missing > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_custom.Count == 0)
         {
             CustomStatus.Text = "No videos added.";
@@ -786,7 +838,7 @@ public partial class SettingsWindow : Window
     {
         List<string> libraryIds = OrderedSelectedIds();
         bool includeCustom = IncludeCustomCheck.IsChecked == true;
-        bool anyCustom = includeCustom && _custom.Any(p => MediaFormats.Problem(p) is null);
+        bool anyCustom = includeCustom && _custom.Any(c => !c.IsProblem);
 
         if (libraryIds.Count == 0 && !anyCustom)
         {
@@ -800,7 +852,7 @@ public partial class SettingsWindow : Window
         }
 
         _settings.LibraryVideoIds = libraryIds;
-        _settings.VideoPaths = _custom.ToList();
+        _settings.VideoPaths = _custom.Select(c => c.Path).ToList();
         _settings.IncludeCustomVideos = includeCustom;
         _settings.FadeSeconds = FadeSlider.Value;
         _settings.FillScreen = FillRadio.IsChecked == true;

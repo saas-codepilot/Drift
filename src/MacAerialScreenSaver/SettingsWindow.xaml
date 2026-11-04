@@ -433,11 +433,51 @@
                     <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
                                Text="Add your own video files. MP4 with H.264 video works everywhere; WebM, OGV and MKV need the WebView2 Runtime. They are mixed with your library videos. A low-resolution file is shown at its real size and is never enlarged and relabelled as HD." />
 
-                    <ListBox x:Name="CustomList" Grid.Row="1" Margin="0,10,0,0" SelectionMode="Extended" />
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <ListBox x:Name="CustomList" SelectionMode="Extended" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4,6" LastChildFill="True">
+                                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Click="OnLocalFavoriteClick" ToolTip="Favourite" Margin="0,0,10,0">
+                                            <TextBlock Style="{StaticResource FavGlyph}" />
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Content="Remove" Click="OnRemoveLocalRowClick" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                ToolTip="Takes the video out of this list. The file on your PC is not deleted." />
+                                        <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="120">
+                                            <TextBlock Text="Your file" FontSize="11" Foreground="{DynamicResource Muted}" TextAlignment="Right" />
+                                            <TextBlock Text="{Binding SizeText}" FontSize="11" Foreground="{DynamicResource Muted}" TextAlignment="Right" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="EmptyCustom" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
+                            <TextBlock Text="No personal videos yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Click Add videos to pick MP4 or MOV files from your PC. They stay where they are; AeroScape only remembers the path." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Add videos..." Style="{StaticResource PrimaryButton}" Click="OnAddCustomClick" />
                         <Button Content="Remove selected" Click="OnRemoveCustomClick" />
+                        <Button x:Name="RemoveMissingButton" Content="Remove missing files" Click="OnRemoveMissingClick" Visibility="Collapsed"
+                                ToolTip="Takes every file that can no longer be found out of the list." />
                     </StackPanel>
 
                     <StackPanel Grid.Row="3" Margin="0,12,0,0">
