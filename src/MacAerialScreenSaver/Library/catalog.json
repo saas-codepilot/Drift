@@ -441,6 +441,192 @@
       "sourceKey": "File:ISS 4K Crew Earth Observations.webm",
       "description": "NASA 4K view of Earth's curved horizon, cloud and desert terrain, from the International Space Station (public domain).",
       "endTrimSeconds": 8.0
+    },
+    {
+      "id": "cape-neddick-nubble-lighthouse-maine",
+      "title": "Cape Neddick Nubble Lighthouse, Maine",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Cape Neddick Nubble Lighthouse - York, Maine 4k Drone flight - DJI Air2S.webm",
+      "description": "Slow 4K drone view of a rocky Maine headland and its lighthouse (CC BY 3.0)."
+    },
+    {
+      "id": "bells-beach-from-above",
+      "title": "Bells Beach from Above",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of Bells Beach, Victoria, Australia.webm",
+      "description": "Overhead drone views of surf rolling onto Bells Beach, Victoria (CC BY 3.0)."
+    },
+    {
+      "id": "warilla-beach-new-south-wales",
+      "title": "Warilla Beach, New South Wales",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of Warilla Beach, NSW, Australia.webm",
+      "description": "Drone glide along surf and sand at Warilla Beach (CC BY 3.0)."
+    },
+    {
+      "id": "st-andrews-beach-victoria",
+      "title": "St Andrews Beach, Victoria",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of St Andrews Beach, Mornington Peninsula, Victoria, Australia.webm",
+      "description": "Drone views of white surf and rock platforms on the Mornington Peninsula (CC BY 3.0).",
+      "endTrimSeconds": 10.0
+    },
+    {
+      "id": "chat-mami-beach-tunisia",
+      "title": "Chat Mami Beach, Tunisia",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of Chat Mami beach in Ras Jebel, Tunisia 2.webm",
+      "description": "Moody drone views of grey-blue surf on a Tunisian beach (CC BY 3.0)."
+    },
+    {
+      "id": "barmouth-estuary-wales",
+      "title": "Barmouth Estuary, Wales",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aber y Mawddach a'r Bermo, Cymru (Barmouth estuary, Gwynedd, Wales) 2.webm",
+      "description": "Calm drone view over the Mawddach estuary and its viaduct (CC BY-SA 4.0)."
+    },
+    {
+      "id": "mwnt-headland-wales",
+      "title": "Mwnt Headland, Wales",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Mwnt, Ceredigion, Cymru - Wales.webm",
+      "description": "Green cliffs and sea at Mwnt on the Ceredigion coast (CC BY-SA 4.0).",
+      "endTrimSeconds": 12.0
+    },
+    {
+      "id": "ocean-shores-washington",
+      "title": "Ocean Shores, Washington",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Ocean Shores Washington with Autel Evo I Drone.webm",
+      "description": "Slow drone pass over Pacific surf and a long sandy beach (CC BY 3.0).",
+      "endTrimSeconds": 6.0
+    },
+    {
+      "id": "spinner-dolphins-from-above",
+      "title": "Spinner Dolphins from Above",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:053 Pod of Spinner dolphins swimming in the Indian ocean Video by Giles Laurent.webm",
+      "description": "Overhead drone view of a spinner dolphin pod in turquoise water (CC BY-SA 4.0)."
+    },
+    {
+      "id": "bottlenose-dolphins-sydney",
+      "title": "Bottlenose Dolphins, Sydney",
+      "category": "Oceans & Coastlines",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial view of a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) with calves at Gordon's Bay, Sydney, 27 December 2020.webm",
+      "description": "Dolphins and calves surfacing in deep blue water, seen from a drone (CC BY 3.0)."
+    },
+    {
+      "id": "turquoise-islands-and-coastal-town",
+      "title": "Turquoise Islands and Coastal Town",
+      "category": "Islands",
+      "sourceId": "commons",
+      "sourceKey": "File:DJI 0357 - Aerial view of a coastal town nestled among lush green islands with turquoise waters and white buildings under a partly cloudy sky.webm",
+      "description": "Drone view of green islands, turquoise water and a white-washed coastal town (public domain)."
+    },
+    {
+      "id": "llyn-cwmorthin-snowdonia",
+      "title": "Llyn Cwmorthin, Snowdonia",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:A Llyn Cwmorthin, llyn yn y Moelwynion yng Ngwynedd - a lake nr Blaenau Ffestiniog, Gwynedd, Wales 16.webm",
+      "description": "Mountain lake and slate-quarry valley in the Moelwyn hills (CC BY-SA 4.0)."
+    },
+    {
+      "id": "schin-gorge-and-solis-switzerland",
+      "title": "Schin Gorge and Solis, Switzerland",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Solis Viaduct, Schinschlucht and Solis dam, aerial video.webm",
+      "description": "Drone flight through a turquoise Alpine gorge (CC BY-SA 4.0).",
+      "endTrimSeconds": 6.0
+    },
+    {
+      "id": "piz-linard-swiss-alps",
+      "title": "Piz Linard, Swiss Alps",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Piz Linard, aerial video.webm",
+      "description": "Drone flight over glaciated Alpine summits (CC BY-SA 4.0).",
+      "endTrimSeconds": 20.0
+    },
+    {
+      "id": "cadair-idris-wales",
+      "title": "Cadair Idris, Wales",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:Cader Idris o'r gogledd-ddwyrain gyda Gau Graig o'n blaenau ac ar y dde a Mynydd Gwerngraig ar y chwith.webm",
+      "description": "Cloud-capped green mountains and valley light in Snowdonia (CC BY-SA 4.0).",
+      "endTrimSeconds": 10.0
+    },
+    {
+      "id": "lofoten-in-winter",
+      "title": "Lofoten in Winter",
+      "category": "Mountains",
+      "sourceId": "commons",
+      "sourceKey": "File:LOFOTEN ISLANDS - NORWAY - 4K FILM.webm",
+      "description": "Snowy peaks, fjords and sea bridges in the Lofoten Islands (CC BY 3.0).",
+      "endTrimSeconds": 6.0
+    },
+    {
+      "id": "the-burren-ireland",
+      "title": "The Burren, Ireland",
+      "category": "Landscapes",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial views of the The Burren, County Clare, Ireland.webm",
+      "description": "Limestone pavement and green fields of the Burren, County Clare (CC BY 3.0)."
+    },
+    {
+      "id": "white-mountains-new-hampshire",
+      "title": "White Mountains, New Hampshire",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Aerial shots of White Mountain Area (dji phantom 4 advanced footage) -- New Hampshire.webm",
+      "description": "Misty forested ridges of the White Mountains (CC BY 3.0).",
+      "endTrimSeconds": 10.0
+    },
+    {
+      "id": "maine-in-autumn",
+      "title": "Maine in Autumn",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Exploring Maine in Autumn.webm",
+      "description": "Drone flight over fog-draped autumn forest in Maine (CC BY 3.0).",
+      "endTrimSeconds": 6.0
+    },
+    {
+      "id": "rhaeadr-ewynnol-wales",
+      "title": "Rhaeadr Ewynnol, Wales",
+      "category": "Forests & Nature",
+      "sourceId": "commons",
+      "sourceKey": "File:Rhaeadr Ewynnol, Betws-y-coed - waterfall in Wales.webm",
+      "description": "Waterfall in the woods at Betws-y-Coed (CC BY-SA 4.0).",
+      "endTrimSeconds": 8.0
+    },
+    {
+      "id": "hong-kong-island-at-night",
+      "title": "Hong Kong Island at Night",
+      "category": "Cityscapes",
+      "sourceId": "commons",
+      "sourceKey": "File:Hong Kong Island Night Cityscape 2020.webm",
+      "description": "Night skyline and harbourfront of Hong Kong Island (CC BY 3.0)."
+    },
+    {
+      "id": "minneapolis-skyline",
+      "title": "Minneapolis Skyline",
+      "category": "Cityscapes",
+      "sourceId": "commons",
+      "sourceKey": "File:DJI Mavc Pro Footage 4K - Stunning Video Of Minneapolis Skyline - DJI Mavic Pro 4K.webm",
+      "description": "Slow drone view of the downtown Minneapolis skyline (CC BY 3.0)."
     }
   ]
 }
