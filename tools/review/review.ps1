@@ -195,3 +195,5 @@ $index | ConvertTo-Json -Depth 5 | Out-File (Join-Path $OutDir "index.json") -En
 $msg = "review: $($cands.Count) candidates on $sheetNo sheets; frames ok $frameOk, failed $frameFail. $firstErr"
 Write-Host $msg
 Write-Host "::notice title=REVIEW::$msg"
+
+exit 0
