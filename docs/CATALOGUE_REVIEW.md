@@ -64,3 +64,40 @@ Reference: Dubai sunrise, 4K, a slow continuous push-in, hazy pastel light (see 
 | Verdict (measured only) | Clip | Category | Camera speed %/s | Cuts | Codec | fps | Size | Length | Note |
 |---|---|---|---|---|---|---|---|---|---|
 | Review | ISS 4K Crew Earth Observations | Earth from Space | 0.54 | 1 | vp9 | 23.98 | 3840x2160 | 67 s | Public domain (NASA). Clean first frames (curved horizon, cloud and desert terrain); the NASA end card is trimmed (8 s). CI found one cut in the sampled parts, so it stays Review until someone watches it through. Not visually approved. |
+
+## Catalogue expansion: 17 new verified clips (base 67bdf43)
+
+**Shortfall against the 25-30 target: 17 added.** Deserts remain empty: the only desert candidates were handheld or ground-level (Wadi Rum, Atacama). Space still has only the ISS clip plus two earlier entries; no new clean 4K footage was found. Genuinely cinematic underwater video is still missing (the two dolphin clips are aerial views of the sea, so they sit in Oceans & Coastlines). Pexels, Pixabay and Mixkit were not used (licences do not allow redistribution, or no verified direct download).
+
+**Selection funnel:** two discovery passes over Wikimedia Commons (about 80 queries; filter: 1080p or better, allowed licence, at most 700 MB, at least 15 s) gave roughly 640 title-level candidates. 58 were shortlisted and rendered as real-frame contact sheets. 22 were added, then 5 dropped (3 after seeing trimmed frames, 2 after CI measurement). Result: **17 new clips, 41 shortlisted clips rejected.**
+
+Why they were rejected (seen on frames unless marked CI):
+- Burned-in text, credits, labels or watermarks: Peninsula State Park (telemetry), Northern Mariana (watermark), Llyn Crafnant, Cadair Idris (map labels), Piz Linard (labelled panorama near the end), Piz Cavardiras, Duncan Knob, Las Vegas (music credit), Wellington Point, Mistail.
+- Baked-in letterbox bars: Port Campbell, Great Ocean Road, Pointe du Hoc.
+- Montages, hard cuts or ground-level mixes: St Andrews Beach (7 cuts, CI), Spiez, Minneapolis, Sydney Circular Quay, Arona, SW Australia compilation, Fronalpstock (finger on lens), Oregon Backpacking, Sequim.
+- Too fast, blurred or black and white: Schin Gorge/Solis (9.4%/s, CI), Breckenridge, Manhattan, Contra Dam, Fort Bragg (haze).
+- Time-lapse or day/night transition: Chicago Day and Night.
+- Subject too small or dull: humpback, sea lion and Barrack Point clips, Lake Batyo Catyo, Mallorca (tilted horizon).
+- Other: penguin colonies, Grytviken, Madeira street night, Atacama street level, Wadi Rum (handheld), Charlotte By Night, Lithium Ponds (frame server error).
+
+| Clip | Category | Status | Resolution | Length | Size | Licence | Author | Codec |
+|---|---|---|---|---|---|---|---|---|
+| Cape Neddick Nubble Lighthouse, Maine | Oceans & Coastlines | Approved | 3840x2026 | 134 s | 303 MB | CC BY 3.0 | Dave Halter | vp9 |
+| Bells Beach from Above | Oceans & Coastlines | Approved | 3840x2160 | 185 s | 323 MB | CC BY 3.0 | @shananphotos | vp9 |
+| Warilla Beach, New South Wales | Oceans & Coastlines | Review | 3840x2160 | 116 s | 283 MB | CC BY 3.0 | WalkingKooka | vp9 |
+| Chat Mami Beach, Tunisia | Oceans & Coastlines | Approved | 3840x2160 | 112 s | 235 MB | CC BY 3.0 | Mohammad Usaid Abbasi | vp9 |
+| Barmouth Estuary, Wales | Oceans & Coastlines | Approved | 3840x2160 | 335 s | 273 MB | CC BY-SA 4.0 | Llywelyn2000 | av1 |
+| Mwnt Headland, Wales | Oceans & Coastlines | Approved | 3840x2160 | 232 s | 587 MB | CC BY-SA 4.0 | Llywelyn2000 | vp9 |
+| Ocean Shores, Washington | Oceans & Coastlines | Approved | 3840x1920 | 237 s | 407 MB | CC BY 3.0 | G33K L7’D Productions | vp9 |
+| Spinner Dolphins from Above | Oceans & Coastlines | Approved | 3840x2160 | 32 s | 185 MB | CC BY-SA 4.0 | Giles Laurent | av1 |
+| Bottlenose Dolphins, Sydney | Oceans & Coastlines | Review | 3840x2160 | 46 s | 95 MB | CC BY 3.0 | Adam Fish | vp9 |
+| Turquoise Islands and Coastal Town | Islands | Approved | 3840x2160 | 88 s | 210 MB | Public domain | Category:Government of the United States | av1 |
+| Llyn Cwmorthin, Snowdonia | Mountains | Approved | 3840x2160 | 119 s | 170 MB | CC BY-SA 4.0 | Llywelyn2000 | av1 |
+| Lofoten in Winter | Mountains | Approved | 3840x1900 | 253 s | 359 MB | CC BY 3.0 | Danny Rest | vp9 |
+| The Burren, Ireland | Landscapes | Review | 3840x2160 | 232 s | 391 MB | CC BY 3.0 | DJJ Adventure | n/a |
+| White Mountains, New Hampshire | Forests & Nature | Approved | 3840x2160 | 210 s | 437 MB | CC BY 3.0 | Sustainable Living | vp9 |
+| Maine in Autumn | Forests & Nature | Approved | 3840x2160 | 129 s | 251 MB | CC BY 3.0 | Jeff Folger (Jeff Foliage) | vp9 |
+| Rhaeadr Ewynnol, Wales | Forests & Nature | Approved | 3840x2160 | 130 s | 493 MB | CC BY-SA 4.0 | Llywelyn2000 | av1 |
+| Hong Kong Island at Night | Cityscapes | Approved | 4096x2160 | 52 s | 280 MB | CC BY 3.0 | Bert Brothers | vp9 |
+
+Status is the visual verdict (Approved or Review). Five clips are AV1 in WebM (Barmouth, Spinner Dolphins, Turquoise Islands, Llyn Cwmorthin, Rhaeadr Ewynnol); WebView2 decodes AV1 in software, but this was **not tested on a real PC**. Only five contact-sheet frames per clip were seen, not full playback.

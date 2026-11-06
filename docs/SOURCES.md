@@ -41,3 +41,6 @@ The card shows the author and licence, and **Source page** opens the original fi
    offline storage and the UI need no changes.
 
 Downloaded videos live in `%AppData%\MacAerialScreenSaver\library\videos\`.
+
+## Sources of the 17 clips added in the catalogue expansion
+All are from Wikimedia Commons with download URLs on `upload.wikimedia.org`. The CI snapshot (`catalog.resolved.json`) holds the real size, resolution, SHA-1, author and licence from the live Commons API. Licences: CC BY 3.0 (11), CC BY-SA 4.0 (5), public domain (1). CC BY and CC BY-SA need credit when you share footage. Authors: @shananphotos, Adam Fish, Bert Brothers, Category:Government of the United States, DJJ Adventure, Danny Rest, Dave Halter, G33K L7’D Productions, Giles Laurent, Jeff Folger (Jeff Foliage), Llywelyn2000, Mohammad Usaid Abbasi, Sustainable Living, WalkingKooka.

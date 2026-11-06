@@ -91,3 +91,10 @@ Reviewed contact sheets (real frames) of the 56 candidates that were not in the 
 
 ### Catalogue
 Nothing was added in this milestone: no further candidate that passed the same visual checks was found, and the Desert category is still empty. The shortfall is reported, not padded.
+
+## Milestone: verified catalogue expansion (base 67bdf43)
+- Added 17 clips (all 4K, all `upload.wikimedia.org`): Oceans & Coastlines +9, Forests & Nature +3, Mountains +2, Islands +1, Landscapes +1, Cityscapes +1. Catalogue is now 68 entries (was 51). Only `catalog.json`, `catalog.curation.json` and generated data changed; no code changes, so favourites, playlists and downloads are untouched.
+- New clips: 14 Approved, 3 Review (Warilla, Bottlenose Dolphins, The Burren).
+- Verified by CI: every URL resolves through the Commons API (snapshot), thumbnails and previews generated, motion/cuts/codec measured, guard and live-download tests.
+- Not verified: playback on a real Windows PC (including the AV1 clips), real downloads in the installed app, visual review beyond five frames per clip.
+- Shortfall against the 25-30 target and rejection reasons: `docs/CATALOGUE_REVIEW.md`.
