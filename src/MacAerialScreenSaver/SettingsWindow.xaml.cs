@@ -29,9 +29,19 @@ public partial class SettingsWindow : Window
     private static readonly int[] IdleChoices = { 1, 2, 3, 5, 10, 15, 20, 30, 60 };
     private static readonly int[] SleepChoices = { 1, 5, 10, 15, 20, 30, 45, 60, 90, 120 };
 
+    private Widgets.WidgetStudioView? _studio;
+
     public SettingsWindow()
     {
         InitializeComponent();
+
+        // The Widget Studio is built after the window is shown so opening the gallery stays quick.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _studio = new Widgets.WidgetStudioView();
+            _studio.TestRequested += () => OnSaveAndTestClick(this, new RoutedEventArgs());
+            WidgetsTab.Content = _studio;
+        }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         ThemeManager.Attach(this);
 
         _settings = SettingsStore.Load();

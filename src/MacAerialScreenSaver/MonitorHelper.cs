@@ -10,9 +10,12 @@ internal static class MonitorHelper
     /// (the virtual-desktop coordinates Windows uses, so a monitor left of
     /// the primary one has a negative X).
     /// </summary>
-    public static IReadOnlyList<Rect> GetMonitorBoundsInPixels()
+    public static IReadOnlyList<Rect> GetMonitorBoundsInPixels() => GetMonitors().Select(m => m.Bounds).ToList();
+
+    /// <summary>Every attached monitor with its Windows device name and whether it is the main one. The order matches <see cref="GetMonitorBoundsInPixels"/>.</summary>
+    public static IReadOnlyList<Widgets.MonitorInfo> GetMonitors()
     {
-        var bounds = new List<Rect>();
+        var list = new List<Widgets.MonitorInfo>();
 
         try
         {
@@ -21,7 +24,17 @@ internal static class MonitorHelper
                 IntPtr.Zero,
                 (IntPtr monitor, IntPtr hdc, ref NativeRect rect, IntPtr data) =>
                 {
-                    bounds.Add(new Rect(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top));
+                    var bounds = new Rect(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
+                    string device = "";
+                    bool primary = rect.Left == 0 && rect.Top == 0;
+                    var info = new MonitorInfoEx { Size = Marshal.SizeOf<MonitorInfoEx>(), DeviceName = "" };
+                    if (GetMonitorInfo(monitor, ref info))
+                    {
+                        device = info.DeviceName ?? "";
+                        primary = (info.Flags & 1) != 0;
+                    }
+
+                    list.Add(new Widgets.MonitorInfo(bounds, device, primary, list.Count));
                     return true;
                 },
                 IntPtr.Zero);
@@ -31,19 +44,34 @@ internal static class MonitorHelper
             AppLog.Error("Monitor enumeration failed", ex);
         }
 
-        if (bounds.Count == 0)
+        if (list.Count == 0)
         {
             // Fallback: primary monitor only.
-            bounds.Add(new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight));
+            list.Add(new Widgets.MonitorInfo(new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight), "", true, 0));
         }
 
-        return bounds;
+        return list;
     }
 
     private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, ref NativeRect rect, IntPtr data);
 
     [DllImport("user32.dll")]
     private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc callback, IntPtr data);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetMonitorInfoW")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoEx info);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MonitorInfoEx
+    {
+        public int Size;
+        public NativeRect Monitor;
+        public NativeRect Work;
+        public int Flags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect

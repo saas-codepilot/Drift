@@ -164,7 +164,8 @@ public partial class App : Application
                 : "No videos have been selected.";
         }
 
-        IReadOnlyList<Rect> monitors = MonitorHelper.GetMonitorBoundsInPixels();
+        IReadOnlyList<Widgets.MonitorInfo> monitorInfos = MonitorHelper.GetMonitors();
+        IReadOnlyList<Rect> monitors = monitorInfos.Select(m => m.Bounds).ToList();
         AppLog.Info($"Found {monitors.Count} monitor(s); video on {(settings.AllMonitors ? "all of them" : "the main one")}.");
 
         // The main monitor has its top-left corner at (0, 0) in virtual-desktop pixels.
@@ -189,6 +190,22 @@ public partial class App : Application
 
         // Make sure keyboard input reaches one of our windows.
         windows[Math.Max(0, videoMonitor)].Activate();
+
+        // Widgets (clock, date) live in their own click-through windows above the video windows; the video player is not involved.
+        IReadOnlyList<Widgets.WidgetOverlayWindow> overlays = Widgets.WidgetOverlays.Show(Widgets.WidgetStore.Load(), monitorInfos);
+        if (overlays.Count > 0)
+        {
+            // Activating a video window can bring it above the overlays, so put them back on top shortly after start.
+            var raise = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            int raises = 0;
+            raise.Tick += (_, _) =>
+            {
+                foreach (Widgets.WidgetOverlayWindow o in overlays) o.RaiseToTop();
+                if (++raises >= 5) raise.Stop();
+            };
+            raise.Start();
+            foreach (Widgets.WidgetOverlayWindow o in overlays) o.RaiseToTop();
+        }
 
         StartSleepTimer(settings);
 

@@ -577,6 +577,9 @@
                 </Grid>
             </TabItem>
 
+            <!-- ============ Widget Studio (content is created in code after the window opens) ============ -->
+            <TabItem Header="Widgets" x:Name="WidgetsTab" />
+
             <TabItem Header="Windows screen saver">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ContentControl Style="{StaticResource GlassPanel}" Padding="28" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,36"><StackPanel>
