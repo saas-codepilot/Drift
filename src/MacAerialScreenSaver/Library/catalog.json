@@ -481,7 +481,8 @@
       "category": "Oceans & Coastlines",
       "sourceId": "commons",
       "sourceKey": "File:Aerial views of Chat Mami beach in Ras Jebel, Tunisia 2.webm",
-      "description": "Moody drone views of grey-blue surf on a Tunisian beach (CC BY 3.0)."
+      "description": "Moody drone views of grey-blue surf on a Tunisian beach (CC BY 3.0).",
+      "endTrimSeconds": 6.0
     },
     {
       "id": "barmouth-estuary-wales",
@@ -515,7 +516,8 @@
       "category": "Oceans & Coastlines",
       "sourceId": "commons",
       "sourceKey": "File:053 Pod of Spinner dolphins swimming in the Indian ocean Video by Giles Laurent.webm",
-      "description": "Overhead drone view of a spinner dolphin pod in turquoise water (CC BY-SA 4.0)."
+      "description": "Overhead drone view of a spinner dolphin pod in turquoise water (CC BY-SA 4.0).",
+      "endTrimSeconds": 3.0
     },
     {
       "id": "bottlenose-dolphins-sydney",
@@ -551,24 +553,6 @@
       "endTrimSeconds": 6.0
     },
     {
-      "id": "piz-linard-swiss-alps",
-      "title": "Piz Linard, Swiss Alps",
-      "category": "Mountains",
-      "sourceId": "commons",
-      "sourceKey": "File:Piz Linard, aerial video.webm",
-      "description": "Drone flight over glaciated Alpine summits (CC BY-SA 4.0).",
-      "endTrimSeconds": 20.0
-    },
-    {
-      "id": "cadair-idris-wales",
-      "title": "Cadair Idris, Wales",
-      "category": "Mountains",
-      "sourceId": "commons",
-      "sourceKey": "File:Cader Idris o'r gogledd-ddwyrain gyda Gau Graig o'n blaenau ac ar y dde a Mynydd Gwerngraig ar y chwith.webm",
-      "description": "Cloud-capped green mountains and valley light in Snowdonia (CC BY-SA 4.0).",
-      "endTrimSeconds": 10.0
-    },
-    {
       "id": "lofoten-in-winter",
       "title": "Lofoten in Winter",
       "category": "Mountains",
@@ -601,7 +585,7 @@
       "sourceId": "commons",
       "sourceKey": "File:Exploring Maine in Autumn.webm",
       "description": "Drone flight over fog-draped autumn forest in Maine (CC BY 3.0).",
-      "endTrimSeconds": 6.0
+      "endTrimSeconds": 20.0
     },
     {
       "id": "rhaeadr-ewynnol-wales",
@@ -619,14 +603,6 @@
       "sourceId": "commons",
       "sourceKey": "File:Hong Kong Island Night Cityscape 2020.webm",
       "description": "Night skyline and harbourfront of Hong Kong Island (CC BY 3.0)."
-    },
-    {
-      "id": "minneapolis-skyline",
-      "title": "Minneapolis Skyline",
-      "category": "Cityscapes",
-      "sourceId": "commons",
-      "sourceKey": "File:DJI Mavc Pro Footage 4K - Stunning Video Of Minneapolis Skyline - DJI Mavic Pro 4K.webm",
-      "description": "Slow drone view of the downtown Minneapolis skyline (CC BY 3.0)."
     }
   ]
 }
