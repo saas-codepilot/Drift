@@ -205,6 +205,74 @@
   "iss-4k-crew-earth-observations": {
    "status": "Review",
    "reason": "Clean curved horizon with cloud and desert terrain, 4K, NASA end card trimmed. Seen: first and end frames only. CI measured one cut in the sampled parts, so it stays Review until someone watches it through."
+  },
+  "cape-neddick-nubble-lighthouse-maine": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.81%/s, 0 cuts."
+  },
+  "bells-beach-from-above": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.86%/s, 0 cuts."
+  },
+  "warilla-beach-new-south-wales": {
+   "status": "Review",
+   "reason": "Clean beach and surf footage, 4K. Camera speed 3.8%/s with one fast section (14%/s) measured by CI, so it stays Review. Seen: five contact-sheet frames (start to end)."
+  },
+  "chat-mami-beach-tunisia": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 2.57%/s, 0 cuts."
+  },
+  "barmouth-estuary-wales": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.41%/s, 0 cuts."
+  },
+  "mwnt-headland-wales": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 2.16%/s, 0 cuts."
+  },
+  "ocean-shores-washington": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.63%/s, 0 cuts."
+  },
+  "spinner-dolphins-from-above": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.11%/s, 0 cuts."
+  },
+  "bottlenose-dolphins-sydney": {
+   "status": "Review",
+   "reason": "Dolphins surfacing in deep-blue water, 4K. Measured 4.1%/s is mostly wave texture, but dolphins are small in frame, so it stays Review. Seen: five contact-sheet frames."
+  },
+  "turquoise-islands-and-coastal-town": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.19%/s, 0 cuts."
+  },
+  "llyn-cwmorthin-snowdonia": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 1.76%/s, 0 cuts."
+  },
+  "lofoten-in-winter": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.1%/s, 0 cuts."
+  },
+  "the-burren-ireland": {
+   "status": "Review",
+   "reason": "Limestone pavement and green fields, 4K. CI reported one cut in the sampled parts that the five contact-sheet frames did not show, so it stays Review until watched through."
+  },
+  "white-mountains-new-hampshire": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 2.23%/s, 0 cuts."
+  },
+  "maine-in-autumn": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 1.71%/s, 0 cuts."
+  },
+  "rhaeadr-ewynnol-wales": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.85%/s, 0 cuts."
+  },
+  "hong-kong-island-at-night": {
+   "status": "Approved",
+   "reason": "Seen: five contact-sheet frames (start to end of the trimmed range); no text, logo, watermark or letterbox visible. Measured: 0.54%/s, 0 cuts."
   }
  }
 }
