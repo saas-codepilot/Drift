@@ -359,7 +359,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 15912484,
-      "thumbSeconds": 152
+      "thumbSeconds": 92
     },
     "aerial-views-of-green-sea-turtle-chelonia-my": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_views_of_green_sea_turtle_%28Chelonia_mydas%29_tracks_in_the_sand_at_Lady_Musgrave_Island%2C_Queensland%2C_Australia.webm",
@@ -377,7 +377,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 8391232,
-      "thumbSeconds": 63
+      "thumbSeconds": 104
     },
     "eglwys-llangwyfan-ynys-cribinau-ynys-mon-ang": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Eglwys_Llangwyfan%2C_Ynys_Cribinau%2C_Ynys_M%C3%B4n%2C_Anglesey%2C_Cymru_%28Wales%29_2.webm",
@@ -665,7 +665,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 12837612,
-      "thumbSeconds": 264
+      "thumbSeconds": 158
     },
     "the-slufter-from-above": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/12/The_Slufter_from_above.webm",
@@ -683,7 +683,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 5737056,
-      "thumbSeconds": 67
+      "thumbSeconds": 112
     },
     "aurora-borealis-timelapse": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/d/df/Aurora_borealis_timelapse.webm",
@@ -737,7 +737,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 11697700,
-      "thumbSeconds": 84
+      "thumbSeconds": 50
     },
     "monte-bre-aerial-recording": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/68/Monte_Br%C3%A8%2C_aerial_recording.webm",
@@ -773,7 +773,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 10774911,
-      "thumbSeconds": 103
+      "thumbSeconds": 171
     },
     "drone-video-above-yakima-river-canyon-369637": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/91/Drone_video_above_Yakima_River_Canyon_%2836963708885%29.webm",
@@ -791,7 +791,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 1787304,
-      "thumbSeconds": 16
+      "thumbSeconds": 10
     },
     "aerial-views-of-vineyards-in-autumn-in-the-a": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Aerial_views_of_vineyards_in_Autumn_in_the_Alsace_wine_region_of_France.webm",
@@ -827,7 +827,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 641069,
-      "thumbSeconds": 7
+      "thumbSeconds": 11
     },
     "eglwys-a-phentref-llanarmon-yn-ial-church-an": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/89/Eglwys_a_phentref_Llanarmon_yn_Ial_-_Church_and_village%2C_Cymru_%28Wales%29.webm",
@@ -881,7 +881,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 908616,
-      "thumbSeconds": 12
+      "thumbSeconds": 7
     },
     "flight-over-a-rectangular-iceberg-in-the-ant": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/88/Flight_Over_a_Rectangular_Iceberg_in_the_Antarctic.webm",
@@ -917,7 +917,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 1565633,
-      "thumbSeconds": 18
+      "thumbSeconds": 30
     },
     "cape-neddick-nubble-lighthouse-maine": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/79/Cape_Neddick_Nubble_Lighthouse_-_York%2C_Maine_4k_Drone_flight_-_DJI_Air2S.webm",
@@ -1007,7 +1007,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 3422824,
-      "thumbSeconds": 56
+      "thumbSeconds": 32
     },
     "barmouth-estuary-wales": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/83/Aber_y_Mawddach_a%27r_Bermo%2C_Cymru_%28Barmouth_estuary%2C_Gwynedd%2C_Wales%29_2.webm",
@@ -1079,7 +1079,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 1207141,
-      "thumbSeconds": 10
+      "thumbSeconds": 9
     },
     "bottlenose-dolphins-sydney": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm",
@@ -1153,42 +1153,6 @@
       "previewSizeBytes": 9469613,
       "thumbSeconds": 53
     },
-    "piz-linard-swiss-alps": {
-      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Piz_Linard%2C_aerial_video.webm",
-      "sizeBytes": 660909650,
-      "width": 3840,
-      "height": 2160,
-      "durationSeconds": 153.836,
-      "licenseName": "CC BY-SA 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-      "author": "Video: Capricorn4049Audio: Sound Idea",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Piz_Linard,_aerial_video.webm",
-      "sha1": "0df9c39c213f26a1fb8cef07748c1eb0743fa96d",
-      "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Piz_Linard%2C_aerial_video.webm/Piz_Linard%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 7695743,
-      "thumbSeconds": 40
-    },
-    "cadair-idris-wales": {
-      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Cader_Idris_o%27r_gogledd-ddwyrain_gyda_Gau_Graig_o%27n_blaenau_ac_ar_y_dde_a_Mynydd_Gwerngraig_ar_y_chwith.webm",
-      "sizeBytes": 151311053,
-      "width": 3840,
-      "height": 2160,
-      "durationSeconds": 276.048,
-      "licenseName": "CC BY-SA 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-      "author": "Llywelyn2000",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cader_Idris_o%27r_gogledd-ddwyrain_gyda_Gau_Graig_o%27n_blaenau_ac_ar_y_dde_a_Mynydd_Gwerngraig_ar_y_chwith.webm",
-      "sha1": "d53c792232302c61053cf43b95dcca7ed81831ae",
-      "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/ca/Cader_Idris_o%27r_gogledd-ddwyrain_gyda_Gau_Graig_o%27n_blaenau_ac_ar_y_dde_a_Mynydd_Gwerngraig_ar_y_chwith.webm/Cader_Idris_o%27r_gogledd-ddwyrain_gyda_Gau_Graig_o%27n_blaenau_ac_ar_y_dde_a_Mynydd_Gwerngraig_ar_y_chwith.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 8307171,
-      "thumbSeconds": 80
-    },
     "lofoten-in-winter": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/30/LOFOTEN_ISLANDS_-_NORWAY_-_4K_FILM.webm",
       "sizeBytes": 358647386,
@@ -1259,7 +1223,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 4653232,
-      "thumbSeconds": 62
+      "thumbSeconds": 54
     },
     "rhaeadr-ewynnol-wales": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm",
@@ -1296,24 +1260,6 @@
       "previewHeight": 450,
       "previewSizeBytes": 8244171,
       "thumbSeconds": 16
-    },
-    "minneapolis-skyline": {
-      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/57/DJI_Mavc_Pro_Footage_4K_-_Stunning_Video_Of_Minneapolis_Skyline_-_DJI_Mavic_Pro_4K.webm",
-      "sizeBytes": 142641796,
-      "width": 3840,
-      "height": 2160,
-      "durationSeconds": 85.627,
-      "licenseName": "CC BY 3.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
-      "author": "Johnny Q",
-      "pageUrl": "https://commons.wikimedia.org/wiki/File:DJI_Mavc_Pro_Footage_4K_-_Stunning_Video_Of_Minneapolis_Skyline_-_DJI_Mavic_Pro_4K.webm",
-      "sha1": "9061669157037d7b74639b24e6ca4cc4511c63cd",
-      "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/57/DJI_Mavc_Pro_Footage_4K_-_Stunning_Video_Of_Minneapolis_Skyline_-_DJI_Mavic_Pro_4K.webm/DJI_Mavc_Pro_Footage_4K_-_Stunning_Video_Of_Minneapolis_Skyline_-_DJI_Mavic_Pro_4K.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1996831,
-      "thumbSeconds": 26
     }
   }
 }
