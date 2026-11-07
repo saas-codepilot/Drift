@@ -84,7 +84,7 @@ internal static class SystemStats
             // Leave the battery values unknown.
         }
 
-        return new SystemReading(cpu, memPct, used, total, battery, NetworkText());
+        return new SystemReading(cpu, memPct, used, total, battery, ac, noBattery, NetworkText());
     }
 
     public static string NetworkText()

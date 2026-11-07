@@ -210,10 +210,10 @@ internal sealed partial class WidgetVisual
         {
             for (int i = 0; i < 4; i++)
             {
-                var dot = new Ellipse { Width = 7, Height = 7, Fill = ink };
-                Canvas.SetLeft(dot, 96.5 + 84 * Math.Sin(i * Math.PI / 2));
-                Canvas.SetTop(dot, 96.5 - 84 * Math.Cos(i * Math.PI / 2));
-                canvas.Children.Add(dot);
+                var tick = new Ellipse { Width = 7, Height = 7, Fill = ink };
+                Canvas.SetLeft(tick, 96.5 + 84 * Math.Sin(i * Math.PI / 2));
+                Canvas.SetTop(tick, 96.5 - 84 * Math.Cos(i * Math.PI / 2));
+                canvas.Children.Add(tick);
             }
         }
         else if (roman)
