@@ -110,6 +110,9 @@ internal sealed class WidgetTray : Border
             Child = new Viewbox { Margin = new Thickness(10), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = host },
         };
 
+        chip.Cursor = System.Windows.Input.Cursors.Hand;
+        chip.ToolTip = "Click to add this widget and edit it in the large preview below";
+        chip.MouseLeftButtonUp += (_, _) => Chosen?.Invoke(p, true);
         var name = new TextBlock { Text = p.Name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         var shape = new TextBlock { Text = p.Shape, FontSize = 10.5, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, MaxWidth = CardW, Height = 28 };
         var use = new Button { Content = "Use default", Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 3, 8, 3), ToolTip = "Adds this widget exactly as shown" };

@@ -115,3 +115,11 @@ Nothing was added in this milestone: no further candidate that passed the same v
 - CI build: the Windows build is uploaded as the `AeroScape-win` artifact.
 - Added after: a test that creates a real overlay window on the CI desktop and checks its Windows styles and size (topmost, click-through, no-activate, covers only the widgets). It checks properties, not appearance.
 - **Not verified on a real PC:** how the widgets look over playing video, drag and drop with a mouse, behaviour on several monitors with different DPI, z-order against the video windows after wake or display change. These need the manual steps in the final report.
+
+## Widget Studio update: gallery, more styles, more widgets
+- Fixed on a real PC report: the editor preview was empty (stage size never set). Now sized on load, on visibility and on resize; test added.
+- The gallery shows only the widget on a small chip (no whole screen). Clicking a chip, or **Customize**, adds it and selects it in the large preview below; **Use default** adds it unchanged.
+- 18 clock styles (digital, minimal, large typography, analog x4, flip, tiles, luxury, compact, neon, terminal, typewriter, handwritten, stacked, words, binary) and 8 more widget types.
+- Data sources (no invented data): world clock uses Windows time zones; countdown uses the date you set; quotes are a small built-in set plus your own lines; sunrise/sunset is calculated from the latitude and longitude you enter; system monitor reads CPU, memory, battery and network from Windows (no temperature, no reliable sensor access); weather calls the free Open-Meteo service (needs internet and a location, shows loading/error states); calendar shows the month grid and says no account is connected for events.
+- **Not implemented:** Music (needs Windows media-session access, not built), calendar account events, widget theme presets.
+- Not verified on a real PC: the look of each style and widget, weather over a live connection, system readings on real hardware. CI covers formatting, calculations, parsing, layouts and compile/build only.
