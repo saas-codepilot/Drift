@@ -798,3 +798,62 @@ public sealed class WidgetArchitectureTests
         Assert.Empty(typeof(WidgetSettings).GetProperties().Where(p => p.PropertyType == typeof(SaverSettings)));
     }
 }
+
+public sealed class WidgetTrayAndStageTests
+{
+    [Fact]
+    public void StageFit_ComputesLargestScreenShapeThatFits()
+    {
+        (double W, double H)? fit = StageFit.Compute(1480, 400, 16.0 / 9.0);
+        Assert.NotNull(fit);
+        Assert.Equal(396 * 16.0 / 9.0, fit!.Value.W, 3);
+        Assert.Equal(fit.Value.W / (16.0 / 9.0), fit.Value.H, 3);
+        (double W, double H)? wide = StageFit.Compute(500, 900, 16.0 / 9.0);
+        Assert.Equal(496, wide!.Value.W, 3);
+    }
+
+    [Fact]
+    public void StageFit_RefusesTinyOrBrokenAreas()
+    {
+        Assert.Null(StageFit.Compute(0, 500, 1.7));
+        Assert.Null(StageFit.Compute(500, 20, 1.7));
+        Assert.Null(StageFit.Compute(double.NaN, 500, 1.7));
+        Assert.Null(StageFit.Compute(500, 500, 0));
+    }
+
+    [Fact]
+    public void StageFit_ANeverSetSizeAlwaysNeedsResize()
+    {
+        // The real-PC bug: a Canvas starts with Width = NaN, and NaN compared with ">" is always false, so the preview was never sized.
+        Assert.True(StageFit.NeedsResize(double.NaN, double.NaN, 800, 450));
+        Assert.True(StageFit.NeedsResize(100, 56, 800, 450));
+        Assert.False(StageFit.NeedsResize(800, 450, 800.2, 450.3));
+    }
+
+    [Fact]
+    public void Presets_CoverEveryClockStyleAndTheDate_WithTheDefaultShapeFromTheRealPreset()
+    {
+        Assert.Equal(ClockStyles.All.Length + 1, WidgetPreset.All.Count);
+        foreach (ClockStyle s in ClockStyles.All) Assert.Contains(WidgetPreset.All, p => p.Kind == WidgetKind.Clock && p.Style == s);
+        Assert.Contains(WidgetPreset.All, p => p.Kind == WidgetKind.Date);
+        foreach (WidgetPreset p in WidgetPreset.All)
+        {
+            RectF expected = ClockStyles.Create(p.Kind, p.Style).Rect;
+            Assert.Equal(expected, p.DefaultRect);
+            Assert.Contains("%", p.Shape);
+            Assert.True(p.DefaultRect.W > 0 && p.DefaultRect.H > 0);
+        }
+    }
+
+    [Fact]
+    public void AddingAPreset_GivesTheDefaultLookAndShape()
+    {
+        WidgetLayout layout = WidgetSettings.DefaultLayout("t");
+        int before = layout.Widgets.Count;
+        WidgetPreset flip = WidgetPreset.All.First(p => p.Style == ClockStyle.Flip && p.Kind == WidgetKind.Clock);
+        WidgetConfig added = LayoutOps.AddWidget(layout, flip.Kind, flip.Style);
+        Assert.Equal(before + 1, layout.Widgets.Count);
+        Assert.Equal(flip.DefaultRect, added.Rect);
+        Assert.Equal(ClockStyle.Flip, added.Style);
+    }
+}

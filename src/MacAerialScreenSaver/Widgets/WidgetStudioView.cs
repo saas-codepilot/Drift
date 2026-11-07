@@ -26,6 +26,7 @@ internal sealed class WidgetStudioView : UserControl
     private readonly Line _guideV = new() { Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x8A)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
     private readonly Line _guideH = new() { Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x8A)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
     private readonly Grid _stageArea = new();
+    private TextBlock? _selectedHeader;
     private readonly StackPanel _props = new();
     private readonly ListBox _list = new() { MaxHeight = 150 };
     private readonly ComboBox _layoutBox = new();
@@ -37,7 +38,6 @@ internal sealed class WidgetStudioView : UserControl
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly Button _undo = new() { Content = "Undo", ToolTip = "Ctrl+Z" };
     private readonly Button _redo = new() { Content = "Redo", ToolTip = "Ctrl+Y" };
-    private readonly ComboBox _addStyle = new();
     private readonly List<Action<WidgetConfig>> _sync = new();
     private readonly List<(FrameworkElement Control, Func<WidgetConfig, bool> Enabled)> _enable = new();
 
@@ -117,27 +117,28 @@ internal sealed class WidgetStudioView : UserControl
         var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         _undo.Click += (_, _) => DoUndo();
         _redo.Click += (_, _) => DoRedo();
-        foreach (ClockStyle style in ClockStyles.All) _addStyle.Items.Add(new ComboBoxItem { Content = ClockStyles.Name(style), Tag = style });
-        _addStyle.SelectedIndex = 2;
-        _addStyle.Width = 150;
-        var addClock = new Button { Content = "Add clock" };
-        addClock.Click += (_, _) => AddWidget(WidgetKind.Clock, (ClockStyle)((ComboBoxItem)_addStyle.SelectedItem).Tag);
-        var addDate = new Button { Content = "Add date" };
-        addDate.Click += (_, _) => AddWidget(WidgetKind.Date, ClockStyle.Minimal);
         var test = new Button { Content = "Test on screen saver", ToolTip = "Saves everything and starts the real screen saver with your widgets over the video. Move the mouse to stop it." };
         test.Click += (_, _) =>
         {
             Flush();
             TestRequested?.Invoke();
         };
-        foreach (UIElement e in new UIElement[] { _undo, _redo, _addStyle, addClock, addDate, test })
+        foreach (UIElement e in new UIElement[] { _undo, _redo, test })
         {
             if (e is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 8, 4);
             toolbar.Children.Add(e);
         }
 
-        Grid.SetRow(toolbar, 1);
-        left.Children.Add(toolbar);
+        var trayLabel = new TextBlock { Text = "Widget tray: each card shows the widget at its default size and position. Use it as it is, or add it and customize.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
+        var tray = new WidgetTray();
+        tray.Chosen += (preset, customize) =>
+        {
+            AddWidget(preset.Kind, preset.Style);
+            if (customize) Dispatcher.BeginInvoke(new Action(() => _selectedHeader?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
+        };
+        var top = new StackPanel { Children = { toolbar, trayLabel, tray } };
+        Grid.SetRow(top, 1);
+        left.Children.Add(top);
 
         // stage
         _stage.Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x2A, 0x4A), Color.FromRgb(0x2B, 0x6E, 0x7F), 60);
@@ -160,6 +161,8 @@ internal sealed class WidgetStudioView : UserControl
         var frame = new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)), BorderThickness = new Thickness(1), Child = _stage, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _stageArea.Children.Add(frame);
         _stageArea.SizeChanged += (_, _) => FitStage();
+        IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(new Action(FitStage), System.Windows.Threading.DispatcherPriority.Loaded);
+        Loaded += (_, _) => FitStage();
         Grid.SetRow(_stageArea, 2);
         left.Children.Add(_stageArea);
 
@@ -310,6 +313,7 @@ internal sealed class WidgetStudioView : UserControl
     private void Header(string text)
     {
         var t = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 16, 0, 6) };
+        if (text == "Selected widget") _selectedHeader = t;
         _props.Children.Add(t);
     }
 
@@ -675,16 +679,13 @@ internal sealed class WidgetStudioView : UserControl
 
     private void FitStage()
     {
-        if (_stageArea.ActualWidth < 40 || _stageArea.ActualHeight < 40) return;
         double aspect = _monitors.Count == 0 ? 16.0 / 9.0 : _monitors[Math.Clamp(_stageMonitor, 0, _monitors.Count - 1)].AspectRatio;
-        double maxW = _stageArea.ActualWidth - 4;
-        double maxH = _stageArea.ActualHeight - 4;
-        double w = Math.Min(maxW, maxH * aspect);
-        double h = w / aspect;
-        if (Math.Abs(_stage.Width - w) > 0.5 || Math.Abs(_stage.Height - h) > 0.5)
+        (double W, double H)? fit = StageFit.Compute(_stageArea.ActualWidth, _stageArea.ActualHeight, aspect);
+        if (fit is null) return;
+        if (StageFit.NeedsResize(_stage.Width, _stage.Height, fit.Value.W, fit.Value.H))
         {
-            _stage.Width = w;
-            _stage.Height = h;
+            _stage.Width = fit.Value.W;
+            _stage.Height = fit.Value.H;
             DrawStage();
             UpdateSelectionVisuals();
         }
