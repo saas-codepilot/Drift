@@ -98,3 +98,20 @@ Nothing was added in this milestone: no further candidate that passed the same v
 - Verified by CI: every URL resolves through the Commons API (snapshot), thumbnails and previews generated, motion/cuts/codec measured, guard and live-download tests.
 - Not verified: playback on a real Windows PC (including the AV1 clips), real downloads in the installed app, visual review beyond five frames per clip.
 - Shortfall against the 25-30 target and rejection reasons: `docs/CATALOGUE_REVIEW.md`.
+
+## Milestone: Widget Engine + Clock and Date Studio (base ec44aaa)
+**Implemented (code in `src/MacAerialScreenSaver/Widgets/`)**
+- Widget model with versioned, migrating JSON store (`WidgetStore`): damaged files fall back to defaults and are kept as a bad copy; older files are migrated and a backup is written.
+- Clock and Date widgets with 7 clock styles (digital, minimal, large typography, analog, flip, luxury, compact), font family/size/weight/italic, colour, opacity, letter spacing, alignment, shadow, 12/24 h, seconds, weekday, date format, transparent/solid/glass background, border, corner radius.
+- Positioning as screen fractions (one layout fits any resolution), 7 anchor presets plus custom, snapping to edges, centre and other widgets, resize handles, z-order, add/remove/duplicate/reset, undo/redo.
+- Layout profiles (new/duplicate/delete) and per-monitor layout assignment with fallback to the default layout. Monitors are keyed by Windows device name with fallbacks (`MonitorKeys`, `MonitorHelper.GetMonitors`).
+- Widget Studio tab in the normal settings window with live preview; Clean Mode hides all widgets and restores the saved layout when turned off. New installs start in Clean Mode.
+- Overlay: each monitor gets its own click-through, no-activate, topmost `WidgetOverlayWindow` above the video windows (`App.xaml.cs`). Widgets use their own 1 s timer and do not touch the video player, so changing a widget cannot restart playback (architecture tests check the widget code has no video types).
+
+**Not implemented in this milestone:** weather, world clock, calendar, sunrise/sunset, music, system monitor, countdown, quotes, widget theme presets, spanning/independent video per monitor, and the other roadmap sections B, D, E, F, G.
+
+**Verification**
+- Automated (CI, `Build and test`): unit tests for formatting, layout math, snapping, resize, settings and Clean Mode, layout operations, undo/redo, store save/load/migration/corruption, widget rendering on the CI desktop, and architecture checks. Latest full run before this entry: 383 passed, 0 failed.
+- CI build: the Windows build is uploaded as the `AeroScape-win` artifact.
+- Added after: a test that creates a real overlay window on the CI desktop and checks its Windows styles and size (topmost, click-through, no-activate, covers only the widgets). It checks properties, not appearance.
+- **Not verified on a real PC:** how the widgets look over playing video, drag and drop with a mouse, behaviour on several monitors with different DPI, z-order against the video windows after wake or display change. These need the manual steps in the final report.

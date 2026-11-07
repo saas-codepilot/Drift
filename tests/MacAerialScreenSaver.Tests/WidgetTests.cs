@@ -678,6 +678,61 @@ public sealed class WidgetRenderingTests
     }
 }
 
+/// <summary>Creates a real overlay window on the CI machine's desktop and checks its Windows properties. It does not check how it looks.</summary>
+public sealed class WidgetOverlayWindowTests
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RawRect rect);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    private struct RawRect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [Fact]
+    public void Overlay_IsTopmostClickThroughAndCoversOnlyTheWidgets()
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                WidgetLayout layout = WidgetSettings.DefaultLayout("t");
+                var monitor = new Rect(0, 0, 1920, 1080);
+                RectF area = LayoutOps.Bounds(layout.Widgets, 0.01)!.Value;
+                var window = new WidgetOverlayWindow(monitor, layout.Widgets);
+                window.Show();
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+                IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                Assert.NotEqual(IntPtr.Zero, hwnd);
+                Assert.True(GetWindowRect(hwnd, out RawRect r));
+                Assert.InRange(r.Right - r.Left, area.W * 1920 - 2, area.W * 1920 + 2);
+                Assert.InRange(r.Bottom - r.Top, area.H * 1080 - 2, area.H * 1080 + 2);
+                Assert.True(r.Right - r.Left < 1920 / 2, "the overlay must not cover the whole monitor");
+
+                int ex = GetWindowLong(hwnd, -20);
+                Assert.NotEqual(0, ex & 0x20);       // WS_EX_TRANSPARENT: mouse clicks go through to the screen saver window
+                Assert.NotEqual(0, ex & 0x08000000); // WS_EX_NOACTIVATE: never takes the keyboard focus
+                Assert.NotEqual(0, ex & 0x8);        // WS_EX_TOPMOST
+                Assert.False(window.IsActive);
+                window.Close();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new Xunit.Sdk.XunitException("Overlay window check failed: " + error);
+    }
+}
+
 /// <summary>The widget code must stay separate from video playback: it may not reference the player, the playlist or the saver window.</summary>
 public sealed class WidgetArchitectureTests
 {
