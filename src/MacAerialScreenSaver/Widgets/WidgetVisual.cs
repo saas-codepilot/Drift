@@ -12,7 +12,7 @@ namespace MacAerialScreenSaver.Widgets;
 /// The same class draws the widget on the screen saver overlay and in the Widget Studio, so what you edit is what you get.
 /// It knows nothing about video. <paramref name="scale"/> is the screen height in device-independent pixels divided by 1080.
 /// </summary>
-internal sealed class WidgetVisual
+internal sealed partial class WidgetVisual
 {
     private readonly WidgetConfig _cfg;
     private readonly double _scale;
@@ -28,19 +28,40 @@ internal sealed class WidgetVisual
         _root.CornerRadius = new CornerRadius(_cfg.CornerRadius * _scale);
         ApplyBackground();
 
-        FrameworkElement content = _cfg.Kind == WidgetKind.Date ? BuildDate()
-            : _cfg.Style == ClockStyle.Analog ? BuildAnalog()
-            : _cfg.Style == ClockStyle.Flip ? BuildFlip()
-            : _cfg.Style == ClockStyle.Compact ? BuildCompact()
-            : _cfg.Style == ClockStyle.Luxury ? BuildLuxury()
-            : BuildTimeAndDate();
+        FrameworkElement content = _cfg.Kind switch
+        {
+            WidgetKind.Date => _cfg.Style == ClockStyle.Stacked ? BuildDateBig() : BuildDate(),
+            WidgetKind.WorldClock => BuildWorldClock(),
+            WidgetKind.Countdown => BuildCountdown(),
+            WidgetKind.Quote => BuildQuote(),
+            WidgetKind.Sunrise => BuildSunrise(),
+            WidgetKind.SystemMonitor => BuildSystemMonitor(),
+            WidgetKind.Weather => BuildWeather(),
+            WidgetKind.Calendar => BuildCalendar(),
+            _ => _cfg.Style switch
+            {
+                ClockStyle.Analog or ClockStyle.AnalogMinimal or ClockStyle.AnalogRoman or ClockStyle.AnalogModern => BuildAnalog(),
+                ClockStyle.Flip or ClockStyle.Tiles => BuildFlip(),
+                ClockStyle.Compact => BuildCompact(),
+                ClockStyle.Luxury => BuildLuxury(),
+                ClockStyle.Stacked => BuildStacked(),
+                ClockStyle.Words => BuildWords(),
+                ClockStyle.Binary => BuildBinary(),
+                _ => BuildTimeAndDate(),
+            },
+        };
 
-        if (_cfg.Shadow && _cfg.Style != ClockStyle.Analog)
+        bool analog = _cfg.Kind == WidgetKind.Clock && ClockStyles.IsAnalog(_cfg.Style);
+        if (_cfg.Kind == WidgetKind.Clock && _cfg.Style == ClockStyle.Neon)
+        {
+            content.Effect = new DropShadowEffect { BlurRadius = 26 * _scale, ShadowDepth = 0, Opacity = 0.95, Color = ColorOf(_cfg.TextColor) };
+        }
+        else if (_cfg.Shadow && !analog)
         {
             content.Effect = new DropShadowEffect { BlurRadius = 14 * _scale, ShadowDepth = 2 * _scale, Opacity = 0.65, Color = Colors.Black };
         }
 
-        bool grows = _cfg.Style == ClockStyle.Analog && _cfg.Kind == WidgetKind.Clock;
+        bool grows = analog;
         _root.Child = new Viewbox
         {
             Stretch = Stretch.Uniform,
@@ -170,26 +191,67 @@ internal sealed class WidgetVisual
     {
         const double size = 200;
         Brush ink = Ink(_cfg.TextColor);
+        bool minimal = _cfg.Style == ClockStyle.AnalogMinimal;
+        bool roman = _cfg.Style == ClockStyle.AnalogRoman;
+        bool modern = _cfg.Style == ClockStyle.AnalogModern;
+        Brush accent = modern ? Ink(_cfg.BackgroundColor) : ink;
         var canvas = new Canvas { Width = size, Height = size };
-        canvas.Children.Add(new Ellipse { Width = size - 6, Height = size - 6, Stroke = ink, StrokeThickness = 3, Fill = Brushes.Transparent });
-        Canvas.SetLeft(canvas.Children[0], 3);
-        Canvas.SetTop(canvas.Children[0], 3);
-
-        for (int i = 0; i < 12; i++)
+        var ring = new Ellipse
         {
-            bool major = i % 3 == 0;
-            var tick = new Line
+            Width = size - 6, Height = size - 6,
+            Stroke = minimal ? Brushes.Transparent : ink, StrokeThickness = modern ? 5 : roman ? 2 : 3,
+            Fill = modern ? Ink("#000000", 0.35) : Brushes.Transparent,
+        };
+        canvas.Children.Add(ring);
+        Canvas.SetLeft(ring, 3);
+        Canvas.SetTop(ring, 3);
+
+        if (minimal)
+        {
+            for (int i = 0; i < 4; i++)
             {
-                X1 = 100, Y1 = 12, X2 = 100, Y2 = major ? 28 : 21,
-                Stroke = ink, StrokeThickness = major ? 4 : 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-                RenderTransform = new RotateTransform(i * 30, 100, 100),
-            };
-            canvas.Children.Add(tick);
+                var dot = new Ellipse { Width = 7, Height = 7, Fill = ink };
+                Canvas.SetLeft(dot, 96.5 + 84 * Math.Sin(i * Math.PI / 2));
+                Canvas.SetTop(dot, 96.5 - 84 * Math.Cos(i * Math.PI / 2));
+                canvas.Children.Add(dot);
+            }
+        }
+        else if (roman)
+        {
+            string[] numerals = { "XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI" };
+            for (int i = 0; i < 12; i++)
+            {
+                var cell = new Grid { Width = 34, Height = 24 };
+                cell.Children.Add(new TextBlock
+                {
+                    Text = numerals[i], FontFamily = new FontFamily(_cfg.FontFamily), FontSize = 15, Foreground = ink,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                });
+                Canvas.SetLeft(cell, 100 + 76 * Math.Sin(i * Math.PI / 6) - 17);
+                Canvas.SetTop(cell, 100 - 76 * Math.Cos(i * Math.PI / 6) - 12);
+                canvas.Children.Add(cell);
+            }
+        }
+        else
+        {
+            for (int i = 0; i < (modern ? 60 : 12); i++)
+            {
+                bool major = modern ? i % 5 == 0 : i % 3 == 0;
+                double step = modern ? 6 : 30;
+                double length = modern ? (major ? 14 : 5) : (major ? 16 : 9);
+                var tick = new Line
+                {
+                    X1 = 100, Y1 = 12, X2 = 100, Y2 = 12 + length,
+                    Stroke = ink, StrokeThickness = modern ? (major ? 4 : 1.5) : (major ? 4 : 2), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                    RenderTransform = new RotateTransform(i * step, 100, 100),
+                };
+                canvas.Children.Add(tick);
+            }
         }
 
-        RotateTransform hour = Hand(canvas, ink, 52, 7);
-        RotateTransform minute = Hand(canvas, ink, 76, 4.5);
-        RotateTransform? second = _cfg.ShowSeconds ? Hand(canvas, ink, 84, 1.8) : null;
+        RotateTransform hour = Hand(canvas, ink, 52, minimal ? 3.5 : modern ? 8 : 7);
+        RotateTransform minute = Hand(canvas, ink, 76, minimal ? 2.5 : modern ? 5 : 4.5);
+        RotateTransform? second = _cfg.ShowSeconds ? Hand(canvas, accent, 84, minimal ? 1 : modern ? 2.4 : 1.8) : null;
         var dot = new Ellipse { Width = 12, Height = 12, Fill = ink };
         Canvas.SetLeft(dot, 94);
         Canvas.SetTop(dot, 94);
@@ -333,6 +395,12 @@ internal sealed class WidgetVisual
         };
     }
 
+    internal static Color ColorOf(string hex)
+    {
+        ColorText.TryParse(hex, out byte a, out byte r, out byte g, out byte b);
+        return Color.FromArgb(a, r, g, b);
+    }
+
     internal static Brush Ink(string hex, double alphaFactor = 1.0)
     {
         ColorText.TryParse(hex, out byte a, out byte r, out byte g, out byte b);
@@ -431,15 +499,17 @@ internal sealed class WidgetVisual
 
             var grid = new Grid();
             grid.Children.Add(_digits);
-            grid.Children.Add(new Border
+            var split = new Border
             {
                 Height = Math.Max(1.5, 0.025 * fs),
                 VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromArgb(0xCC, 0, 0, 0)),
-            });
+            };
+            grid.Children.Add(split);
+            if (owner._cfg.Style == ClockStyle.Tiles) split.Visibility = Visibility.Collapsed;
             Element = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)),
+                Background = owner._cfg.Style == ClockStyle.Tiles ? Ink(owner._cfg.BackgroundColor) : new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)),
                 CornerRadius = new CornerRadius(0.12 * fs),
                 Padding = new Thickness(0.16 * fs, 0.02 * fs, 0.16 * fs, 0.06 * fs),
                 Child = grid,
@@ -453,7 +523,7 @@ internal sealed class WidgetVisual
         public void Set(string value)
         {
             if (value == _last) return;
-            bool animate = _last.Length > 0 && _owner._cfg.Animation;
+            bool animate = _last.Length > 0 && _owner._cfg.Animation && _owner._cfg.Style != ClockStyle.Tiles;
             _last = value;
             _digits.Text = value;
             if (animate)

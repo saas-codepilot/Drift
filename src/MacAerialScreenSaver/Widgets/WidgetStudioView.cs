@@ -40,6 +40,8 @@ internal sealed class WidgetStudioView : UserControl
     private readonly Button _redo = new() { Content = "Redo", ToolTip = "Ctrl+Y" };
     private readonly List<Action<WidgetConfig>> _sync = new();
     private readonly List<(FrameworkElement Control, Func<WidgetConfig, bool> Enabled)> _enable = new();
+    private readonly Dictionary<FrameworkElement, TextBlock> _labels = new();
+    private readonly List<(TextBlock Header, Func<WidgetConfig, bool> Visible)> _headers = new();
 
     private WidgetSettings _s;
     private IReadOnlyList<MonitorInfo> _monitors;
@@ -133,7 +135,7 @@ internal sealed class WidgetStudioView : UserControl
         var tray = new WidgetTray();
         tray.Chosen += (preset, customize) =>
         {
-            AddWidget(preset.Kind, preset.Style);
+            Edit(null, () => _selectedId = LayoutOps.AddConfigured(CurrentLayout, preset.Create()).Id);
             if (customize) Dispatcher.BeginInvoke(new Action(() => _selectedHeader?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
         };
         var top = new StackPanel { Children = { toolbar, trayLabel, tray } };
@@ -278,17 +280,19 @@ internal sealed class WidgetStudioView : UserControl
         AddCheck("Italic", w => w.Italic, (w, v) => w.Italic = v);
         AddColor("Text colour", w => w.TextColor, (w, v) => w.TextColor = v);
         AddSlider("Opacity", 5, 100, w => w.Opacity * 100, (w, v) => w.Opacity = v / 100, "0", "%");
-        AddSlider("Letter spacing", -5, 30, w => w.LetterSpacing, (w, v) => w.LetterSpacing = v, "0.0", "");
+        AddSlider("Letter spacing", -5, 30, w => w.LetterSpacing, (w, v) => w.LetterSpacing = v, "0.0", "", w => w.Kind is WidgetKind.Clock or WidgetKind.Date);
         AddCombo("Alignment", new[] { WidgetAlign.Left, WidgetAlign.Center, WidgetAlign.Right }.Select(a => (a.ToString(), a)).ToList(), w => w.Alignment, (w, v) => w.Alignment = v);
         AddCheck("Shadow", w => w.Shadow, (w, v) => w.Shadow = v);
 
-        Header("Time and date");
-        AddCheck("24-hour clock", w => w.Use24Hour, (w, v) => w.Use24Hour = v, enabled: w => w.Kind == WidgetKind.Clock);
-        AddCheck("Show seconds", w => w.ShowSeconds, (w, v) => w.ShowSeconds = v, enabled: w => w.Kind == WidgetKind.Clock);
+        Header("Time and date", w => w.Kind is WidgetKind.Clock or WidgetKind.Date or WidgetKind.WorldClock or WidgetKind.Sunrise or WidgetKind.Weather);
+        AddCheck("24-hour clock", w => w.Use24Hour, (w, v) => w.Use24Hour = v, enabled: w => w.Kind is WidgetKind.Clock or WidgetKind.WorldClock or WidgetKind.Sunrise or WidgetKind.Weather);
+        AddCheck("Show seconds", w => w.ShowSeconds, (w, v) => w.ShowSeconds = v, enabled: w => w.Kind is WidgetKind.Clock or WidgetKind.WorldClock);
         AddCheck("Show the date with the clock", w => w.ShowDate, (w, v) => w.ShowDate = v, enabled: w => w.Kind == WidgetKind.Clock);
-        AddCheck("Show weekday", w => w.ShowWeekday, (w, v) => w.ShowWeekday = v);
+        AddCheck("Show weekday", w => w.ShowWeekday, (w, v) => w.ShowWeekday = v, enabled: w => w.Kind is WidgetKind.Clock or WidgetKind.Date or WidgetKind.WorldClock);
         var now = DateTime.Now;
-        AddCombo("Date format", ClockFormatter.DateFormats.Select(kv => (kv.Key + "  -  " + now.ToString(kv.Value, System.Globalization.CultureInfo.CurrentCulture), kv.Key)).ToList(), w => w.DateFormat, (w, v) => w.DateFormat = v);
+        AddCombo("Date format", ClockFormatter.DateFormats.Select(kv => (kv.Key + "  -  " + now.ToString(kv.Value, System.Globalization.CultureInfo.CurrentCulture), kv.Key)).ToList(), w => w.DateFormat, (w, v) => w.DateFormat = v, w => w.Kind is WidgetKind.Clock or WidgetKind.Date);
+
+        BuildDataSettings();
 
         Header("Background and border");
         AddCombo("Background", new[] { WidgetBackground.Transparent, WidgetBackground.Solid, WidgetBackground.Glass }.Select(b => (b.ToString(), b)).ToList(), w => w.Background, (w, v) => w.Background = v);
@@ -303,18 +307,121 @@ internal sealed class WidgetStudioView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 0),
-            Text = "Glass is a frosted, translucent look; Windows cannot blur the video behind a widget, so there is no real blur. Weather, calendar, music and the other widget types are not part of this version.",
+            Text = "Glass is a frosted, translucent look; Windows cannot blur the video behind a widget, so there is no real blur. The music widget (Windows media sessions) is not available yet. Calendar events are not supported: the calendar widget shows the month and today.",
         };
         note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _props.Children.Add(note);
         _props.Children.Add(_status);
     }
 
-    private void Header(string text)
+    private void Header(string text, Func<WidgetConfig, bool>? visible = null)
     {
         var t = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 16, 0, 6) };
         if (text == "Selected widget") _selectedHeader = t;
+        if (visible is not null) _headers.Add((t, visible));
         _props.Children.Add(t);
+    }
+
+    private void BuildDataSettings()
+    {
+        Header("Widget settings", w => w.Kind is WidgetKind.WorldClock or WidgetKind.Countdown or WidgetKind.Quote or WidgetKind.Sunrise or WidgetKind.Weather);
+
+        // world clock: pick cities
+        var cityList = new StackPanel();
+        var cityChecks = new List<CheckBox>();
+        foreach (City city in WorldCities.All)
+        {
+            var box = new CheckBox { Content = city.Label, Margin = new Thickness(0, 2, 0, 2), Tag = city.Key };
+            box.Click += (_, _) =>
+            {
+                if (_loading) return;
+                string key = city.Key;
+                bool on = box.IsChecked == true;
+                Apply(w =>
+                {
+                    if (on && !w.Cities.Contains(key, StringComparer.OrdinalIgnoreCase)) w.Cities.Add(key);
+                    if (!on) w.Cities.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+                }, "cities");
+                if (on && Selected is { } sel && !sel.Cities.Contains(key, StringComparer.OrdinalIgnoreCase)) _status.Text = "A world clock shows up to 8 cities.";
+            };
+            cityChecks.Add(box);
+            cityList.Children.Add(box);
+        }
+
+        var cityScroll = new ScrollViewer { MaxHeight = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = cityList };
+        _sync.Add(w =>
+        {
+            foreach (CheckBox c in cityChecks) c.IsChecked = w.Cities.Contains((string)c.Tag, StringComparer.OrdinalIgnoreCase);
+        });
+        AddRow("Cities (up to 8)", cityScroll, w => w.Kind == WidgetKind.WorldClock);
+        AddCheck("Compact: one line per city", w => w.Compact, (w, v) => w.Compact = v, enabled: w => w.Kind == WidgetKind.WorldClock);
+
+        // sunrise and weather: where
+        var places = new List<(string, string)> { ("Use the latitude and longitude below", "") };
+        places.AddRange(WorldCities.All.Select(c => (c.Label, c.Key)));
+        AddCombo("Place", places, w => w.PlaceKey, (w, v) => w.PlaceKey = v, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather);
+        AddText("Latitude (-90 to 90)", w => w.Latitude?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "", (w, s) => w.Latitude = ParseCoordinate(s), s => s.Length == 0 || ParseCoordinate(s) is not null, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather && w.PlaceKey.Length == 0, "Use a dot for decimals, for example 24.86");
+        AddText("Longitude (-180 to 180)", w => w.Longitude?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "", (w, s) => w.Longitude = ParseCoordinate(s), s => s.Length == 0 || ParseCoordinate(s) is not null, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather && w.PlaceKey.Length == 0, "Use a dot for decimals, for example 67.01");
+        AddText("Place name to show", w => w.PlaceName, (w, s) => w.PlaceName = s, null, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather && w.PlaceKey.Length == 0, "");
+        AddCheck("Temperature in Celsius (off = Fahrenheit)", w => w.Celsius, (w, v) => w.Celsius = v, enabled: w => w.Kind == WidgetKind.Weather);
+
+        // countdown
+        AddText("Event title", w => w.CountdownTitle, (w, s) => w.CountdownTitle = s, null, w => w.Kind == WidgetKind.Countdown, "");
+        AddText("Date and time (yyyy-MM-dd HH:mm)", w => w.CountdownTarget, (w, s) => w.CountdownTarget = s.Trim(), s => CountdownMath.TryParse(s, out _), w => w.Kind == WidgetKind.Countdown, "Write it like 2027-01-01 00:00 or 2027-01-01");
+
+        // quotes
+        AddCheck("Include the built-in quotes", w => w.UseBuiltInQuotes, (w, v) => w.UseBuiltInQuotes = v, enabled: w => w.Kind == WidgetKind.Quote);
+        AddText("Your own quotes (one per line, optional: text | author)", w => w.CustomQuotes, (w, s) => w.CustomQuotes = s, null, w => w.Kind == WidgetKind.Quote, "", multiline: true);
+        AddCombo("Change quote", new List<(string, int)> { ("Once a day", 0), ("Every minute", 1), ("Every 5 minutes", 5), ("Every 15 minutes", 15), ("Every 30 minutes", 30), ("Every hour", 60), ("Every 3 hours", 180) }, w => w.RotateMinutes, (w, v) => w.RotateMinutes = v, w => w.Kind == WidgetKind.Quote);
+    }
+
+    internal static double? ParseCoordinate(string text) =>
+        double.TryParse(text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) ? v : null;
+
+    private void AddText(string label, Func<WidgetConfig, string> get, Action<WidgetConfig, string> set, Func<string, bool>? valid, Func<WidgetConfig, bool> enabled, string hint, bool multiline = false)
+    {
+        var box = new TextBox();
+        if (multiline)
+        {
+            box.AcceptsReturn = true;
+            box.TextWrapping = TextWrapping.Wrap;
+            box.MinHeight = 80;
+            box.MaxHeight = 160;
+            box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        }
+
+        void Commit()
+        {
+            if (_loading) return;
+            string text = box.Text;
+            if (valid is not null && !valid(text))
+            {
+                box.BorderBrush = Brushes.IndianRed;
+                _status.Text = hint.Length > 0 ? hint : "That value is not valid.";
+                return;
+            }
+
+            box.ClearValue(Border.BorderBrushProperty);
+            _status.Text = "";
+            Apply(w => set(w, text), null);
+        }
+
+        box.LostFocus += (_, _) => Commit();
+        if (!multiline)
+        {
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) Commit();
+            };
+        }
+
+        _sync.Add(w =>
+        {
+            string current = get(w);
+            if (box.Text != current) box.Text = current;
+            box.ClearValue(Border.BorderBrushProperty);
+        });
+        AddRow(label, box, enabled);
     }
 
     private static Button MakeButton(string text, Action click)
@@ -330,10 +437,11 @@ internal sealed class WidgetStudioView : UserControl
         l.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _props.Children.Add(l);
         _props.Children.Add(control);
+        _labels[control] = l;
         _enable.Add((control, enabled ?? (_ => true)));
     }
 
-    private void AddSlider(string label, double min, double max, Func<WidgetConfig, double> get, Action<WidgetConfig, double> set, string format, string unit)
+    private void AddSlider(string label, double min, double max, Func<WidgetConfig, double> get, Action<WidgetConfig, double> set, string format, string unit, Func<WidgetConfig, bool>? enabled = null)
     {
         var slider = new Slider { Minimum = min, Maximum = max, SmallChange = (max - min) / 200, LargeChange = (max - min) / 20 };
         var value = new TextBlock { Width = 62, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -356,7 +464,7 @@ internal sealed class WidgetStudioView : UserControl
             slider.Value = Math.Clamp(get(w), min, max);
             value.Text = slider.Value.ToString(format, System.Globalization.CultureInfo.CurrentCulture) + unit;
         });
-        AddRow(label, grid, null);
+        AddRow(label, grid, enabled);
     }
 
     private void AddCombo<T>(string label, List<(string Text, T Value)> items, Func<WidgetConfig, T> get, Action<WidgetConfig, T> set, Func<WidgetConfig, bool>? enabled = null)
@@ -666,7 +774,15 @@ internal sealed class WidgetStudioView : UserControl
 
             foreach ((FrameworkElement control, Func<WidgetConfig, bool> enabled) in _enable)
             {
-                control.IsEnabled = w is not null && enabled(w);
+                bool on = w is not null && enabled(w);
+                control.IsEnabled = on;
+                control.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (_labels.TryGetValue(control, out TextBlock? label)) label.Visibility = control.Visibility;
+            }
+
+            foreach ((TextBlock header, Func<WidgetConfig, bool> visible) in _headers)
+            {
+                header.Visibility = w is not null && visible(w) ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         finally

@@ -7,7 +7,12 @@ internal static class LayoutOps
 {
     public static WidgetConfig AddWidget(WidgetLayout layout, WidgetKind kind, ClockStyle style)
     {
-        WidgetConfig w = ClockStyles.Create(kind, style);
+        return AddConfigured(layout, ClockStyles.Create(kind, style));
+    }
+
+    /// <summary>Adds an already built widget on top of the others.</summary>
+    public static WidgetConfig AddConfigured(WidgetLayout layout, WidgetConfig w)
+    {
         w.ZIndex = layout.Widgets.Count == 0 ? 1 : layout.Widgets.Max(x => x.ZIndex) + 1;
         layout.Widgets.Add(w);
         return w;
@@ -36,6 +41,18 @@ internal static class LayoutOps
         ClockStyles.ChangeStyle(w, w.Style);
         w.Use24Hour = fresh.Use24Hour;
         w.DateFormat = fresh.DateFormat;
+        w.Cities = new List<string>(fresh.Cities);
+        w.Compact = fresh.Compact;
+        w.PlaceKey = fresh.PlaceKey;
+        w.Latitude = fresh.Latitude;
+        w.Longitude = fresh.Longitude;
+        w.PlaceName = fresh.PlaceName;
+        w.Celsius = fresh.Celsius;
+        w.CountdownTitle = fresh.CountdownTitle;
+        w.CountdownTarget = fresh.CountdownTarget;
+        w.CustomQuotes = fresh.CustomQuotes;
+        w.UseBuiltInQuotes = fresh.UseBuiltInQuotes;
+        w.RotateMinutes = fresh.RotateMinutes;
         w.SetRect(LayoutMath.Clamp(pos));
     }
 

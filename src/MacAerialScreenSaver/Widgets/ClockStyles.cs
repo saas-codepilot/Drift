@@ -6,7 +6,9 @@ internal static class ClockStyles
     public static readonly ClockStyle[] All =
     {
         ClockStyle.Digital, ClockStyle.Minimal, ClockStyle.LargeTypography, ClockStyle.Analog,
-        ClockStyle.Flip, ClockStyle.Luxury, ClockStyle.Compact,
+        ClockStyle.Flip, ClockStyle.Luxury, ClockStyle.Compact, ClockStyle.Neon, ClockStyle.Terminal, ClockStyle.Typewriter,
+        ClockStyle.Handwritten, ClockStyle.Stacked, ClockStyle.Words, ClockStyle.Binary, ClockStyle.Tiles,
+        ClockStyle.AnalogMinimal, ClockStyle.AnalogRoman, ClockStyle.AnalogModern,
     };
 
     public static string Name(ClockStyle style) => style switch
@@ -15,10 +17,35 @@ internal static class ClockStyles
         ClockStyle.Analog => "Analog",
         ClockStyle.Flip => "Flip",
         ClockStyle.Luxury => "Elegant luxury",
+        ClockStyle.Neon => "Neon glow",
+        ClockStyle.Terminal => "Terminal",
+        ClockStyle.Typewriter => "Typewriter",
+        ClockStyle.Handwritten => "Handwritten",
+        ClockStyle.Stacked => "Stacked",
+        ClockStyle.Words => "Words",
+        ClockStyle.Binary => "Binary dots",
+        ClockStyle.Tiles => "Colour tiles",
+        ClockStyle.AnalogMinimal => "Minimal analog",
+        ClockStyle.AnalogRoman => "Roman analog",
+        ClockStyle.AnalogModern => "Modern analog",
         _ => style.ToString(),
     };
 
-    public static string Name(WidgetKind kind, ClockStyle style) => kind == WidgetKind.Date ? "Date" : Name(style);
+    public static string Name(WidgetKind kind, ClockStyle style) => kind switch
+    {
+        WidgetKind.Date => style == ClockStyle.Stacked ? "Date, big day" : "Date",
+        WidgetKind.WorldClock => "World clock",
+        WidgetKind.Countdown => "Countdown",
+        WidgetKind.Quote => "Quote",
+        WidgetKind.Sunrise => "Sunrise and sunset",
+        WidgetKind.SystemMonitor => "System monitor",
+        WidgetKind.Weather => "Weather",
+        WidgetKind.Calendar => "Month calendar",
+        _ => Name(style),
+    };
+
+    /// <summary>True for the analog faces (they scale with their rectangle).</summary>
+    public static bool IsAnalog(ClockStyle s) => s is ClockStyle.Analog or ClockStyle.AnalogMinimal or ClockStyle.AnalogRoman or ClockStyle.AnalogModern;
 
     /// <summary>A new widget with the style's font, size, colours and a sensible default size on a 16:9 screen.</summary>
     public static WidgetConfig Create(WidgetKind kind, ClockStyle style)
@@ -32,8 +59,18 @@ internal static class ClockStyles
             w.FontWeight = "Light";
             w.Style = style;
             w.SetRect(new RectF(0.04, 0.72, 0.30, 0.06));
+            if (style == ClockStyle.Stacked)
+            {
+                w.FontSize = 150;
+                w.FontWeight = "SemiBold";
+                w.Alignment = WidgetAlign.Center;
+                w.SetRect(new RectF(0.04, 0.58, 0.12, 0.26));
+            }
+
             return w;
         }
+
+        if (kind != WidgetKind.Clock) return CreateData(kind);
 
         switch (style)
         {
@@ -80,11 +117,144 @@ internal static class ClockStyles
                 w.ShowDate = true;
                 w.SetRect(new RectF(0.04, 0.90, 0.30, 0.05));
                 break;
+            case ClockStyle.Neon:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 100;
+                w.FontWeight = "Light";
+                w.TextColor = "#39F5FF";
+                w.LetterSpacing = 4;
+                w.SetRect(new RectF(0.04, 0.78, 0.34, 0.16));
+                break;
+            case ClockStyle.Terminal:
+                w.FontFamily = "Consolas";
+                w.FontSize = 80;
+                w.FontWeight = "Bold";
+                w.TextColor = "#7CFF7C";
+                w.ShowSeconds = true;
+                w.SetRect(new RectF(0.04, 0.80, 0.32, 0.12));
+                break;
+            case ClockStyle.Typewriter:
+                w.FontFamily = "Courier New";
+                w.FontSize = 80;
+                w.FontWeight = "Normal";
+                w.TextColor = "#F2E8CF";
+                w.ShowDate = true;
+                w.SetRect(new RectF(0.04, 0.76, 0.36, 0.17));
+                break;
+            case ClockStyle.Handwritten:
+                w.FontFamily = "Segoe Script";
+                w.FontSize = 90;
+                w.FontWeight = "Normal";
+                w.ShowDate = true;
+                w.SetRect(new RectF(0.04, 0.72, 0.34, 0.21));
+                break;
+            case ClockStyle.Stacked:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 170;
+                w.FontWeight = "Bold";
+                w.Alignment = WidgetAlign.Center;
+                w.SetRect(new RectF(0.04, 0.45, 0.14, 0.45));
+                break;
+            case ClockStyle.Words:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 54;
+                w.FontWeight = "Light";
+                w.SetRect(new RectF(0.04, 0.84, 0.40, 0.09));
+                break;
+            case ClockStyle.Binary:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 40;
+                w.FontWeight = "Normal";
+                w.ShowSeconds = true;
+                w.SetRect(new RectF(0.04, 0.68, 0.16, 0.24));
+                break;
+            case ClockStyle.Tiles:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 96;
+                w.FontWeight = "Bold";
+                w.Alignment = WidgetAlign.Center;
+                w.BackgroundColor = "#1F6F8B";
+                w.SetRect(new RectF(0.04, 0.70, 0.30, 0.20));
+                break;
+            case ClockStyle.AnalogMinimal:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 28;
+                w.FontWeight = "Light";
+                w.SetRect(new RectF(0.04, 0.62, 0.14, 0.25));
+                break;
+            case ClockStyle.AnalogRoman:
+                w.FontFamily = "Georgia";
+                w.FontSize = 28;
+                w.FontWeight = "Normal";
+                w.TextColor = "#E8D5A3";
+                w.ShowSeconds = true;
+                w.SetRect(new RectF(0.04, 0.60, 0.15, 0.27));
+                break;
+            case ClockStyle.AnalogModern:
+                w.FontFamily = "Segoe UI";
+                w.FontSize = 28;
+                w.FontWeight = "SemiBold";
+                w.ShowSeconds = true;
+                w.BackgroundColor = "#FF5A4F";
+                w.SetRect(new RectF(0.04, 0.60, 0.15, 0.27));
+                break;
             default: // LargeTypography
                 w.FontFamily = "Segoe UI Light";
                 w.FontSize = 140;
                 w.FontWeight = "Light";
                 w.SetRect(new RectF(0.04, 0.78, 0.34, 0.18));
+                break;
+        }
+
+        return w;
+    }
+
+    /// <summary>Starting values for the widgets that show data (world clock, countdown, quote, sunrise, system monitor, weather, calendar).</summary>
+    private static WidgetConfig CreateData(WidgetKind kind)
+    {
+        var w = new WidgetConfig { Kind = kind, Style = ClockStyle.Minimal, Alignment = WidgetAlign.Left, FontFamily = "Segoe UI", FontWeight = "Light", Background = WidgetBackground.Glass };
+        City? local = WorldCities.GuessLocal();
+        switch (kind)
+        {
+            case WidgetKind.WorldClock:
+                w.FontSize = 34;
+                w.Cities = new[] { local?.Key, "london", "newyork", "tokyo" }.Where(k => k is not null).Select(k => k!).Distinct().Take(4).ToList();
+                w.SetRect(new RectF(0.04, 0.50, 0.20, 0.20));
+                break;
+            case WidgetKind.Countdown:
+                w.FontSize = 48;
+                w.CountdownTitle = "New Year";
+                w.CountdownTarget = new DateTime(DateTime.Now.Year + 1, 1, 1).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                w.SetRect(new RectF(0.04, 0.50, 0.24, 0.16));
+                break;
+            case WidgetKind.Quote:
+                w.FontFamily = "Georgia";
+                w.FontSize = 36;
+                w.FontWeight = "Normal";
+                w.Italic = true;
+                w.SetRect(new RectF(0.04, 0.38, 0.40, 0.18));
+                break;
+            case WidgetKind.Sunrise:
+                w.FontSize = 30;
+                w.PlaceKey = local?.Key ?? "";
+                w.SetRect(new RectF(0.04, 0.34, 0.22, 0.20));
+                break;
+            case WidgetKind.SystemMonitor:
+                w.FontFamily = "Consolas";
+                w.FontSize = 26;
+                w.FontWeight = "Normal";
+                w.SetRect(new RectF(0.78, 0.05, 0.18, 0.22));
+                break;
+            case WidgetKind.Weather:
+                w.FontSize = 54;
+                w.PlaceKey = local?.Key ?? "";
+                w.SetRect(new RectF(0.78, 0.05, 0.18, 0.18));
+                break;
+            default: // Calendar
+                w.FontSize = 24;
+                w.FontWeight = "Normal";
+                w.Alignment = WidgetAlign.Center;
+                w.SetRect(new RectF(0.78, 0.30, 0.18, 0.32));
                 break;
         }
 

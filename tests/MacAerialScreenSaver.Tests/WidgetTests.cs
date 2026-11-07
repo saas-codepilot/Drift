@@ -574,7 +574,7 @@ public sealed class WidgetRenderingTests
                 v.Update(Moment);
                 v.Element.Measure(new Size(800, 400));
                 Assert.True(v.Element.DesiredSize.Width > 0 && v.Element.DesiredSize.Height > 0, style + " has no size");
-                if (style != ClockStyle.Analog)
+                if (!ClockStyles.IsAnalog(style) && style != ClockStyle.Words && style != ClockStyle.Binary)
                 {
                     string text = AllText(v.Element);
                     Assert.Contains("14", text);
@@ -831,15 +831,17 @@ public sealed class WidgetTrayAndStageTests
     }
 
     [Fact]
-    public void Presets_CoverEveryClockStyleAndTheDate_WithTheDefaultShapeFromTheRealPreset()
+    public void Presets_CoverEveryClockStyleAndEveryWidgetKind_WithTheDefaultShapeFromTheRealPreset()
     {
-        Assert.Equal(ClockStyles.All.Length + 1, WidgetPreset.All.Count);
         foreach (ClockStyle s in ClockStyles.All) Assert.Contains(WidgetPreset.All, p => p.Kind == WidgetKind.Clock && p.Style == s);
-        Assert.Contains(WidgetPreset.All, p => p.Kind == WidgetKind.Date);
+        foreach (WidgetKind k in Enum.GetValues<WidgetKind>().Where(k => k != WidgetKind.Clock)) Assert.Contains(WidgetPreset.All, p => p.Kind == k);
+        Assert.True(WidgetPreset.All.Count >= 28);
+        Assert.Equal(WidgetPreset.All.Count, WidgetPreset.All.Select(p => p.Name).Distinct().Count());
         foreach (WidgetPreset p in WidgetPreset.All)
         {
-            RectF expected = ClockStyles.Create(p.Kind, p.Style).Rect;
-            Assert.Equal(expected, p.DefaultRect);
+            WidgetConfig made = p.Create();
+            Assert.Equal(made.Rect, p.DefaultRect);
+            Assert.Equal(p.Kind, made.Kind);
             Assert.Contains("%", p.Shape);
             Assert.True(p.DefaultRect.W > 0 && p.DefaultRect.H > 0);
         }

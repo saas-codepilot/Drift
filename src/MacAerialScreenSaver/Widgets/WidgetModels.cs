@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 namespace MacAerialScreenSaver.Widgets;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-internal enum WidgetKind { Clock, Date }
+internal enum WidgetKind { Clock, Date, WorldClock, Countdown, Quote, Sunrise, SystemMonitor, Weather, Calendar }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-internal enum ClockStyle { Digital, Minimal, LargeTypography, Analog, Flip, Luxury, Compact }
+internal enum ClockStyle { Digital, Minimal, LargeTypography, Analog, Flip, Luxury, Compact, Neon, Terminal, Typewriter, Handwritten, Stacked, Words, Binary, Tiles, AnalogMinimal, AnalogRoman, AnalogModern }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 internal enum WidgetAnchor { Custom, TopLeft, TopCenter, TopRight, Center, BottomLeft, BottomCenter, BottomRight }
@@ -61,9 +61,41 @@ internal sealed class WidgetConfig
     /// <summary>Fade the widget in when the screen saver starts.</summary>
     public bool Animation { get; set; } = true;
 
+    // ---- settings of the data widgets (ignored by the others) ----
+
+    /// <summary>World clock: keys from <see cref="WorldCities"/>.</summary>
+    public List<string> Cities { get; set; } = new() { "london", "newyork", "tokyo" };
+
+    /// <summary>World clock: one line per city (compact) or a bigger two-line card per city.</summary>
+    public bool Compact { get; set; } = true;
+
+    /// <summary>Sunrise and weather: a key from <see cref="WorldCities"/>, or empty to use <see cref="Latitude"/> and <see cref="Longitude"/>.</summary>
+    public string PlaceKey { get; set; } = "";
+
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string PlaceName { get; set; } = "";
+
+    /// <summary>Weather: show degrees Celsius (otherwise Fahrenheit).</summary>
+    public bool Celsius { get; set; } = true;
+
+    /// <summary>Countdown: the title and the target as "yyyy-MM-dd HH:mm" or "yyyy-MM-dd".</summary>
+    public string CountdownTitle { get; set; } = "";
+    public string CountdownTarget { get; set; } = "";
+
+    /// <summary>Quotes: the user's own, one per line ("text | author"), whether to add the built-in set, and minutes between changes (0 = once a day).</summary>
+    public string CustomQuotes { get; set; } = "";
+    public bool UseBuiltInQuotes { get; set; } = true;
+    public int RotateMinutes { get; set; } = 30;
+
     public static string NewId() => Guid.NewGuid().ToString("N")[..8];
 
-    public WidgetConfig Clone() => (WidgetConfig)MemberwiseClone();
+    public WidgetConfig Clone()
+    {
+        var copy = (WidgetConfig)MemberwiseClone();
+        copy.Cities = new List<string>(Cities);
+        return copy;
+    }
 
     [JsonIgnore]
     public RectF Rect => new(X, Y, W, H);
@@ -91,6 +123,15 @@ internal sealed class WidgetConfig
         BorderThickness = Fix(BorderThickness, 0, 12, 0);
         CornerRadius = Fix(CornerRadius, 0, 200, 0);
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? "Segoe UI" : FontFamily;
+        Cities = (Cities ?? new List<string>()).Where(k => WorldCities.Find(k) is not null).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        PlaceKey ??= "";
+        PlaceName ??= "";
+        CountdownTitle ??= "";
+        CountdownTarget ??= "";
+        CustomQuotes ??= "";
+        RotateMinutes = Math.Clamp(RotateMinutes, 0, 1440);
+        if (Latitude is { } la && (double.IsNaN(la) || la < -90 || la > 90)) Latitude = null;
+        if (Longitude is { } lo && (double.IsNaN(lo) || lo < -180 || lo > 180)) Longitude = null;
         if (!ClockFormatter.DateFormats.ContainsKey(DateFormat ?? "")) DateFormat = "Long";
         if (Array.IndexOf(FontWeights, FontWeight) < 0) FontWeight = "Normal";
         TextColor = ColorText.OrDefault(TextColor, "#FFFFFF");
