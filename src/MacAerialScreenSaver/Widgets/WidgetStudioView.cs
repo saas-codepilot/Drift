@@ -135,10 +135,25 @@ internal sealed class WidgetStudioView : UserControl
         var tray = new WidgetTray();
         tray.Chosen += (preset, customize) =>
         {
-            Edit(null, () => _selectedId = LayoutOps.AddConfigured(CurrentLayout, preset.Create()).Id);
+            WidgetConfig created = preset.Create();
+            WidgetThemes.Apply(created, _s.DefaultTheme);
+            Edit(null, () => _selectedId = LayoutOps.AddConfigured(CurrentLayout, created).Id);
             if (customize) Dispatcher.BeginInvoke(new Action(() => _selectedHeader?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
         };
-        var top = new StackPanel { Children = { toolbar, trayLabel, tray } };
+        var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        themeRow.Children.Add(new TextBlock { Text = "Theme for new widgets", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var themeBox = new ComboBox { Width = 180 };
+        foreach (WidgetTheme th in WidgetThemes.All) themeBox.Items.Add(new ComboBoxItem { Content = th.Name, Tag = th.Id, ToolTip = th.Description });
+        themeBox.SelectedItem = themeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _s.DefaultTheme) ?? themeBox.Items[0];
+        tray.SetTheme(_s.DefaultTheme);
+        themeBox.SelectionChanged += (_, _) =>
+        {
+            if (themeBox.SelectedItem is not ComboBoxItem { Tag: string id } || id == _s.DefaultTheme) return;
+            Edit(null, () => _s.DefaultTheme = id);
+            tray.SetTheme(id);
+        };
+        themeRow.Children.Add(themeBox);
+        var top = new StackPanel { Children = { toolbar, themeRow, trayLabel, tray } };
         Grid.SetRow(top, 1);
         left.Children.Add(top);
 
@@ -293,6 +308,24 @@ internal sealed class WidgetStudioView : UserControl
         AddCombo("Date format", ClockFormatter.DateFormats.Select(kv => (kv.Key + "  -  " + now.ToString(kv.Value, System.Globalization.CultureInfo.CurrentCulture), kv.Key)).ToList(), w => w.DateFormat, (w, v) => w.DateFormat = v, w => w.Kind is WidgetKind.Clock or WidgetKind.Date);
 
         BuildDataSettings();
+
+        Header("Theme and glass");
+        var themeItems = new List<(string Text, string Value)> { ("Custom (no theme)", "") };
+        themeItems.AddRange(WidgetThemes.All.Select(th => (th.Name, th.Id)));
+        AddCombo("Theme", themeItems, w => w.Theme, (w, v) => WidgetThemes.Apply(w, v));
+        _props.Children.Add(MakeButton("Apply this widget's theme to every widget in this layout", () =>
+        {
+            if (Selected is not { } cur || cur.Theme.Length == 0) return;
+            string id = cur.Theme;
+            Edit(null, () =>
+            {
+                foreach (WidgetConfig x in CurrentLayout.Widgets) WidgetThemes.Apply(x, id);
+            });
+        }));
+        AddSlider("Glass intensity", 0, 100, w => w.GlassIntensity * 100, (w, v) => w.GlassIntensity = v / 100, "0", "%", w => w.Background == WidgetBackground.Glass);
+        AddSlider("Glow", 0, 100, w => w.Glow * 100, (w, v) => w.Glow = v / 100, "0", "%");
+        AddColor("Accent colour (glow)", w => w.AccentColor, (w, v) => w.AccentColor = v);
+        AddSlider("Padding (0 = automatic)", 0, 80, w => w.PaddingPx, (w, v) => w.PaddingPx = v, "0", " px");
 
         Header("Background and border");
         AddCombo("Background", new[] { WidgetBackground.Transparent, WidgetBackground.Solid, WidgetBackground.Glass }.Select(b => (b.ToString(), b)).ToList(), w => w.Background, (w, v) => w.Background = v);

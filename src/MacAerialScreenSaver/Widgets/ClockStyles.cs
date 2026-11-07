@@ -280,6 +280,7 @@ internal static class ClockStyles
         w.DateFormat = dateFormat;
         w.Anchor = anchor;
         w.SetRect(rect);
+        if (w.Theme.Length > 0) WidgetThemes.Apply(w, w.Theme); // keep the theme look when only the clock style changes
     }
 
     private static void CopyLook(WidgetConfig from, WidgetConfig to)

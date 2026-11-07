@@ -18,6 +18,8 @@ internal sealed partial class WidgetVisual
     private readonly double _scale;
     private readonly Border _root = new();
     private Action<DateTime> _update = _ => { };
+    private double _pad;
+    private bool _glass;
 
     public WidgetVisual(WidgetConfig config, double scale)
     {
@@ -62,14 +64,51 @@ internal sealed partial class WidgetVisual
         }
 
         bool grows = analog;
-        _root.Child = new Viewbox
+        if (_cfg.Glow > 0.01)
         {
+            _root.Effect = new DropShadowEffect { BlurRadius = (10 + 34 * _cfg.Glow) * _scale, ShadowDepth = 0, Opacity = 0.25 + 0.55 * _cfg.Glow, Color = ColorOf(_cfg.AccentColor) };
+        }
+
+        var box = new Viewbox
+        {
+            Margin = new Thickness(_pad),
             Stretch = Stretch.Uniform,
             StretchDirection = grows ? StretchDirection.Both : StretchDirection.DownOnly,
             HorizontalAlignment = grows ? HorizontalAlignment.Center : Horizontal(_cfg.Alignment),
             VerticalAlignment = VerticalAlignment.Center,
             Child = content,
         };
+        if (_glass)
+        {
+            var stack = new Grid();
+            foreach (UIElement layer in GlassLayers()) stack.Children.Add(layer);
+            stack.Children.Add(box);
+            _root.Child = stack;
+        }
+        else
+        {
+            _root.Child = box;
+        }
+    }
+
+    /// <summary>The frosted-glass layers: a dark tint (keeps text readable on bright video), a light frost, and a soft sheen on the top half.</summary>
+    private UIElement[] GlassLayers()
+    {
+        double g = Math.Clamp(_cfg.GlassIntensity, 0, 1);
+        static byte A(double v) => (byte)Math.Clamp(v, 0, 255);
+        CornerRadius cr = _root.CornerRadius;
+        var under = new Border { CornerRadius = cr, IsHitTestVisible = false, Background = new SolidColorBrush(Color.FromArgb(A(34 + 70 * g), 8, 12, 24)) };
+        var frostStops = new GradientStopCollection { new GradientStop(Color.FromArgb(A(20 + 90 * g), 255, 255, 255), 0), new GradientStop(Color.FromArgb(A(6 + 34 * g), 255, 255, 255), 1) };
+        var frost = new Border { CornerRadius = cr, IsHitTestVisible = false, Background = new LinearGradientBrush(frostStops) { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) } };
+        var sheenStops = new GradientStopCollection
+        {
+            new GradientStop(Color.FromArgb(A(10 + 60 * g), 255, 255, 255), 0),
+            new GradientStop(Color.FromArgb(A(2 + 10 * g), 255, 255, 255), 0.5),
+            new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.5001),
+            new GradientStop(Color.FromArgb(0, 255, 255, 255), 1),
+        };
+        var sheen = new Border { CornerRadius = cr, IsHitTestVisible = false, Background = new LinearGradientBrush(sheenStops) { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) } };
+        return new UIElement[] { under, frost, sheen };
     }
 
     public WidgetConfig Config => _cfg;
@@ -358,9 +397,9 @@ internal sealed partial class WidgetVisual
                 pad = 14;
                 break;
             case WidgetBackground.Glass:
-                // A frosted-glass look: translucent light gradient with a bright edge. (WPF cannot blur the video behind a window.)
-                _root.Background = new LinearGradientBrush(Color.FromArgb(0x44, 255, 255, 255), Color.FromArgb(0x16, 255, 255, 255), 90);
-                pad = 14;
+                // A frosted-glass look built from layers (see GlassLayers). WPF cannot blur the video behind a window, so this is tint, frost and sheen, not a real blur.
+                _glass = true;
+                pad = 16;
                 break;
         }
 
@@ -369,7 +408,9 @@ internal sealed partial class WidgetVisual
         if (_cfg.Background == WidgetBackground.Glass && border <= 0)
         {
             border = 1;
-            borderBrush = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255));
+            double gi = Math.Clamp(_cfg.GlassIntensity, 0, 1);
+            var edge = new GradientStopCollection { new GradientStop(Color.FromArgb((byte)(80 + 110 * gi), 255, 255, 255), 0), new GradientStop(Color.FromArgb((byte)(24 + 40 * gi), 255, 255, 255), 1) };
+            borderBrush = new LinearGradientBrush(edge) { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
         }
 
         if (border > 0)
@@ -379,7 +420,7 @@ internal sealed partial class WidgetVisual
             pad = Math.Max(pad, 10);
         }
 
-        _root.Padding = new Thickness(pad * _scale);
+        _pad = (_cfg.PaddingPx > 0 ? _cfg.PaddingPx : pad) * _scale;
     }
 
     private TextBlock Text(double sizeFactor, FontWeight? weight = null)

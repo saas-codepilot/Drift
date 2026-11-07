@@ -78,16 +78,31 @@ internal sealed class WidgetTray : Border
 
     public event Action<WidgetPreset, bool>? Chosen;
 
+    private readonly WrapPanel _strip = new() { Orientation = Orientation.Horizontal };
+    private string _theme = "";
+
+    /// <summary>Shows every card with the given theme (empty = the plain preset look).</summary>
+    public void SetTheme(string theme)
+    {
+        _theme = theme ?? "";
+        Fill();
+    }
+
+    private void Fill()
+    {
+        _strip.Children.Clear();
+        foreach (WidgetPreset preset in WidgetPreset.All) _strip.Children.Add(Card(preset));
+    }
+
     public WidgetTray()
     {
-        var strip = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (WidgetPreset preset in WidgetPreset.All) strip.Children.Add(Card(preset));
+        Fill();
         Child = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 250,
-            Content = strip,
+            Content = _strip,
         };
     }
 
@@ -95,6 +110,7 @@ internal sealed class WidgetTray : Border
     {
         // The widget is drawn at its natural size (a 1920 x 1080 screen at full scale) and the Viewbox shrinks it to fit the chip.
         WidgetConfig w = p.Create();
+        if (_theme.Length > 0) WidgetThemes.Apply(w, _theme);
         RectF r = w.Rect;
         w.SetRect(new RectF(0, 0, r.W, r.H));
         double pxW = Math.Max(10, r.W * 1920), pxH = Math.Max(10, r.H * 1080);

@@ -61,6 +61,20 @@ internal sealed class WidgetConfig
     /// <summary>Fade the widget in when the screen saver starts.</summary>
     public bool Animation { get; set; } = true;
 
+    /// <summary>Name of the theme this widget's look came from (empty = custom). A label only; the real values are the fields below and above.</summary>
+    public string Theme { get; set; } = "";
+
+    /// <summary>How strong the frosted-glass effect is, 0 to 1 (used when the background is Glass).</summary>
+    public double GlassIntensity { get; set; } = 0.6;
+
+    /// <summary>Soft glow around the widget in the accent colour, 0 (off) to 1.</summary>
+    public double Glow { get; set; }
+
+    public string AccentColor { get; set; } = "#7FD1FF";
+
+    /// <summary>Space between the edge and the content in pixels on a 1080p screen. 0 means automatic.</summary>
+    public double PaddingPx { get; set; }
+
     // ---- settings of the data widgets (ignored by the others) ----
 
     /// <summary>World clock: keys from <see cref="WorldCities"/>.</summary>
@@ -122,6 +136,11 @@ internal sealed class WidgetConfig
         BackgroundOpacity = Fix(BackgroundOpacity, 0.0, 1.0, 0.4);
         BorderThickness = Fix(BorderThickness, 0, 12, 0);
         CornerRadius = Fix(CornerRadius, 0, 200, 0);
+        GlassIntensity = Fix(GlassIntensity, 0, 1, 0.6);
+        Glow = Fix(Glow, 0, 1, 0);
+        PaddingPx = Fix(PaddingPx, 0, 120, 0);
+        Theme = WidgetThemes.Find(Theme)?.Id ?? "";
+        AccentColor = ColorText.OrDefault(AccentColor, "#7FD1FF");
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? "Segoe UI" : FontFamily;
         Cities = (Cities ?? new List<string>()).Where(k => WorldCities.Find(k) is not null).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
         PlaceKey ??= "";
@@ -171,6 +190,9 @@ internal sealed class WidgetSettings
     public bool CleanMode { get; set; } = true;
 
     public string ActiveLayoutId { get; set; } = "";
+
+    /// <summary>The theme given to widgets added from the gallery. Existing widgets are never changed by it.</summary>
+    public string DefaultTheme { get; set; } = WidgetThemes.DefaultId;
     public List<WidgetLayout> Layouts { get; set; } = new();
 
     /// <summary>Monitor key (see <see cref="MonitorKeys"/>) to layout id. Monitors that are not listed use the active layout.</summary>
@@ -221,6 +243,7 @@ internal sealed class WidgetSettings
     {
         Layouts ??= new List<WidgetLayout>();
         MonitorLayouts ??= new Dictionary<string, string>();
+        DefaultTheme = WidgetThemes.Find(DefaultTheme)?.Id ?? WidgetThemes.DefaultId;
         if (Version < 1) Version = 1; // future migrations go here, one step per version
 
         var seen = new HashSet<string>();
