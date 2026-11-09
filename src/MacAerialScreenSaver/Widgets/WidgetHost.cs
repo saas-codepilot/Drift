@@ -18,6 +18,12 @@ internal sealed class WidgetHost : Canvas
     private double _offsetX;
     private double _offsetY;
 
+    /// <summary>When true the host has no timer of its own and its owner calls <see cref="TickNow"/> (the gallery shares one timer between many cards).</summary>
+    public bool ManualTicks { get; set; }
+
+    /// <summary>Updates every widget for the current time.</summary>
+    public void TickNow() => Tick();
+
     public WidgetHost()
     {
         ClipToBounds = false;
@@ -25,7 +31,7 @@ internal sealed class WidgetHost : Canvas
         Loaded += (_, _) =>
         {
             Tick();
-            _timer.Start();
+            if (!ManualTicks) _timer.Start();
         };
         Unloaded += (_, _) => _timer.Stop();
     }

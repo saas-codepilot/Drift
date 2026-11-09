@@ -53,7 +53,12 @@ internal static class LayoutOps
         w.CustomQuotes = fresh.CustomQuotes;
         w.UseBuiltInQuotes = fresh.UseBuiltInQuotes;
         w.RotateMinutes = fresh.RotateMinutes;
+        w.CustomCities = new List<string>();
+        w.HiddenParts = new List<string>();
+        w.RefreshMinutes = fresh.RefreshMinutes;
+        w.FocusMinutes = fresh.FocusMinutes;
         w.SetRect(LayoutMath.Clamp(pos));
+        ClockStyles.ApplyVariant(w, w.Variant);
     }
 
     public static void SetAnchor(WidgetConfig w, WidgetAnchor anchor)

@@ -40,6 +40,9 @@ internal sealed partial class WidgetVisual
             WidgetKind.SystemMonitor => BuildSystemMonitor(),
             WidgetKind.Weather => BuildWeather(),
             WidgetKind.Calendar => BuildCalendar(),
+            WidgetKind.Music => BuildMusic(),
+            WidgetKind.Stopwatch => BuildStopwatch(),
+            WidgetKind.FocusTimer => BuildFocusTimer(),
             _ => _cfg.Style switch
             {
                 ClockStyle.Analog or ClockStyle.AnalogMinimal or ClockStyle.AnalogRoman or ClockStyle.AnalogModern => BuildAnalog(),

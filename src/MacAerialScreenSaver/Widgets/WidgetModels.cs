@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MacAerialScreenSaver.Widgets;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-internal enum WidgetKind { Clock, Date, WorldClock, Countdown, Quote, Sunrise, SystemMonitor, Weather, Calendar }
+internal enum WidgetKind { Clock, Date, WorldClock, Countdown, Quote, Sunrise, SystemMonitor, Weather, Calendar, Music, Stopwatch, FocusTimer }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 internal enum ClockStyle { Digital, Minimal, LargeTypography, Analog, Flip, Luxury, Compact, Neon, Terminal, Typewriter, Handwritten, Stacked, Words, Binary, Tiles, AnalogMinimal, AnalogRoman, AnalogModern }
@@ -102,12 +102,43 @@ internal sealed class WidgetConfig
     public bool UseBuiltInQuotes { get; set; } = true;
     public int RotateMinutes { get; set; } = 30;
 
+    // ---- layout variant, extra data settings (added in settings version 2; older files simply use the defaults) ----
+
+    /// <summary>The layout variant of a data widget (a key of <see cref="WidgetVariants"/>). Empty means the first variant of its kind.</summary>
+    public string Variant { get; set; } = "";
+
+    /// <summary>World clock: extra cities, one per line as "Name | Time zone id" (for example "Reykjavik | Atlantic/Reykjavik").</summary>
+    public List<string> CustomCities { get; set; } = new();
+
+    /// <summary>Parts of a widget the user switched off (keys such as "art", "progress", "humidity"; see <see cref="WidgetVariants.Parts"/>).</summary>
+    public List<string> HiddenParts { get; set; } = new();
+
+    /// <summary>Calendar: a .ics file on this PC or an https (or webcal) link to an iCalendar feed. Empty means no calendar is connected.</summary>
+    public string CalendarSource { get; set; } = "";
+
+    /// <summary>Weather and calendar: minutes between refreshes (5 to 240).</summary>
+    public int RefreshMinutes { get; set; } = 20;
+
+    /// <summary>Focus timer length in minutes.</summary>
+    public int FocusMinutes { get; set; } = 25;
+
+    /// <summary>Stopwatch and focus timer: when it was last started (UTC), or null when paused, plus the time collected before that.</summary>
+    public DateTime? TimerStartedUtc { get; set; }
+    public double TimerElapsedSeconds { get; set; }
+
+    /// <summary>Countdown: for an anniversary, repeat every year.</summary>
+    public bool RepeatYearly { get; set; }
+
+    public bool IsHidden(string part) => HiddenParts.Contains(part, StringComparer.OrdinalIgnoreCase);
+
     public static string NewId() => Guid.NewGuid().ToString("N")[..8];
 
     public WidgetConfig Clone()
     {
         var copy = (WidgetConfig)MemberwiseClone();
         copy.Cities = new List<string>(Cities);
+        copy.CustomCities = new List<string>(CustomCities ?? new List<string>());
+        copy.HiddenParts = new List<string>(HiddenParts ?? new List<string>());
         return copy;
     }
 
@@ -143,6 +174,15 @@ internal sealed class WidgetConfig
         AccentColor = ColorText.OrDefault(AccentColor, "#7FD1FF");
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? "Segoe UI" : FontFamily;
         Cities = (Cities ?? new List<string>()).Where(k => WorldCities.Find(k) is not null).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        // Files from before layout variants: a world clock that was not compact was the "cards" layout.
+        if (Kind == WidgetKind.WorldClock && string.IsNullOrEmpty(Variant)) Variant = Compact ? "list" : "cards";
+        Variant = WidgetVariants.Normalize(Kind, Variant);
+        CustomCities = (CustomCities ?? new List<string>()).Where(c => WorldClockMath.TryParseCustom(c, out _)).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        HiddenParts = (HiddenParts ?? new List<string>()).Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim().ToLowerInvariant()).Distinct().Take(20).ToList();
+        CalendarSource = (CalendarSource ?? "").Trim();
+        RefreshMinutes = Math.Clamp(RefreshMinutes, 5, 240);
+        FocusMinutes = Math.Clamp(FocusMinutes, 1, 600);
+        if (double.IsNaN(TimerElapsedSeconds) || TimerElapsedSeconds < 0) TimerElapsedSeconds = 0;
         PlaceKey ??= "";
         PlaceName ??= "";
         CountdownTitle ??= "";
@@ -182,7 +222,7 @@ internal sealed class WidgetLayout
 /// <summary>Everything the widget system saves: layouts, which layout each monitor uses, and Clean Mode. Stored in widgets.json.</summary>
 internal sealed class WidgetSettings
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -194,6 +234,10 @@ internal sealed class WidgetSettings
     /// <summary>The theme given to widgets added from the gallery. Existing widgets are never changed by it.</summary>
     public string DefaultTheme { get; set; } = WidgetThemes.DefaultId;
     public List<WidgetLayout> Layouts { get; set; } = new();
+
+    /// <summary>Gallery entries the user starred and the ones added most recently (preset keys, see <see cref="WidgetPreset.Key"/>).</summary>
+    public List<string> Favourites { get; set; } = new();
+    public List<string> Recent { get; set; } = new();
 
     /// <summary>Monitor key (see <see cref="MonitorKeys"/>) to layout id. Monitors that are not listed use the active layout.</summary>
     public Dictionary<string, string> MonitorLayouts { get; set; } = new();
@@ -244,7 +288,13 @@ internal sealed class WidgetSettings
         Layouts ??= new List<WidgetLayout>();
         MonitorLayouts ??= new Dictionary<string, string>();
         DefaultTheme = WidgetThemes.Find(DefaultTheme)?.Id ?? WidgetThemes.DefaultId;
-        if (Version < 1) Version = 1; // future migrations go here, one step per version
+        Favourites = (Favourites ?? new List<string>()).Distinct().Take(100).ToList();
+        Recent = (Recent ?? new List<string>()).Distinct().Take(8).ToList();
+
+        // Migrations, one step per version. Version 1 files have no variants, custom cities or timer state; those fields take
+        // their defaults when the file is read, so version 2 only needs the version number raised. No layout or widget is touched.
+        if (Version < 1) Version = 1;
+        if (Version < 2) Version = 2;
 
         var seen = new HashSet<string>();
         foreach (WidgetLayout layout in Layouts)

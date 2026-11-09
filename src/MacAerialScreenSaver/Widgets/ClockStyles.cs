@@ -40,7 +40,10 @@ internal static class ClockStyles
         WidgetKind.Sunrise => "Sunrise and sunset",
         WidgetKind.SystemMonitor => "System monitor",
         WidgetKind.Weather => "Weather",
-        WidgetKind.Calendar => "Month calendar",
+        WidgetKind.Calendar => "Calendar",
+        WidgetKind.Music => "Music",
+        WidgetKind.Stopwatch => "Stopwatch",
+        WidgetKind.FocusTimer => "Focus timer",
         _ => Name(style),
     };
 
@@ -250,15 +253,74 @@ internal static class ClockStyles
                 w.PlaceKey = local?.Key ?? "";
                 w.SetRect(new RectF(0.78, 0.05, 0.18, 0.18));
                 break;
+            case WidgetKind.Music:
+                w.FontSize = 40;
+                w.FontWeight = "Normal";
+                w.SetRect(new RectF(0.04, 0.60, 0.13, 0.32));
+                break;
+            case WidgetKind.Stopwatch:
+                w.FontSize = 90;
+                w.SetRect(new RectF(0.04, 0.40, 0.18, 0.16));
+                break;
+            case WidgetKind.FocusTimer:
+                w.FontSize = 50;
+                w.SetRect(new RectF(0.04, 0.40, 0.10, 0.24));
+                break;
             default: // Calendar
                 w.FontSize = 24;
                 w.FontWeight = "Normal";
                 w.Alignment = WidgetAlign.Center;
-                w.SetRect(new RectF(0.78, 0.30, 0.18, 0.32));
+                w.SetRect(new RectF(0.78, 0.30, 0.20, 0.42));
                 break;
         }
 
+        w.Variant = WidgetVariants.Normalize(kind, "");
         return w;
+    }
+
+    /// <summary>The size a layout variant is designed for: width and height as screen fractions and the base font size. Null for kinds without variants.</summary>
+    public static (double W, double H, double FontSize)? VariantLayout(WidgetKind kind, string variant) => (kind, variant) switch
+    {
+        (WidgetKind.Weather, "standard") => (0.18, 0.20, 54),
+        (WidgetKind.Weather, "compact") => (0.16, 0.10, 44),
+        (WidgetKind.Weather, "expanded") => (0.24, 0.46, 40),
+        (WidgetKind.Weather, "tiles") => (0.30, 0.26, 40),
+        (WidgetKind.Calendar, "month") => (0.20, 0.42, 24),
+        (WidgetKind.Calendar, "week") => (0.26, 0.22, 26),
+        (WidgetKind.Calendar, "agenda") => (0.22, 0.36, 34),
+        (WidgetKind.Calendar, "next") => (0.26, 0.18, 40),
+        (WidgetKind.Music, "card") => (0.13, 0.32, 40),
+        (WidgetKind.Music, "compact") => (0.17, 0.10, 40),
+        (WidgetKind.Music, "minimal") => (0.20, 0.12, 40),
+        (WidgetKind.WorldClock, "list") => (0.22, 0.22, 34),
+        (WidgetKind.WorldClock, "cards") => (0.26, 0.30, 34),
+        (WidgetKind.WorldClock, "timeline") => (0.26, 0.28, 30),
+        (WidgetKind.SystemMonitor, "detailed") => (0.22, 0.24, 26),
+        (WidgetKind.SystemMonitor, "compact") => (0.30, 0.12, 30),
+        (WidgetKind.SystemMonitor, "graph") => (0.20, 0.36, 30),
+        (WidgetKind.Sunrise, "standard") => (0.22, 0.28, 30),
+        (WidgetKind.Sunrise, "arc") => (0.20, 0.24, 30),
+        (WidgetKind.Sunrise, "minimal") => (0.16, 0.14, 50),
+        (WidgetKind.Countdown, "standard") => (0.24, 0.16, 48),
+        (WidgetKind.Countdown, "days") => (0.20, 0.20, 48),
+        (WidgetKind.Countdown, "anniversary") => (0.24, 0.18, 48),
+        (WidgetKind.Quote, "standard") => (0.40, 0.18, 36),
+        (WidgetKind.Quote, "large") => (0.36, 0.26, 36),
+        (WidgetKind.Stopwatch, "digital") => (0.18, 0.16, 90),
+        (WidgetKind.Stopwatch, "minimal") => (0.16, 0.12, 90),
+        (WidgetKind.FocusTimer, "ring") => (0.10, 0.24, 50),
+        (WidgetKind.FocusTimer, "digital") => (0.18, 0.16, 50),
+        _ => null,
+    };
+
+    /// <summary>Switches a widget to another layout variant: its size and font size become the ones the variant is designed for. Position, theme, colours and data settings are kept.</summary>
+    public static void ApplyVariant(WidgetConfig w, string variant)
+    {
+        w.Variant = WidgetVariants.Normalize(w.Kind, variant);
+        if (VariantLayout(w.Kind, w.Variant) is not { } v) return;
+        w.FontSize = v.FontSize;
+        w.SetRect(LayoutMath.Clamp(new RectF(w.X, w.Y, v.W, v.H)));
+        if (w.Kind == WidgetKind.WorldClock) w.Compact = w.Variant == "list";
     }
 
     /// <summary>Switches an existing widget to another style, replacing its look but keeping position, size, visibility and layering.</summary>

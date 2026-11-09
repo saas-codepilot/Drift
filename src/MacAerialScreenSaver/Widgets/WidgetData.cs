@@ -128,6 +128,22 @@ internal static class SolarTimes
         return new Result(sunrise, sunset, morningEnd, eveningStart, above, below);
     }
 
+    /// <summary>The sun's height above the horizon in degrees at an instant (accurate to about a degree; used for day or night marks).</summary>
+    public static double Elevation(DateTime utc, double latitude, double longitude)
+    {
+        double n = utc.ToUniversalTime().ToOADate() + 2415018.5 - 2451545.0;
+        double meanLong = Mod(280.460 + 0.9856474 * n, 360);
+        double g = Rad(Mod(357.528 + 0.9856003 * n, 360));
+        double lambda = Rad(meanLong + 1.915 * Math.Sin(g) + 0.020 * Math.Sin(2 * g));
+        double eps = Rad(23.439 - 0.0000004 * n);
+        double dec = Math.Asin(Math.Sin(eps) * Math.Sin(lambda));
+        double ra = Math.Atan2(Math.Cos(eps) * Math.Sin(lambda), Math.Cos(lambda));
+        double gmst = Mod(280.46061837 + 360.98564736629 * n, 360);
+        double ha = Rad(gmst + longitude) - ra;
+        double lat = Rad(latitude);
+        return Deg(Math.Asin(Math.Sin(lat) * Math.Sin(dec) + Math.Cos(lat) * Math.Cos(dec) * Math.Cos(ha)));
+    }
+
     private static double JulianDay(DateTime utcMidnight) => utcMidnight.ToOADate() + 2415018.5;
     private static double Rad(double d) => d * Math.PI / 180;
     private static double Deg(double r) => r * 180 / Math.PI;
@@ -301,7 +317,18 @@ internal static class WeatherCodes
 }
 
 /// <summary>Reading from Open-Meteo's "current" response.</summary>
-internal sealed record WeatherReading(double TemperatureC, int Humidity, int Code, bool IsDay, DateTime? Sunrise, DateTime? Sunset);
+internal sealed record WeatherReading(double TemperatureC, int Humidity, int Code, bool IsDay, DateTime? Sunrise, DateTime? Sunset,
+    double FeelsLikeC = double.NaN, double WindKmh = double.NaN, IReadOnlyList<HourlyPoint>? Hourly = null, IReadOnlyList<DailyPoint>? Daily = null)
+{
+    public bool HasFeelsLike => !double.IsNaN(FeelsLikeC);
+    public bool HasWind => !double.IsNaN(WindKmh);
+}
+
+/// <summary>One hour of the forecast (place-local time).</summary>
+internal sealed record HourlyPoint(DateTime Time, double TempC, int Code, bool IsDay, int? RainChance);
+
+/// <summary>One day of the forecast (place-local date).</summary>
+internal sealed record DailyPoint(DateTime Date, double MaxC, double MinC, int Code, int? RainChance);
 
 internal static class WeatherParser
 {
@@ -322,12 +349,60 @@ internal static class WeatherParser
                 set = FirstTime(daily, "sunset");
             }
 
-            return new WeatherReading(temp, humidity, code, isDay, rise, set);
+            double feels = Number(cur, "apparent_temperature");
+            double wind = Number(cur, "wind_speed_10m");
+            DateTime? now = cur.TryGetProperty("time", out System.Text.Json.JsonElement ct) && DateTime.TryParse(ct.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime cn) ? cn : null;
+            IReadOnlyList<HourlyPoint> hourly = doc.RootElement.TryGetProperty("hourly", out System.Text.Json.JsonElement h) ? ParseHourly(h, now) : Array.Empty<HourlyPoint>();
+            IReadOnlyList<DailyPoint> days = doc.RootElement.TryGetProperty("daily", out System.Text.Json.JsonElement dd) ? ParseDaily(dd) : Array.Empty<DailyPoint>();
+            return new WeatherReading(temp, humidity, code, isDay, rise, set, feels, wind, hourly, days);
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return null;
         }
+    }
+
+    private static double Number(System.Text.Json.JsonElement obj, string name) =>
+        obj.TryGetProperty(name, out System.Text.Json.JsonElement v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDouble() : double.NaN;
+
+    private static List<System.Text.Json.JsonElement> Items(System.Text.Json.JsonElement obj, string name)
+    {
+        var list = new List<System.Text.Json.JsonElement>();
+        if (obj.TryGetProperty(name, out System.Text.Json.JsonElement arr) && arr.ValueKind == System.Text.Json.JsonValueKind.Array) list.AddRange(arr.EnumerateArray());
+        return list;
+    }
+
+    /// <summary>The next 24 hours starting at the current hour. Values the service did not send are left out rather than guessed.</summary>
+    private static List<HourlyPoint> ParseHourly(System.Text.Json.JsonElement h, DateTime? now)
+    {
+        var result = new List<HourlyPoint>();
+        List<System.Text.Json.JsonElement> times = Items(h, "time"), temps = Items(h, "temperature_2m"), codes = Items(h, "weather_code"), days = Items(h, "is_day"), rain = Items(h, "precipitation_probability");
+        DateTime from = now is { } n ? new DateTime(n.Year, n.Month, n.Day, n.Hour, 0, 0) : DateTime.MinValue;
+        for (int i = 0; i < times.Count && i < temps.Count && i < codes.Count && result.Count < 24; i++)
+        {
+            if (!DateTime.TryParse(times[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t) || t < from) continue;
+            if (temps[i].ValueKind != System.Text.Json.JsonValueKind.Number || codes[i].ValueKind != System.Text.Json.JsonValueKind.Number) continue;
+            bool day = i < days.Count && days[i].ValueKind == System.Text.Json.JsonValueKind.Number ? days[i].GetInt32() == 1 : t.Hour is >= 6 and < 18;
+            int? chance = i < rain.Count && rain[i].ValueKind == System.Text.Json.JsonValueKind.Number ? (int)Math.Round(rain[i].GetDouble()) : null;
+            result.Add(new HourlyPoint(t, temps[i].GetDouble(), codes[i].GetInt32(), day, chance));
+        }
+
+        return result;
+    }
+
+    private static List<DailyPoint> ParseDaily(System.Text.Json.JsonElement d)
+    {
+        var result = new List<DailyPoint>();
+        List<System.Text.Json.JsonElement> times = Items(d, "time"), max = Items(d, "temperature_2m_max"), min = Items(d, "temperature_2m_min"), codes = Items(d, "weather_code"), rain = Items(d, "precipitation_probability_max");
+        for (int i = 0; i < times.Count && i < max.Count && i < min.Count && i < codes.Count && result.Count < 7; i++)
+        {
+            if (!DateTime.TryParse(times[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t)) continue;
+            if (max[i].ValueKind != System.Text.Json.JsonValueKind.Number || min[i].ValueKind != System.Text.Json.JsonValueKind.Number || codes[i].ValueKind != System.Text.Json.JsonValueKind.Number) continue;
+            int? chance = i < rain.Count && rain[i].ValueKind == System.Text.Json.JsonValueKind.Number ? (int)Math.Round(rain[i].GetDouble()) : null;
+            result.Add(new DailyPoint(t.Date, max[i].GetDouble(), min[i].GetDouble(), codes[i].GetInt32(), chance));
+        }
+
+        return result;
     }
 
     private static DateTime? FirstTime(System.Text.Json.JsonElement daily, string name)
