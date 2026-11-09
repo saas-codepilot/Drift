@@ -758,6 +758,29 @@ public sealed class WidgetVariantRenderingTests
     }
 
     [Fact]
+    public async Task MediaPolling_IsThrottled_NoMatterHowOftenTheWidgetAsks()
+    {
+        MediaService.ResetForTests();
+        int reads = 0;
+        MediaService.ReaderOverride = () =>
+        {
+            Interlocked.Increment(ref reads);
+            return Task.FromResult(MediaSnapshot.None);
+        };
+        try
+        {
+            for (int i = 0; i < 500; i++) MediaService.Get(DateTime.UtcNow); // a redraw every few milliseconds
+            await Task.Delay(300);
+            for (int i = 0; i < 500; i++) MediaService.Get(DateTime.UtcNow);
+            Assert.InRange(Volatile.Read(ref reads), 1, 2); // one read, and nothing more inside the two-second pause
+        }
+        finally
+        {
+            MediaService.ResetForTests();
+        }
+    }
+
+    [Fact]
     public void Calendar_WithoutASource_SaysNoCalendarIsConnected()
     {
         RunSta(() =>

@@ -123,3 +123,25 @@ Nothing was added in this milestone: no further candidate that passed the same v
 - Data sources (no invented data): world clock uses Windows time zones; countdown uses the date you set; quotes are a small built-in set plus your own lines; sunrise/sunset is calculated from the latitude and longitude you enter; system monitor reads CPU, memory, battery and network from Windows (no temperature, no reliable sensor access); weather calls the free Open-Meteo service (needs internet and a location, shows loading/error states); calendar shows the month grid and says no account is connected for events.
 - **Not implemented:** Music (needs Windows media-session access, not built), calendar account events, widget theme presets.
 - Not verified on a real PC: the look of each style and widget, weather over a live connection, system readings on real hardware. CI covers formatting, calculations, parsing, layouts and compile/build only.
+
+## Milestone: Advanced Widget Ecosystem + Premium Glass (base f66aba6)
+**Design language.** Six editable themes (Premium Glass, Minimal, Classic, Modern Dark, Luxury, Neon). A theme sets background, glass intensity, border, corner radius, glow, accent and shadow; every value stays editable per widget. Glass is a layered surface (tint, top highlight, thin border, soft ambient glow). Windows cannot blur the video behind a window in a way that is safe over moving video, so there is no real blur; text readability is kept by the tint and shadow. The Widget Studio gallery, the editor preview and the screen saver overlay all use the same `WidgetVisual` renderer.
+
+**Widgets and variants** (each variant is a different arrangement; a test checks that no two variants of a widget render the same)
+- Weather (standard, compact, expanded, glass tiles), Music (card, compact, minimal), Calendar (month, week strip, agenda, next event), World clock (list, cards, 24-hour timeline), System monitor (detailed, compact, graph), Sunrise and sunset (standard, sun arc, minimal), Countdown (standard, big days, anniversary), Quote (standard, typographic), Stopwatch (digital, minimal), Focus timer (ring, digital), plus the 18 clock styles and two date styles.
+- Parts can be switched off per widget (artwork, progress, humidity, UTC offset, and so on).
+
+**Real data sources**
+- Music: the Windows media session (`GlobalSystemMediaTransportControlsSessionManager`), read in the background at most every 2 s. No session means "Nothing playing"; nothing is invented.
+- Calendar: events come only from an .ics file on this PC or an https/webcal iCalendar link you provide (Google, Outlook and Apple calendars offer such a link). The parser handles title, times, all-day, location, cancelled events, excluded dates and daily/weekly/monthly/yearly repeats. No account sign-in and no Windows calendar permission is used; with no source the widget says no calendar is connected. Last good events are kept when a refresh fails.
+- Weather: Open-Meteo (current, feels-like, humidity, wind, 24 hourly, 7 daily, sunrise and sunset), refresh interval 5 min to 3 h, last good answer kept on disk and shown as old when offline.
+- World clock: Windows time zones; custom cities as "Name | Time zone id"; day or night from the sun's height when the city has coordinates.
+- System monitor: CPU, memory, battery and charging, network up/down speed, uptime from Windows counters.
+- Sun: calculated from the coordinates you enter (sunrise, sunset, golden hour, daylight length and remaining).
+- Stopwatch and focus timer: state is saved in the widget, so a timer started in the Studio keeps counting on the screen saver.
+
+**Studio.** Category navigation, search, favourites, recently used, variant and theme choice, Add / Customize / Duplicate / Remove, per-widget settings that show only what the selected widget supports. Profiles: new, rename, duplicate, delete, default, per-monitor assignment, import and export as `.aeroscape-layout.json` (import adds a new profile and never overwrites). Settings file version 2; version 1 files load unchanged (an old non-compact world clock keeps its look as the "cards" layout).
+
+**Not implemented / limits.** Calendar events from a Windows or Microsoft account (only .ics file or link). No real background blur. No system temperature. Music has no playback controls (display only; the overlay is click-through by design). Spanning or independent video per monitor and the other roadmap sections remain unbuilt.
+
+**Verification.** CI (`Build and test`) compiles the app and runs the unit tests: parsers, calendar service states, media progress and throttling, timers, anniversaries, variants, hidden parts, themes, profile import/export, migration, rendering of every variant with every theme. **Not verified on a real PC:** how the glass looks over moving video, real media sessions from Spotify/browsers, real calendar links, battery and network readings, multiple monitors and DPI, wake and display-change recovery of the overlay.
