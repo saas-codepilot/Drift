@@ -354,14 +354,24 @@ public sealed class WidgetEcosystemPersistenceTests : IDisposable
         WidgetConfig world = ClockStyles.Create(WidgetKind.WorldClock, ClockStyle.Minimal);
         world.Compact = false;
         old.Layouts[0].Widgets.Add(world);
-        string json = JsonSerializer.Serialize(old, new JsonSerializerOptions { WriteIndented = true });
-        using (JsonDocument doc = JsonDocument.Parse(json))
+        var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(old))!;
+        string[] added = { "Variant", "CustomCities", "HiddenParts", "CalendarSource", "RefreshMinutes", "FocusMinutes", "TimerStartedUtc", "TimerElapsedSeconds", "RepeatYearly", "Favourites", "Recent" };
+        void Strip(System.Text.Json.Nodes.JsonNode? n)
         {
-            Assert.True(doc.RootElement.TryGetProperty("Version", out _));
+            if (n is System.Text.Json.Nodes.JsonObject o)
+            {
+                foreach (string name in added) o.Remove(name);
+                foreach (var child in o.Select(kv => kv.Value).ToList()) Strip(child);
+            }
+            else if (n is System.Text.Json.Nodes.JsonArray a)
+            {
+                foreach (var child in a) Strip(child);
+            }
         }
 
-        json = json.Replace("\"Version\": 2", "\"Version\": 1");
-        json = System.Text.RegularExpressions.Regex.Replace(json, "\\s*\"(Variant|CustomCities|HiddenParts|CalendarSource|RefreshMinutes|FocusMinutes|TimerStartedUtc|TimerElapsedSeconds|RepeatYearly|Favourites|Recent)\":[^\\n]*\\n?", "");
+        Strip(node);
+        node["Version"] = 1;
+        string json = node.ToJsonString();
         File.WriteAllText(WidgetStore.FilePath, json);
 
         WidgetSettings loaded = WidgetStore.Load();
@@ -497,10 +507,13 @@ public sealed class LayoutTransferTests
     public void ImportRepairsBrokenValues_AndRefusesTooManyWidgets()
     {
         WidgetSettings s = Sample(out WidgetLayout layout);
-        layout.Widgets[0].FontSize = double.NaN;
+        layout.Widgets[0].FontSize = 99999;
+        layout.Widgets[1].Opacity = 7;
         layout.Widgets[1].CalendarSource = "  x  ";
         Assert.True(LayoutTransfer.TryImport(LayoutTransfer.Export(layout), s, out WidgetLayout? imported, out _));
-        Assert.All(imported!.Widgets, w => Assert.False(double.IsNaN(w.FontSize)));
+        Assert.All(imported!.Widgets, w => Assert.InRange(w.FontSize, 8, 400));
+        Assert.All(imported.Widgets, w => Assert.InRange(w.Opacity, 0.05, 1.0));
+        Assert.Equal("x", imported.Widgets[1].CalendarSource);
 
         WidgetLayout big = new() { Name = "Big" };
         for (int i = 0; i < LayoutTransfer.MaxWidgets + 1; i++) big.Widgets.Add(ClockStyles.Create(WidgetKind.Date, ClockStyle.Minimal));
@@ -624,7 +637,7 @@ public sealed class WidgetVariantRenderingTests
                     shapes.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{AllText(v.Element)}");
                 }
 
-                Assert.Equal(shapes.Count, shapes.Distinct().Count()); // no two variants of a widget look the same
+                Assert.True(shapes.Count == shapes.Distinct().Count(), kind + " has two variants that look the same: " + string.Join(" || ", shapes)); // no two variants of a widget look the same
             }
         });
     }
