@@ -222,7 +222,7 @@ public sealed class MediaProgressTests
     }
 }
 
-public sealed class WidgetLogicTests
+public sealed class WidgetEcosystemLogicTests
 {
     [Fact]
     public void EveryKindWithVariants_HasDistinctIdsAndNormalizesUnknownOnes()
@@ -643,6 +643,43 @@ public sealed class WidgetVariantRenderingTests
                 v.Update(Moment);
                 string text = AllText(v.Element);
                 Assert.Contains("Nothing", text, StringComparison.OrdinalIgnoreCase);
+            }
+        });
+    }
+
+    [Fact]
+    public void Music_ShowsTheSessionWindowsReports_AndTheStatusAndProgress()
+    {
+        RunSta(() =>
+        {
+            MediaService.ResetForTests();
+            var snap = new MediaSnapshot(true, "Blue in Green", "Miles Davis", "Kind of Blue", "Spotify", MediaStatus.Paused, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(180), DateTime.UtcNow, null);
+            MediaService.ReaderOverride = () => Task.FromResult(snap);
+            try
+            {
+                MediaService.RefreshAsync().GetAwaiter().GetResult();
+                foreach (WidgetVariants.Variant variant in WidgetVariants.For(WidgetKind.Music))
+                {
+                    WidgetConfig w = ClockStyles.Create(WidgetKind.Music, ClockStyle.Minimal);
+                    ClockStyles.ApplyVariant(w, variant.Id);
+                    var v = new WidgetVisual(w, 1.0);
+                    v.Update(Moment);
+                    string text = AllText(v.Element);
+                    Assert.Contains("Blue in Green", text);
+                    Assert.Contains("Miles Davis", text);
+                    Assert.DoesNotContain("Nothing playing", text);
+                }
+
+                WidgetConfig card = ClockStyles.Create(WidgetKind.Music, ClockStyle.Minimal);
+                ClockStyles.ApplyVariant(card, "card");
+                card.HiddenParts = new List<string> { "artist" };
+                var hidden = new WidgetVisual(card, 1.0);
+                hidden.Update(Moment);
+                Assert.DoesNotContain("Miles Davis", AllText(hidden.Element));
+            }
+            finally
+            {
+                MediaService.ResetForTests();
             }
         });
     }
