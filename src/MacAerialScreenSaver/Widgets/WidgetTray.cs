@@ -144,9 +144,12 @@ internal sealed class WidgetTray : Border
     /// <summary>Updates the favourites and the recently used list (keys of <see cref="WidgetPreset.Key"/>).</summary>
     public void SetLists(IReadOnlyCollection<string> favourites, IReadOnlyList<string> recent)
     {
-        _favourites = favourites;
-        _recent = recent;
-        Fill();
+        // Rebuilding the cards is the expensive part, so only do it when something on screen changes.
+        bool favouritesChanged = !_favourites.SequenceEqual(favourites);
+        bool recentChanged = !_recent.SequenceEqual(recent);
+        _favourites = favourites.ToList();
+        _recent = recent.ToList();
+        if (favouritesChanged || (recentChanged && _category == WidgetCategories.Recent)) Fill();
     }
 
     private void Fill()

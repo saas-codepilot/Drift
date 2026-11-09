@@ -27,6 +27,7 @@ internal sealed class WidgetStudioView : UserControl
     private readonly Line _guideH = new() { Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x8A)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
     private readonly Grid _stageArea = new();
     private TextBlock? _selectedHeader;
+    private WidgetTray? _tray;
     private readonly StackPanel _props = new();
     private readonly ListBox _list = new() { MaxHeight = 150 };
     private readonly ComboBox _layoutBox = new();
@@ -133,11 +134,23 @@ internal sealed class WidgetStudioView : UserControl
 
         var trayLabel = new TextBlock { Text = "Widget tray: each card shows the widget at its default size and position. Use it as it is, or add it and customize.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
         var tray = new WidgetTray();
+        _tray = tray;
+        tray.SetLists(_s.Favourites, _s.Recent);
+        tray.FavouriteToggled += key =>
+        {
+            Edit(null, () => LayoutTransfer.ToggleFavourite(_s, key));
+            tray.SetLists(_s.Favourites, _s.Recent);
+        };
         tray.Chosen += (preset, customize) =>
         {
             WidgetConfig created = preset.Create();
             WidgetThemes.Apply(created, _s.DefaultTheme);
-            Edit(null, () => _selectedId = LayoutOps.AddConfigured(CurrentLayout, created).Id);
+            Edit(null, () =>
+            {
+                _selectedId = LayoutOps.AddConfigured(CurrentLayout, created).Id;
+                LayoutTransfer.RecordRecent(_s, preset.Key);
+            });
+            tray.SetLists(_s.Favourites, _s.Recent);
             if (customize) Dispatcher.BeginInvoke(new Action(() => _selectedHeader?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
         };
         var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
@@ -240,6 +253,8 @@ internal sealed class WidgetStudioView : UserControl
             });
         }));
         layoutButtons.Children.Add(MakeButton("Use as default", () => Edit(null, () => _s.ActiveLayoutId = _layoutId)));
+        layoutButtons.Children.Add(MakeButton("Export...", ExportLayout));
+        layoutButtons.Children.Add(MakeButton("Import...", ImportLayout));
         _props.Children.Add(layoutButtons);
 
         Header("Displays");
@@ -281,6 +296,7 @@ internal sealed class WidgetStudioView : UserControl
         Header("Selected widget");
         AddCheck("Visible on the screen saver", w => w.Visible, (w, v) => w.Visible = v, always: true);
         AddCombo("Clock style", ClockStyles.All.Select(s => (ClockStyles.Name(s), s)).ToList(), w => w.Style, (w, v) => ClockStyles.ChangeStyle(w, v), w => w.Kind == WidgetKind.Clock);
+        AddVariantCombo();
         AddCombo("Position", new[] { WidgetAnchor.Custom }.Concat(LayoutMath.Presets).Select(a => (LayoutMath.AnchorName(a), a)).ToList(), w => w.Anchor, (w, v) => LayoutOps.SetAnchor(w, v));
         AddSlider("Left", 0, 100, w => w.X * 100, (w, v) => MoveTo(w, x: v / 100), "0", "%");
         AddSlider("Top", 0, 100, w => w.Y * 100, (w, v) => MoveTo(w, y: v / 100), "0", "%");
@@ -340,7 +356,7 @@ internal sealed class WidgetStudioView : UserControl
         {
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 0),
-            Text = "Glass is a frosted, translucent look; Windows cannot blur the video behind a widget, so there is no real blur. The music widget (Windows media sessions) is not available yet. Calendar events are not supported: the calendar widget shows the month and today.",
+            Text = "Glass is a frosted, translucent look; Windows cannot blur the video behind a widget, so the glass is a tinted, lit surface rather than a real blur. Music shows what Windows reports for the current media session; the calendar shows events only from the .ics file or link you give it.",
         };
         note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _props.Children.Add(note);
@@ -357,7 +373,7 @@ internal sealed class WidgetStudioView : UserControl
 
     private void BuildDataSettings()
     {
-        Header("Widget settings", w => w.Kind is WidgetKind.WorldClock or WidgetKind.Countdown or WidgetKind.Quote or WidgetKind.Sunrise or WidgetKind.Weather);
+        Header("Widget settings", w => w.Kind is not (WidgetKind.Clock or WidgetKind.Date));
 
         // world clock: pick cities
         var cityList = new StackPanel();
@@ -387,7 +403,9 @@ internal sealed class WidgetStudioView : UserControl
             foreach (CheckBox c in cityChecks) c.IsChecked = w.Cities.Contains((string)c.Tag, StringComparer.OrdinalIgnoreCase);
         });
         AddRow("Cities (up to 8)", cityScroll, w => w.Kind == WidgetKind.WorldClock);
-        AddCheck("Compact: one line per city", w => w.Compact, (w, v) => w.Compact = v, enabled: w => w.Kind == WidgetKind.WorldClock);
+        AddText("Extra cities (one per line: Name | Time zone id, for example Reykjavik | Atlantic/Reykjavik)", w => string.Join("\n", w.CustomCities), (w, s) => w.CustomCities = s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+            s => s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).All(l => WorldClockMath.TryParseCustom(l, out _)), w => w.Kind == WidgetKind.WorldClock,
+            "Each line needs a name, then a | sign, then a time zone id this PC knows, for example Europe/London or Asia/Karachi.", multiline: true);
 
         // sunrise and weather: where
         var places = new List<(string, string)> { ("Use the latitude and longitude below", "") };
@@ -397,6 +415,24 @@ internal sealed class WidgetStudioView : UserControl
         AddText("Longitude (-180 to 180)", w => w.Longitude?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "", (w, s) => w.Longitude = ParseCoordinate(s), s => s.Length == 0 || ParseCoordinate(s) is not null, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather && w.PlaceKey.Length == 0, "Use a dot for decimals, for example 67.01");
         AddText("Place name to show", w => w.PlaceName, (w, s) => w.PlaceName = s, null, w => w.Kind is WidgetKind.Sunrise or WidgetKind.Weather && w.PlaceKey.Length == 0, "");
         AddCheck("Temperature in Celsius (off = Fahrenheit)", w => w.Celsius, (w, v) => w.Celsius = v, enabled: w => w.Kind == WidgetKind.Weather);
+        AddCombo("Refresh data", new List<(string, int)> { ("Every 5 minutes", 5), ("Every 10 minutes", 10), ("Every 20 minutes", 20), ("Every 30 minutes", 30), ("Every hour", 60), ("Every 3 hours", 180) }, w => w.RefreshMinutes, (w, v) => w.RefreshMinutes = v, w => w.Kind is WidgetKind.Weather or WidgetKind.Calendar);
+
+        // calendar: the real event source
+        AddText("Calendar source: a .ics file on this PC, or an https link to an iCalendar feed", w => w.CalendarSource, (w, s) => w.CalendarSource = s.Trim(), s => s.Trim().Length == 0 || CalendarMath.IsLink(s.Trim()) || System.IO.File.Exists(s.Trim()), w => w.Kind == WidgetKind.Calendar,
+            "That is not an existing .ics file or an https link.");
+        AddRow("", MakeButton("Choose a .ics file...", ChooseCalendarFile), w => w.Kind == WidgetKind.Calendar);
+
+        // timers
+        AddSlider("Focus length", 1, 120, w => w.FocusMinutes, (w, v) => w.FocusMinutes = (int)Math.Round(v), "0", " min", w => w.Kind == WidgetKind.FocusTimer);
+        var timerButtons = new WrapPanel();
+        timerButtons.Children.Add(MakeButton("Start", () => ChangeTimer(w => TimerMath.Start(w, DateTime.UtcNow))));
+        timerButtons.Children.Add(MakeButton("Pause", () => ChangeTimer(w => TimerMath.Pause(w, DateTime.UtcNow))));
+        timerButtons.Children.Add(MakeButton("Reset", () => ChangeTimer(TimerMath.Reset)));
+        AddRow("Timer (keeps running on the screen saver)", timerButtons, w => w.Kind is WidgetKind.Stopwatch or WidgetKind.FocusTimer);
+        AddCheck("Repeat every year (anniversary)", w => w.RepeatYearly, (w, v) => w.RepeatYearly = v, enabled: w => w.Kind == WidgetKind.Countdown);
+
+        // parts the user can switch off
+        AddPartChecks();
 
         // countdown
         AddText("Event title", w => w.CountdownTitle, (w, s) => w.CountdownTitle = s, null, w => w.Kind == WidgetKind.Countdown, "");
@@ -406,6 +442,115 @@ internal sealed class WidgetStudioView : UserControl
         AddCheck("Include the built-in quotes", w => w.UseBuiltInQuotes, (w, v) => w.UseBuiltInQuotes = v, enabled: w => w.Kind == WidgetKind.Quote);
         AddText("Your own quotes (one per line, optional: text | author)", w => w.CustomQuotes, (w, s) => w.CustomQuotes = s, null, w => w.Kind == WidgetKind.Quote, "", multiline: true);
         AddCombo("Change quote", new List<(string, int)> { ("Once a day", 0), ("Every minute", 1), ("Every 5 minutes", 5), ("Every 15 minutes", 15), ("Every 30 minutes", 30), ("Every hour", 60), ("Every 3 hours", 180) }, w => w.RotateMinutes, (w, v) => w.RotateMinutes = v, w => w.Kind == WidgetKind.Quote);
+    }
+
+    /// <summary>The layout variants of the selected widget's kind. The list is rebuilt whenever the selection changes.</summary>
+    private void AddVariantCombo()
+    {
+        var box = new ComboBox();
+        box.SelectionChanged += (_, _) =>
+        {
+            if (_loading || box.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+            Apply(w => ClockStyles.ApplyVariant(w, id), null);
+        };
+        WidgetKind? shown = null;
+        _sync.Add(w =>
+        {
+            if (shown != w.Kind)
+            {
+                shown = w.Kind;
+                box.Items.Clear();
+                foreach (WidgetVariants.Variant v in WidgetVariants.For(w.Kind)) box.Items.Add(new ComboBoxItem { Content = v.Name, Tag = v.Id, ToolTip = v.Description });
+            }
+
+            box.SelectedItem = box.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == w.Variant);
+        });
+        AddRow("Layout", box, w => w.Kind is not (WidgetKind.Clock or WidgetKind.Date) && WidgetVariants.For(w.Kind).Count > 0);
+    }
+
+    private void AddPartChecks()
+    {
+        foreach (WidgetKind kind in Enum.GetValues<WidgetKind>())
+        {
+            IReadOnlyList<(string Key, string Label)> parts = WidgetVariants.Parts(kind);
+            if (parts.Count == 0) continue;
+            WidgetKind captured = kind;
+            var head = new TextBlock { Text = "Show these parts", Margin = new Thickness(0, 10, 0, 0) };
+            head.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            _props.Children.Add(head);
+            _enable.Add((head, w => w.Kind == captured));
+            foreach ((string key, string label) in parts)
+            {
+                string part = key;
+                AddCheck(label, w => !w.IsHidden(part), (w, v) =>
+                {
+                    w.HiddenParts.RemoveAll(h => string.Equals(h, part, StringComparison.OrdinalIgnoreCase));
+                    if (!v) w.HiddenParts.Add(part);
+                }, w => w.Kind == captured);
+            }
+        }
+    }
+
+    private void ChangeTimer(Action<WidgetConfig> change)
+    {
+        if (Selected is null) return;
+        Apply(change, null);
+    }
+
+    private void ChooseCalendarFile()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a calendar file", Filter = "Calendar files (*.ics)|*.ics|All files|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        Apply(w => w.CalendarSource = dialog.FileName, null);
+    }
+
+    private void ExportLayout()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export this layout", Filter = "AeroScape layout (*.aeroscape-layout.json)|*.aeroscape-layout.json", FileName = CurrentLayout.Name + ".aeroscape-layout.json" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            System.IO.File.WriteAllText(dialog.FileName, LayoutTransfer.Export(CurrentLayout));
+            _status.Text = "Exported \"" + CurrentLayout.Name + "\".";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _status.Text = "Could not write that file: " + ex.Message;
+        }
+    }
+
+    private void ImportLayout()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import a layout", Filter = "AeroScape layout (*.json)|*.json|All files|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        string text;
+        try
+        {
+            if (new System.IO.FileInfo(dialog.FileName).Length > LayoutTransfer.MaxFileBytes)
+            {
+                _status.Text = "The file is too large to be an AeroScape layout.";
+                return;
+            }
+
+            text = System.IO.File.ReadAllText(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _status.Text = "Could not read that file: " + ex.Message;
+            return;
+        }
+
+        WidgetLayout? added = null;
+        string error = "";
+        Edit(null, () =>
+        {
+            if (LayoutTransfer.TryImport(text, _s, out added, out error) && added is not null)
+            {
+                _layoutId = added.Id;
+                _selectedId = added.Widgets.OrderByDescending(w => w.ZIndex).FirstOrDefault()?.Id;
+            }
+        });
+        _status.Text = added is null ? error : "Imported as \"" + added.Name + "\". Your other layouts were not changed.";
     }
 
     internal static double? ParseCoordinate(string text) =>
@@ -683,6 +828,7 @@ internal sealed class WidgetStudioView : UserControl
         if (_s.Layouts.All(l => l.Id != _layoutId)) _layoutId = _s.ActiveLayoutId;
         if (CurrentLayout.Widgets.All(w => w.Id != _selectedId)) _selectedId = CurrentLayout.Widgets.OrderByDescending(w => w.ZIndex).FirstOrDefault()?.Id;
         RefreshAll(true);
+        _tray?.SetLists(_s.Favourites, _s.Recent);
         Persist();
     }
 
@@ -746,7 +892,7 @@ internal sealed class WidgetStudioView : UserControl
             check.Click += (_, _) => Edit(null, () => CurrentLayout.Widgets.First(x => x.Id == id).Visible = check.IsChecked == true);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(check);
-            row.Children.Add(new TextBlock { Text = ClockStyles.Name(w.Kind, w.Style) + (w.Kind == WidgetKind.Clock && w.ShowDate ? " + date" : ""), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = ClockStyles.Name(w.Kind, w.Style) + (w.Kind == WidgetKind.Clock && w.ShowDate ? " + date" : "") + (w.Variant.Length > 0 && w.Kind != WidgetKind.Clock ? " (" + (WidgetVariants.For(w.Kind).FirstOrDefault(v => v.Id == w.Variant)?.Name ?? w.Variant).ToLowerInvariant() + ")" : ""), VerticalAlignment = VerticalAlignment.Center });
             var item = new ListBoxItem { Content = row, Tag = w.Id };
             _list.Items.Add(item);
             if (w.Id == _selectedId) _list.SelectedItem = item;

@@ -63,7 +63,7 @@ internal static class IcsParser
         return lines;
     }
 
-    internal static string Unescape(string v) => v.Replace("\\n", "\n").Replace("\\N", "\n").Replace("\\,", ",").Replace("\;", ";").Replace("\\\\", "\\");
+    internal static string Unescape(string v) => v.Replace("\\n", "\n").Replace("\\N", "\n").Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
 
     /// <summary>Parses a DTSTART or DTEND value. Returns false for formats it does not know.</summary>
     internal static bool TryParseTime(string value, string parameters, out DateTime local, out bool allDay)
