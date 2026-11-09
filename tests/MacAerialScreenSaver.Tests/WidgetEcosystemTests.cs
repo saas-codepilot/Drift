@@ -164,6 +164,59 @@ public sealed class CalendarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CalendarWidget_ShowsRealEvents_InFourDifferentLayouts()
+    {
+        DateTime today = DateTime.Today;
+        DateTime soon = DateTime.Now.AddHours(3);
+        File.WriteAllText(_file, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Design review\r\nDTSTART:" + soon.ToString("yyyyMMdd'T'HHmmss") + "\r\nDTEND:" + soon.AddHours(1).ToString("yyyyMMdd'T'HHmmss") + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        CalendarService.Get(_file, DateTime.Now, 20);
+        CalendarState ready = await WaitFor(_file, x => x.Status == CalendarStatus.Ready);
+        Assert.Equal(CalendarStatus.Ready, ready.Status);
+
+        var shapes = new List<string>();
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+                foreach (WidgetVariants.Variant variant in WidgetVariants.For(WidgetKind.Calendar))
+                {
+                    WidgetConfig w = ClockStyles.Create(WidgetKind.Calendar, ClockStyle.Minimal);
+                    ClockStyles.ApplyVariant(w, variant.Id);
+                    w.CalendarSource = _file;
+                    var v = new WidgetVisual(w, 1.0);
+                    v.Update(DateTime.Now);
+                    v.Element.Measure(new Size(1920, 1080));
+                    var sb = new System.Text.StringBuilder();
+                    void Walk(object node)
+                    {
+                        if (node is TextBlock tb) sb.Append(tb.Text).Append('|');
+                        if (node is DependencyObject d)
+                        {
+                            foreach (object child in LogicalTreeHelper.GetChildren(d)) Walk(child);
+                        }
+                    }
+
+                    Walk(v.Element);
+                    if (variant.Id is "agenda" or "next") Assert.Contains("Design review", sb.ToString());
+                    shapes.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{sb}");
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new Xunit.Sdk.XunitException("WPF rendering failed: " + error);
+        Assert.Equal(shapes.Count, shapes.Distinct().Count());
+        Assert.NotEqual(today, DateTime.MinValue);
+    }
+
+    [Fact]
     public async Task MissingFileAndWrongContent_GiveClearErrors()
     {
         string missing = Path.Combine(Path.GetTempPath(), "mas-missing-" + Guid.NewGuid().ToString("N") + ".ics");
@@ -611,6 +664,8 @@ public sealed class WidgetVariantRenderingTests
         {
             foreach (WidgetKind kind in Enum.GetValues<WidgetKind>())
             {
+                // Weather, calendar and music show the same placeholder until real data arrives; their layouts are compared with data in their own tests.
+                bool needsData = kind is WidgetKind.Weather or WidgetKind.Calendar or WidgetKind.Music;
                 var shapes = new List<string>();
                 foreach (WidgetVariants.Variant variant in WidgetVariants.For(kind))
                 {
@@ -634,7 +689,7 @@ public sealed class WidgetVariantRenderingTests
                     var v = new WidgetVisual(plain, 1.0);
                     v.Update(Moment);
                     v.Element.Measure(new Size(1920, 1080));
-                    shapes.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{AllText(v.Element)}");
+                    if (!needsData) shapes.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{AllText(v.Element)}");
                 }
 
                 Assert.True(shapes.Count == shapes.Distinct().Count(), kind + " has two variants that look the same: " + string.Join(" || ", shapes)); // no two variants of a widget look the same
@@ -671,6 +726,7 @@ public sealed class WidgetVariantRenderingTests
             try
             {
                 MediaService.RefreshAsync().GetAwaiter().GetResult();
+                var shapes = new List<string>();
                 foreach (WidgetVariants.Variant variant in WidgetVariants.For(WidgetKind.Music))
                 {
                     WidgetConfig w = ClockStyles.Create(WidgetKind.Music, ClockStyle.Minimal);
@@ -681,7 +737,11 @@ public sealed class WidgetVariantRenderingTests
                     Assert.Contains("Blue in Green", text);
                     Assert.Contains("Miles Davis", text);
                     Assert.DoesNotContain("Nothing playing", text);
+                    v.Element.Measure(new Size(1920, 1080));
+                    shapes.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{text}");
                 }
+
+                Assert.Equal(shapes.Count, shapes.Distinct().Count());
 
                 WidgetConfig card = ClockStyles.Create(WidgetKind.Music, ClockStyle.Minimal);
                 ClockStyles.ApplyVariant(card, "card");

@@ -184,6 +184,124 @@ public sealed class WidgetLogicTests
         }
     }
 
+    private const string RichJson = """{"current":{"time":"2026-11-07T14:00","temperature_2m":27.4,"relative_humidity_2m":41,"apparent_temperature":29.1,"weather_code":2,"is_day":1,"wind_speed_10m":12.5},"hourly":{"time":["2026-11-07T13:00","2026-11-07T14:00","2026-11-07T15:00","2026-11-07T16:00"],"temperature_2m":[26,27.4,27,25],"weather_code":[1,2,3,61],"is_day":[1,1,1,1],"precipitation_probability":[0,5,20,60]},"daily":{"time":["2026-11-07","2026-11-08","2026-11-09"],"weather_code":[2,3,61],"temperature_2m_max":[28,27,25],"temperature_2m_min":[19,18,17],"sunrise":["2026-11-07T06:41","2026-11-08T06:42","2026-11-09T06:43"],"sunset":["2026-11-07T17:48","2026-11-08T17:47","2026-11-09T17:46"],"precipitation_probability_max":[5,30,70]}}""";
+
+    [Fact]
+    public void WeatherParser_ReadsFeelsLikeWindHourlyAndDailyForecast()
+    {
+        WeatherReading r = WeatherParser.Parse(RichJson)!;
+        Assert.Equal(29.1, r.FeelsLikeC);
+        Assert.Equal(12.5, r.WindKmh);
+        Assert.Equal(3, r.Hourly!.Count); // the hour before "now" is dropped
+        Assert.Equal(new DateTime(2026, 11, 7, 14, 0, 0), r.Hourly[0].Time);
+        Assert.Equal(60, r.Hourly[2].RainChance);
+        Assert.Equal(3, r.Daily!.Count);
+        Assert.Equal(28, r.Daily[0].MaxC);
+        Assert.Equal(17, r.Daily[2].MinC);
+        Assert.Equal(70, r.Daily[2].RainChance);
+
+        // A response without the extras still parses; missing values are NaN or empty, never invented.
+        WeatherReading plain = WeatherParser.Parse(SampleJson)!;
+        Assert.False(plain.HasFeelsLike);
+        Assert.False(plain.HasWind);
+        Assert.Empty(plain.Hourly!);
+    }
+
+    private static T OnSta<T>(Func<T> work)
+    {
+        T result = default!;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+                result = work();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new Xunit.Sdk.XunitException("WPF rendering failed: " + error);
+        return result;
+    }
+
+    private static string TextOf(DependencyObject root)
+    {
+        var sb = new System.Text.StringBuilder();
+        void Walk(object node)
+        {
+            if (node is TextBlock tb) sb.Append(tb.Text).Append('|');
+            if (node is DependencyObject d)
+            {
+                foreach (object child in LogicalTreeHelper.GetChildren(d)) Walk(child);
+            }
+        }
+
+        Walk(root);
+        return sb.ToString();
+    }
+
+    [Fact]
+    public async Task WeatherWidget_WithRealForecastData_HasFourDifferentLayouts_AndHidesParts()
+    {
+        var fake = new FakeHandler { Respond = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RichJson) } };
+        WeatherService.ResetForTests();
+        WeatherService.HandlerOverride = fake;
+        try
+        {
+            WeatherService.Get(24.86, 67.01, DateTime.UtcNow);
+            for (int i = 0; i < 100 && WeatherService.Get(24.86, 67.01, DateTime.UtcNow).Status != WeatherStatus.Ready; i++) await Task.Delay(50);
+            Assert.Equal(WeatherStatus.Ready, WeatherService.Get(24.86, 67.01, DateTime.UtcNow).Status);
+
+            List<string> shapes = OnSta(() =>
+            {
+                var list = new List<string>();
+                foreach (WidgetVariants.Variant variant in WidgetVariants.For(WidgetKind.Weather))
+                {
+                    WidgetConfig w = ClockStyles.Create(WidgetKind.Weather, ClockStyle.Minimal);
+                    ClockStyles.ApplyVariant(w, variant.Id);
+                    w.Latitude = 24.86;
+                    w.Longitude = 67.01;
+                    var v = new WidgetVisual(w, 1.0);
+                    v.Update(new DateTime(2026, 11, 7, 14, 5, 0));
+                    v.Element.Measure(new Size(1920, 1080));
+                    string text = TextOf(v.Element);
+                    Assert.DoesNotContain("Loading", text);
+                    list.Add($"{v.Element.DesiredSize.Width:0}x{v.Element.DesiredSize.Height:0}|{text}");
+                }
+
+                return list;
+            });
+            Assert.Equal(shapes.Count, shapes.Distinct().Count());
+
+            (string shown, string hidden) = OnSta(() =>
+            {
+                WidgetConfig w = ClockStyles.Create(WidgetKind.Weather, ClockStyle.Minimal);
+                ClockStyles.ApplyVariant(w, "expanded");
+                w.Latitude = 24.86;
+                w.Longitude = 67.01;
+                WidgetConfig h = w.Clone();
+                h.HiddenParts = new List<string> { "hourly", "daily", "humidity", "wind" };
+                var a = new WidgetVisual(w, 1.0);
+                a.Update(DateTime.Now);
+                var b = new WidgetVisual(h, 1.0);
+                b.Update(DateTime.Now);
+                return (TextOf(a.Element), TextOf(b.Element));
+            });
+            Assert.True(hidden.Length < shown.Length);
+        }
+        finally
+        {
+            WeatherService.HandlerOverride = null;
+            WeatherService.ResetForTests();
+        }
+    }
+
     [Fact]
     public async Task WeatherService_FetchesCachesAndReportsErrors()
     {
