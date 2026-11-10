@@ -27,9 +27,9 @@ internal sealed class PlaylistController
         _sequencer = new PlaybackSequencer(entries.Select(e => e.Id).ToList(), order, random, () => _history?.Recent ?? Array.Empty<string>());
     }
 
-    /// <summary>The older form: shuffle on means smart shuffle.</summary>
+    /// <summary>The older form: shuffle on means smart shuffle. It does not look at the disk (the playlist was already checked), exactly as before.</summary>
     public PlaylistController(IReadOnlyList<PlaylistEntry> entries, bool shuffle, Random? random = null)
-        : this(entries, shuffle ? PlayOrders.Smart : PlayOrders.Sequential, random)
+        : this(entries, shuffle ? PlayOrders.Smart : PlayOrders.Sequential, random, null, _ => true)
     {
     }
 
