@@ -124,10 +124,14 @@ async function textTests(browser) {
   const info = await page.evaluate(() => ({
     text: document.body.innerText.trim(),
     elements: [...document.body.querySelectorAll('*')].filter((e) => !['SCRIPT'].includes(e.tagName)).map((e) => e.tagName),
+    divs: [...document.body.querySelectorAll('div')].map((d) => ({ children: d.children.length, text: d.textContent.trim() })),
     controls: [...document.querySelectorAll('video')].some((v) => v.controls),
   }));
   check(info.text === '', `No text is drawn on the page (innerText is empty, got "${info.text}")`);
-  check(info.elements.every((t) => t === 'VIDEO') && info.elements.length === 2, `The page contains only the two video elements (${info.elements.join(',')})`);
+  // Two video elements, plus one empty black veil (used by the dark-veil and dip-to-black transitions). Nothing else, and no text.
+  const videos = info.elements.filter((t) => t === 'VIDEO').length;
+  check(videos === 2 && info.elements.length === 3 && info.divs.length === 1 && info.divs[0].children === 0 && info.divs[0].text === '',
+    `The page contains only the two video elements and one empty veil (${info.elements.join(',')})`);
   check(!info.controls, 'No playback controls are shown');
   check(!/credit|title/i.test(template.replace(/title>Aerial player<\/title/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/<title>[\s\S]*?<\/title>/, '')), 'The page code has no title/credit drawing code left');
   await page.close();

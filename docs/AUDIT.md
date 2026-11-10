@@ -145,3 +145,22 @@ Nothing was added in this milestone: no further candidate that passed the same v
 **Not implemented / limits.** Calendar events from a Windows or Microsoft account (only .ics file or link). No real background blur. No system temperature. Music has no playback controls (display only; the overlay is click-through by design). Spanning or independent video per monitor and the other roadmap sections remain unbuilt.
 
 **Verification.** CI (`Build and test`) compiles the app and runs the unit tests: parsers, calendar service states, media progress and throttling, timers, anniversaries, variants, hidden parts, themes, profile import/export, migration, rendering of every variant with every theme. **Not verified on a real PC:** how the glass looks over moving video, real media sessions from Spotify/browsers, real calendar links, battery and network readings, multiple monitors and DPI, wake and display-change recovery of the overlay.
+
+## Milestone: Premium Cinematic Playback Engine (base fb3278e)
+**Audit result.** Already there and reused: the WebView2 two-video crossfade page (`PlayerHtml.cs`), the MediaElement fallback, `PlaylistController`, `PlaylistBuilder`, per-monitor `ScreenSaverWindow`, exit-on-input, single-instance, sleep timer. Improved or new are listed below. Widgets are not touched: they run in their own overlay windows with their own timers, and the playback settings file has no widget data.
+
+**Transitions** (style plus length 0-8 s, with a preview in Settings): smooth crossfade, slow cinematic dissolve, crossfade with a dark veil, fade through black, dip to black, instant cut. The next clip is loaded before it is needed; an overlapping style never shows less than one full picture (no black flash), a through-black style never shows two pictures. A clip that fails to load is skipped without a transition into nothing.
+
+**Playback logic.** Order: smart shuffle (default), random shuffle, sequential. Smart shuffle plays every video once per pass, puts the videos played most recently (kept between sessions in `playback-history.json`) last, and never repeats the clip that just played. Minimum and maximum time per clip, playback speed 0.5-1.5x. Missing files are passed over; a clip that fails twice is left out for the session; when nothing playable is left the screen says so instead of staying black.
+
+**Picture.** Fill, smart crop (shows the whole picture when filling would cut away more than a quarter), fit, original size; crop position; brightness, contrast, colour strength and a light warmth (CSS filters, only applied when changed). Footage is never stretched.
+
+**Quality.** Resolution tier (SD, 720p, 1080p, 1440p, 4K), frame rate, codec, and a compatibility note per video. "Played on this PC" appears only after a video has really played here (size and measured frame rate come from the page). Nothing promises smooth 4K.
+
+**Audio.** Off by default, one volume, mute, fade out and in around a transition, per-video "keep silent", sound only on the main monitor, never two clips at once (checked in the Chromium harness).
+
+**Recovery.** If the web player stops, it is restarted up to 3 times in 10 minutes with growing pauses (0.5, 2, 5 s), then the basic player takes over. After two runs in a row that ended without closing normally, the next run starts in the basic player. All of it can be switched off (Recover automatically). Decisions are logged.
+
+**Settings.** The Playback tab is now grouped: Playback behaviour, Transitions, Video display, Quality and compatibility, Audio, Shuffle and playlist, Recovery. Old settings files load with the new defaults (the old Shuffle and Fill choices are kept as the new order and picture mode).
+
+**Verification.** CI unit tests (transition timeline, sequencing, history, recovery, display maths, quality, audio, migration, page config), the existing page tests (updated: the page now has one empty veil element besides the two videos), a new Chromium harness (`tools/player-harness`, 26 checks over generated clips: transitions, dark samples, broken clips, limits, speed, picture, filter, audio levels, frame rate). Chromium is the same engine family as WebView2 but it is not WebView2 and not a Windows PC. **Not verified:** real playback of the catalogue clips on Windows (AV1/HEVC decoders, 4K on real graphics hardware), the look of the transitions on your screen, multiple monitors, sleep and wake and display changes with the new restart logic.
