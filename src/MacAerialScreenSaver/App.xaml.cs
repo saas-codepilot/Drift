@@ -86,8 +86,11 @@ public partial class App : Application
     private SleepTimer? _sleepTimer;
     private bool _sleepWhenClosed;
 
+    private CrashGuard? _crashGuard;
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _crashGuard?.End();
         _previewPane?.Dispose();
         _sleepTicker?.Stop();
         _sleepTimer?.Cancel();
@@ -146,6 +149,17 @@ public partial class App : Application
         }
 
         SaverSettings settings = SettingsStore.Load();
+
+        // If the last runs ended without closing normally (crash, killed process), start in the basic player this time.
+        _crashGuard = new CrashGuard(SettingsStore.FolderPath);
+        int uncleanRuns = _crashGuard.Begin();
+        bool safeMode = settings.AutoRecover && CrashGuard.UseSafeMode(uncleanRuns);
+        if (uncleanRuns > 0)
+        {
+            AppLog.Info($"The screen saver did not close normally the last {uncleanRuns} time(s)." + (safeMode ? " Starting in the basic player to be safe." : ""));
+        }
+
+        var history = PlayHistory.Load();
         Catalog catalog = CatalogLoader.Load();
         var store = new LibraryStore(LibraryStore.DefaultFolder);
         PlaylistResult playlist = PlaylistBuilder.Build(settings, store, catalog);
@@ -179,11 +193,11 @@ public partial class App : Application
 
             // Each monitor with video gets its own order, so with several monitors they show different videos.
             PlaylistController? controller = showsVideo && playlist.Entries.Count > 0
-                ? new PlaylistController(playlist.Entries, settings.Shuffle)
+                ? new PlaylistController(playlist.Entries, settings.PlayOrder, null, history)
                 : null;
             string? message = showsVideo ? noVideoMessage : null;
 
-            var window = new ScreenSaverWindow(monitors[i], settings, controller, message, playAudio);
+            var window = new ScreenSaverWindow(monitors[i], settings, controller, message, playAudio) { History = history, ForceFallback = safeMode };
             window.Show();
             windows.Add(window);
         }

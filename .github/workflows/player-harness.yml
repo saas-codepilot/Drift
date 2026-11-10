@@ -1,0 +1,25 @@
+name: Player page harness
+# Runs the real player page (PlayerHtml.cs) in headless Chromium with generated clips. Chromium is the same engine family as
+# WebView2 but this is NOT a Windows PC and NOT WebView2: it proves the page logic (transitions, no black flashes, broken
+# clips, clip limits, speed, picture placement, colour filter, audio fades), not Windows decoders or graphics cards.
+on:
+  push:
+    paths:
+      - src/MacAerialScreenSaver/Playback/PlayerHtml.cs
+      - tools/player-harness/**
+      - .github/workflows/player-harness.yml
+  workflow_dispatch:
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg, Playwright and Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Run the harness
+        run: python3 tools/player-harness/run_harness.py

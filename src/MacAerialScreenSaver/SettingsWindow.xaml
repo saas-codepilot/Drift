@@ -498,37 +498,156 @@
                         <CheckBox x:Name="StartWithWindowsCheck" Content="Start AeroScape in the tray when I sign in to Windows" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
                         <CheckBox x:Name="PausedCheck" Content="Pause the screen saver (it will not start by itself until you resume it)" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
 
-                        <TextBlock Text="Transition between videos" FontWeight="SemiBold" FontSize="15" Margin="0,24,0,0" />
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Slider x:Name="FadeSlider" Minimum="0" Maximum="8" Width="260" TickFrequency="0.5"
-                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" />
-                            <TextBlock x:Name="FadeLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="110" />
-                        </StackPanel>
-                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"
-                                   Text="The next video is loaded in advance and fades in over the end of the current one. 0 means a plain cut. A video that is playlist-only repeats with a dissolve into itself, not a seamless loop." />
+                    </StackPanel></ContentControl>
+                </ScrollViewer>
+            </TabItem>
 
-                        <TextBlock Text="Picture size" FontWeight="SemiBold" FontSize="15" Margin="0,20,0,0" />
-                        <RadioButton x:Name="FillRadio" Content="Fill the screen (default): covers every pixel, keeps the shape, crops the edges if needed" Margin="0,8,0,0" />
-                        <RadioButton x:Name="FitRadio" Content="Show the whole picture (black bars if the shape differs)" Margin="0,4,0,0" />
-
-                        <TextBlock Text="Playlist" FontWeight="SemiBold" FontSize="15" Margin="0,20,0,0" />
-                        <CheckBox x:Name="ShuffleCheck" Content="Shuffle" Margin="0,8,0,0" />
+            <TabItem Header="Playback">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Playback behaviour" FontWeight="SemiBold" FontSize="15" />
                         <CheckBox x:Name="AllMonitorsCheck" Margin="0,8,0,0"
                                   Content="Play video on all monitors (default: main monitor only; the others stay black)" />
-
-                        <TextBlock Text="Sound" FontWeight="SemiBold" FontSize="15" Margin="0,20,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Playback speed" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="SpeedSlider" Minimum="0.5" Maximum="1.5" Width="240" TickFrequency="0.05" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SpeedLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Show each clip for at least" VerticalAlignment="Center" Width="190" />
+                            <ComboBox x:Name="MinClipBox" Width="150">
+                                <ComboBoxItem Content="No minimum" Tag="0" /><ComboBoxItem Content="10 seconds" Tag="10" /><ComboBoxItem Content="20 seconds" Tag="20" />
+                                <ComboBoxItem Content="30 seconds" Tag="30" /><ComboBoxItem Content="1 minute" Tag="60" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Show each clip for at most" VerticalAlignment="Center" Width="190" />
+                            <ComboBox x:Name="MaxClipBox" Width="150">
+                                <ComboBoxItem Content="The whole clip" Tag="0" /><ComboBoxItem Content="15 seconds" Tag="15" /><ComboBoxItem Content="30 seconds" Tag="30" />
+                                <ComboBoxItem Content="1 minute" Tag="60" /><ComboBoxItem Content="2 minutes" Tag="120" /><ComboBoxItem Content="5 minutes" Tag="300" />
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="A clip shorter than the minimum repeats until the time is up. A longer clip moves on at the maximum. Playback speed slows the footage down for a calmer feel (the speed also applies to the basic player)." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Transitions" FontWeight="SemiBold" FontSize="15" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Style" VerticalAlignment="Center" Width="110" />
+                            <ComboBox x:Name="TransitionBox" Width="260" />
+                        </StackPanel>
+                        <TextBlock x:Name="TransitionHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Length" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="FadeSlider" Minimum="0" Maximum="8" Width="260" TickFrequency="0.5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FadeLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="110" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <ContentControl x:Name="PreviewHost" />
+                            <Button Content="Play preview" VerticalAlignment="Bottom" Margin="16,0,0,0" Click="OnPreviewTransitionClick" />
+                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="The preview acts out the style and length on two painted scenes. The next video is always loaded in advance, so there is never a gap. A length of 0 is a plain cut." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Video display" FontWeight="SemiBold" FontSize="15" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Picture size" VerticalAlignment="Center" Width="110" />
+                            <ComboBox x:Name="DisplayBox" Width="260" />
+                        </StackPanel>
+                        <TextBlock x:Name="DisplayHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Crop: left to right" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="CropXSlider" Minimum="0" Maximum="100" Width="240" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CropXLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Crop: top to bottom" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="CropYSlider" Minimum="0" Maximum="100" Width="240" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CropYLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Brightness" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="BrightnessSlider" Minimum="60" Maximum="140" Width="240" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="BrightnessLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Contrast" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="ContrastSlider" Minimum="60" Maximum="140" Width="240" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ContrastLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Colour strength" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="SaturationSlider" Minimum="0" Maximum="160" Width="240" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SaturationLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Warmth" VerticalAlignment="Center" Width="110" />
+                            <Slider x:Name="WarmthSlider" Minimum="0" Maximum="30" Width="240" TickFrequency="2" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock x:Name="WarmthLabel" Margin="12,0,0,0" VerticalAlignment="Center" Width="90" />
+                        </StackPanel>
+                        <Button Content="Reset picture adjustments" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnResetLookClick" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="Footage is never stretched. Brightness, contrast, colour and warmth are applied by the graphics card, so they cost almost nothing. The basic player (used only if the web player cannot start) supports picture size and speed, not colour changes." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Quality and compatibility" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock x:Name="VideoRowsEmpty" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0" Text="Add videos to your playlist to see their details here." />
+                        <ItemsControl x:Name="VideoRows" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Hairline}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Right" Content="Keep silent" IsChecked="{Binding Silent, Mode=TwoWay}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                          ToolTip="This video never plays sound, even when sound is on." />
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding CompatibilityText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontStyle="Italic" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"
+                                   Text="Resolution, frame rate and codec come from the catalogue measurements or from the video once it has played here. A video counts as 'played on this PC' only after it really has. Whether 4K plays smoothly depends on your graphics card; AeroScape cannot promise it in advance." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Audio" FontWeight="SemiBold" FontSize="15" />
                         <CheckBox x:Name="MuteCheck" Content="Mute audio (recommended)" Margin="0,8,0,0" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Volume" VerticalAlignment="Center" Width="60" />
-                            <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Width="220"
-                                    TickFrequency="0.1" IsSnapToTickEnabled="False" VerticalAlignment="Center" />
+                            <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Width="220" TickFrequency="0.1" IsSnapToTickEnabled="False" VerticalAlignment="Center" />
                         </StackPanel>
-
+                        <CheckBox x:Name="AudioFadeCheck" Content="Fade the sound out and in at each transition" Margin="0,8,0,0" />
+                        <TextBlock x:Name="AudioState" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="Sound comes only from the videos themselves, on the main monitor, and never from two clips at once. Videos without a sound track just play silently. To keep single videos silent, use the list under Quality and compatibility." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Shuffle and playlist behaviour" FontWeight="SemiBold" FontSize="15" />
+                        <CheckBox x:Name="ShuffleCheck" Content="Shuffle" Margin="0,8,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Shuffle style" VerticalAlignment="Center" Width="110" />
+                            <ComboBox x:Name="OrderBox" Width="260">
+                                <ComboBoxItem Content="Smart shuffle (recommended)" Tag="smart" /><ComboBoxItem Content="Random shuffle" Tag="random" />
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock x:Name="OrderHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <Button x:Name="ClearHistoryButton" Content="Forget what played recently" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnClearHistoryClick"
+                                ToolTip="Smart shuffle remembers the last videos shown, also between sessions. This clears that memory." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
+                        <TextBlock Text="Recovery and reliability" FontWeight="SemiBold" FontSize="15" />
+                        <CheckBox x:Name="AutoRecoverCheck" Content="Recover automatically" Margin="0,8,0,0" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="A video that cannot be opened is skipped; one that fails twice is left out for the rest of the session, and a missing file is passed over. If the web player stops working it is restarted up to three times (with growing pauses) before the basic player takes over. If the screen saver ended abnormally twice in a row, the next run starts in the basic player. Nothing retries forever; the log (Diagnostics) records every step." />
                         <Button Content="Playback trial (compare video engines)..." HorizontalAlignment="Left"
-                                Margin="0,24,0,0" Click="OnTrialClick"
+                                Margin="0,16,0,0" Click="OnTrialClick"
                                 ToolTip="A test tool that plays one of your videos with two different engines so we can compare quality. It does not change your settings." />
-                    </StackPanel></ContentControl>
-                </ScrollViewer>
+                </StackPanel></ContentControl>
+                </StackPanel></ScrollViewer>
             </TabItem>
 
             <!-- ============ Windows screen saver ============ -->

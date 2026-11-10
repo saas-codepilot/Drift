@@ -21,6 +21,9 @@ internal sealed record LogMessage(string Text) : PlayerMessage;
 
 internal sealed record FatalMessage(string Text) : PlayerMessage;
 
+/// <summary>Measured by the page while a clip plays: the real frame rate and how many frames the browser had to drop (-1 = not available).</summary>
+internal sealed record StatsMessage(string Id, double Fps, int Dropped, int Total) : PlayerMessage;
+
 internal static class PlayerMessageParser
 {
     /// <summary>Parses one JSON message. Returns null for anything unknown or damaged; never throws.</summary>
@@ -48,6 +51,7 @@ internal static class PlayerMessageParser
                 "input" => new InputMessage(Str(root, "kind") ?? "unknown"),
                 "log" => new LogMessage(Str(root, "text") ?? ""),
                 "fatal" => new FatalMessage(Str(root, "text") ?? "unknown error"),
+                "stats" => Str(root, "id") is string sid ? new StatsMessage(sid, Num(root, "fps"), Int(root, "dropped", -1), Int(root, "total", -1)) : null,
                 _ => null,
             };
         }
@@ -60,6 +64,9 @@ internal static class PlayerMessageParser
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private static int Int(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i) ? i : 0;
+    private static int Int(JsonElement e, string name, int fallback = 0) =>
+        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i) ? i : fallback;
+
+    private static double Num(JsonElement e, string name) =>
+        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d) && !double.IsNaN(d) ? d : 0;
 }

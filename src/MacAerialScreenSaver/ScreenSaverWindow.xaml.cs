@@ -49,6 +49,8 @@ public partial class ScreenSaverWindow : Window
     private bool _firstPlayingLogged;
     private PlaylistController? _fallbackList;
     private PlaylistEntry? _fallbackCurrent;
+    private bool _closed;
+    private bool _restarting;
 
     /// <param name="boundsInPixels">The monitor area this window covers, in physical pixels.</param>
     /// <param name="settings">User settings (mute, volume, fade and fit are used here).</param>
@@ -68,7 +70,14 @@ public partial class ScreenSaverWindow : Window
 
         Player.IsMuted = settings.Muted || !playAudio;
         Player.Volume = settings.Volume;
-        Player.Stretch = settings.FillScreen ? System.Windows.Media.Stretch.UniformToFill : System.Windows.Media.Stretch.Uniform;
+        // The basic player supports the picture size and the speed; colour changes and transitions need the web player.
+        Player.Stretch = DisplayModes.Normalize(settings.FitMode, settings.FillScreen) switch
+        {
+            DisplayModes.Fit => System.Windows.Media.Stretch.Uniform,
+            DisplayModes.Original => System.Windows.Media.Stretch.None,
+            _ => System.Windows.Media.Stretch.UniformToFill,
+        };
+        Player.SpeedRatio = Math.Clamp(settings.PlaybackSpeed, 0.5, 1.5);
 
         PreviewKeyDown += (_, _) => ExitIfArmed();
         PreviewMouseDown += (_, _) => ExitIfArmed();
@@ -83,6 +92,12 @@ public partial class ScreenSaverWindow : Window
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
+
+    /// <summary>Where the history of played videos is kept (also tells which videos have really played on this PC).</summary>
+    internal PlayHistory? History { get; set; }
+
+    /// <summary>Start in the basic player (set after several runs in a row ended abnormally).</summary>
+    internal bool ForceFallback { get; set; }
 
     /// <summary>Receives (kind, text) for every player event. Only the "/selftest" mode sets this.</summary>
     internal Action<string, string>? SelfTestSink { get; set; }
@@ -131,6 +146,12 @@ public partial class ScreenSaverWindow : Window
         try
         {
             StartOpenTimer();
+            if (ForceFallback)
+            {
+                StartFallback("the previous runs ended unexpectedly, so the basic player is used this time");
+                return;
+            }
+
             await StartWebPlayerAsync();
         }
         catch (Exception ex)
@@ -177,7 +198,18 @@ public partial class ScreenSaverWindow : Window
         core.ProcessFailed += (_, args) =>
         {
             AppLog.Error($"[{_label}] WebView2 process failed: {args.ProcessFailedKind}");
-            if (!_usingFallback)
+            if (_usingFallback || _closed)
+            {
+                return;
+            }
+
+            // First try to start the web player again (a few times, with growing pauses); only then fall back to the basic player.
+            if (_settings.AutoRecover && _playlist is not null && _playlist.Health.TryRestart(out TimeSpan delay))
+            {
+                AppLog.Info($"[{_label}] Restarting the web player in {delay.TotalSeconds:0.#} s (restart {_playlist.Health.RestartsInWindow} of 3).");
+                _ = RestartWebPlayerAsync(delay);
+            }
+            else
             {
                 StartFallback($"the web player stopped working ({args.ProcessFailedKind})");
             }
@@ -189,18 +221,53 @@ public partial class ScreenSaverWindow : Window
             core.SetVirtualHostNameToFolderMapping(HostFor(folder), folder, CoreWebView2HostResourceAccessKind.Allow);
         }
 
-        string config = JsonSerializer.Serialize(new
-        {
-            fade = _settings.FadeSeconds,
-            fill = _settings.FillScreen,
-            muted = _settings.Muted || !_playAudio,
-            volume = _settings.Volume,
-            threshold = MouseMoveThresholdDips,
-        });
+        string config = JsonSerializer.Serialize(PlaybackConfig.ForPage(_settings, _playAudio, MouseMoveThresholdDips));
 
-        AppLog.Info($"[{_label}] Starting the crossfade player (WebView2 {SafeVersion()}), {_playlist!.Count} video(s), fade {_settings.FadeSeconds:0.0}s.");
+        AppLog.Info($"[{_label}] Starting the cinematic player (WebView2 {SafeVersion()}), {_playlist!.Count} video(s), " +
+                    $"transition {TransitionStyles.NameOf(_settings.TransitionStyle)} {_settings.FadeSeconds:0.0}s, order {_settings.PlayOrder}, " +
+                    $"picture {_settings.FitMode}, speed {_settings.PlaybackSpeed:0.0#}x.");
         core.NavigateToString(PlayerHtml.Page.Replace(PlayerHtml.ConfigToken, config));
         view.Focus();
+    }
+
+    /// <summary>Throws the stopped web view away and starts a new one. The playlist carries on with the next video.</summary>
+    private async Task RestartWebPlayerAsync(TimeSpan delay)
+    {
+        if (_restarting)
+        {
+            return;
+        }
+
+        _restarting = true;
+        try
+        {
+            WebView2? old = _web;
+            _web = null;
+            await Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (old is not null)
+                {
+                    Root.Children.Remove(old);
+                    old.Dispose();
+                }
+            }));
+            await Task.Delay(delay);
+            if (_closed || _usingFallback)
+            {
+                return;
+            }
+
+            await StartWebPlayerAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"[{_label}] The web player could not be restarted", ex);
+            StartFallback("the web player could not be restarted: " + ex.Message);
+        }
+        finally
+        {
+            _restarting = false;
+        }
     }
 
     private static IEnumerable<string> FoldersOf(PlaylistController playlist) =>
@@ -257,6 +324,8 @@ public partial class ScreenSaverWindow : Window
             case PlayingMessage playing:
                 StopOpenTimer();
                 _playlist.ReportPlaying(playing.Id);
+                _sizes[playing.Id] = (playing.Width, playing.Height);
+                History?.RecordVerified(playing.Id, playing.Width, playing.Height, 0);
                 AppLog.Info($"[{_label}] Now playing '{_playlist.Find(playing.Id)?.Title}': the player decodes it at {playing.Width}x{playing.Height}.");
                 SelfTestSink?.Invoke("playing", $"{playing.Id}|{playing.Width}|{playing.Height}");
                 if (!_firstPlayingLogged)
@@ -277,6 +346,16 @@ public partial class ScreenSaverWindow : Window
 
                 break;
 
+            case StatsMessage stats:
+            {
+                (int width, int height) = LastSize(stats.Id);
+                History?.RecordVerified(stats.Id, width, height, stats.Fps);
+                string drops = stats.Total > 0 ? $", {stats.Dropped} of {stats.Total} frames dropped ({100.0 * stats.Dropped / stats.Total:0.#}%)" : "";
+                string rate = stats.Fps > 0 ? stats.Fps.ToString("0.#") + " fps" : "frame rate not measured yet";
+                AppLog.Info($"[{_label}] Playback of '{_playlist.Find(stats.Id)?.Title}': {rate}{drops}.");
+                break;
+            }
+
             case InputMessage:
                 ExitIfArmed();
                 break;
@@ -294,10 +373,22 @@ public partial class ScreenSaverWindow : Window
         }
     }
 
+    private readonly Dictionary<string, (int Width, int Height)> _sizes = new(StringComparer.OrdinalIgnoreCase);
+
+    private (int Width, int Height) LastSize(string id) => _sizes.TryGetValue(id, out var size) ? size : (0, 0);
+
     private void SendNextItem(string purpose)
     {
         PlaylistEntry? entry = _playlist!.NextEntry();
-        if (entry is null || _web?.CoreWebView2 is null)
+        if (entry is null)
+        {
+            // Nothing playable is left (every file is missing or failed). Say so instead of leaving a black screen.
+            string detail = _playlist.Skipped.Count > 0 ? "\n\n" + string.Join("\n", _playlist.Skipped.Take(3)) : "";
+            ShowStatus("None of the selected videos can be played right now." + detail);
+            return;
+        }
+
+        if (_web?.CoreWebView2 is null)
         {
             return;
         }
@@ -312,6 +403,7 @@ public partial class ScreenSaverWindow : Window
             src,
             trimStart = entry.TrimStart,
             trimEnd = entry.TrimEnd,
+            silent = AudioPlan.IsSilent(_settings, entry.Id, _playAudio),
         });
         _web.CoreWebView2.PostWebMessageAsJson(json);
     }
@@ -350,7 +442,7 @@ public partial class ScreenSaverWindow : Window
             return;
         }
 
-        _fallbackList = new PlaylistController(usable, _settings.Shuffle);
+        _fallbackList = new PlaylistController(usable, _settings.PlayOrder, null, History, null, _playlist!.Health);
         Player.Visibility = Visibility.Visible;
         StartOpenTimer();
         PlayNextFallback();
@@ -367,6 +459,7 @@ public partial class ScreenSaverWindow : Window
         try
         {
             AppLog.Info($"[{_label}] Loading video: {_fallbackCurrent.FilePath}");
+            Player.IsMuted = AudioPlan.IsSilent(_settings, _fallbackCurrent.Id, _playAudio);
             Player.Source = new Uri(_fallbackCurrent.FilePath, UriKind.Absolute);
             Player.Play();
         }
@@ -476,6 +569,7 @@ public partial class ScreenSaverWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _closed = true;
         StopOpenTimer();
 
         try

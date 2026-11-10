@@ -1,36 +1,84 @@
+using System.IO;
 using MacAerialScreenSaver.Library;
 
 namespace MacAerialScreenSaver.Playback;
 
 /// <summary>
 /// Decides which video comes next and when to give up. The page asks for videos ("need"), the controller answers from
-/// the playlist order. If video after video fails to play, it reports that nothing works instead of looping on errors forever.
+/// the playlist order. Videos whose file has gone missing, or that failed twice in this session, are skipped. If video
+/// after video fails to play, it reports that nothing works instead of looping on errors forever.
 /// </summary>
 internal sealed class PlaylistController
 {
     private readonly IReadOnlyList<PlaylistEntry> _entries;
-    private readonly PlaylistCursor _cursor;
+    private readonly PlaybackSequencer _sequencer;
+    private readonly PlayHistory? _history;
+    private readonly Func<string, bool> _fileExists;
     private readonly List<string> _failures = new();
+    private readonly List<string> _skipped = new();
 
-    public PlaylistController(IReadOnlyList<PlaylistEntry> entries, bool shuffle, Random? random = null)
+    public PlaylistController(IReadOnlyList<PlaylistEntry> entries, string order, Random? random = null, PlayHistory? history = null,
+        Func<string, bool>? fileExists = null, PlaybackHealth? health = null)
     {
         _entries = entries;
-        _cursor = new PlaylistCursor(entries.Count, shuffle, random);
+        _history = history;
+        _fileExists = fileExists ?? File.Exists;
+        Health = health ?? new PlaybackHealth();
+        _sequencer = new PlaybackSequencer(entries.Select(e => e.Id).ToList(), order, random, () => _history?.Recent ?? Array.Empty<string>());
+    }
+
+    /// <summary>The older form: shuffle on means smart shuffle.</summary>
+    public PlaylistController(IReadOnlyList<PlaylistEntry> entries, bool shuffle, Random? random = null)
+        : this(entries, shuffle ? PlayOrders.Smart : PlayOrders.Sequential, random)
+    {
     }
 
     public int Count => _entries.Count;
 
     public IReadOnlyList<PlaylistEntry> Entries => _entries;
 
+    public PlaybackHealth Health { get; }
+
     public int ConsecutiveFailures { get; private set; }
 
     /// <summary>What went wrong with the videos that failed since the last one that played.</summary>
     public IReadOnlyList<string> RecentFailures => _failures;
 
+    /// <summary>Videos that were passed over because the file is gone or they failed repeatedly.</summary>
+    public IReadOnlyList<string> Skipped => _skipped;
+
+    /// <summary>The next playable video, or null when the playlist is empty or none of its videos can be played.</summary>
     public PlaylistEntry? NextEntry()
     {
-        int index = _cursor.Next();
+        int index = _sequencer.Next(IsPlayable);
         return index < 0 ? null : _entries[index];
+    }
+
+    private bool IsPlayable(int index)
+    {
+        PlaylistEntry e = _entries[index];
+        if (Health.ShouldSkip(e.Id))
+        {
+            Note($"{e.Title}: skipped because it failed more than once.");
+            return false;
+        }
+
+        if (!_fileExists(e.FilePath))
+        {
+            Note($"{e.Title}: the file is missing.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private void Note(string text)
+    {
+        if (!_skipped.Contains(text))
+        {
+            _skipped.Add(text);
+            AppLog.Info("Playlist: " + text);
+        }
     }
 
     public PlaylistEntry? Find(string id) => _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -39,12 +87,15 @@ internal sealed class PlaylistController
     {
         ConsecutiveFailures = 0;
         _failures.Clear();
+        Health.VideoPlayed(id);
+        _history?.RecordPlayed(id);
     }
 
     /// <summary>Records a failed video. Returns true when it is time to give up (every video has failed in a row).</summary>
     public bool ReportError(string id, string text)
     {
         ConsecutiveFailures++;
+        Health.VideoFailed(id);
         PlaylistEntry? e = Find(id);
         _failures.Add($"{e?.Title ?? id}: {text}");
         return ConsecutiveFailures >= Math.Max(2, _entries.Count);

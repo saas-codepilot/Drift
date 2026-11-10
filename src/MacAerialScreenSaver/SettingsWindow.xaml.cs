@@ -64,13 +64,12 @@ public partial class SettingsWindow : Window
         FadeSlider.Value = Math.Round(_settings.FadeSeconds * 2) / 2;
         UpdateFadeLabel();
         FadeSlider.ValueChanged += (_, _) => UpdateFadeLabel();
-        FillRadio.IsChecked = _settings.FillScreen;
-        FitRadio.IsChecked = !_settings.FillScreen;
         ShuffleCheck.IsChecked = _settings.Shuffle;
         AllMonitorsCheck.IsChecked = _settings.AllMonitors;
         MuteCheck.IsChecked = _settings.Muted;
         VolumeSlider.Value = _settings.Volume;
         VolumeSlider.IsEnabled = !_settings.Muted;
+        InitPlaybackStudio();
 
         // Windows screen saver tab
         IdleBox.ItemsSource = IdleChoices;
@@ -902,7 +901,7 @@ public partial class SettingsWindow : Window
         _settings.VideoPaths = _custom.Select(c => c.Path).ToList();
         _settings.IncludeCustomVideos = includeCustom;
         _settings.FadeSeconds = FadeSlider.Value;
-        _settings.FillScreen = FillRadio.IsChecked == true;
+        SavePlaybackStudio();
         _settings.Shuffle = ShuffleCheck.IsChecked == true;
         _settings.AllMonitors = AllMonitorsCheck.IsChecked == true;
         _settings.Muted = MuteCheck.IsChecked == true;
@@ -924,7 +923,7 @@ public partial class SettingsWindow : Window
         }
 
         AppLog.Info($"Settings saved. Library videos: {libraryIds.Count}, own videos: {(includeCustom ? _custom.Count : 0)}, " +
-                    $"fade {_settings.FadeSeconds:0.0}s, fill {_settings.FillScreen}, shuffle {_settings.Shuffle}, " +
+                    $"fade {_settings.FadeSeconds:0.0}s ({_settings.TransitionStyle}), picture {_settings.FitMode}, order {_settings.PlayOrder}, " +
                     $"all monitors {_settings.AllMonitors}, muted {_settings.Muted}, volume {_settings.Volume:0.00}");
         return true;
     }

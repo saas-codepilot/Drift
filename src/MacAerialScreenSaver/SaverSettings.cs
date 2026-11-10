@@ -57,6 +57,50 @@ internal sealed class SaverSettings
     /// <summary>"Dark" (default) or "Light". Applied instantly when changed and restored on the next start.</summary>
     public string Theme { get; set; } = "Dark";
 
+    // ---- cinematic playback (all optional: a settings file from an older version simply gets these defaults) ----
+
+    /// <summary>How one video changes to the next (see <see cref="Playback.TransitionStyles"/>). The length is <see cref="FadeSeconds"/>.</summary>
+    public string TransitionStyle { get; set; } = Playback.TransitionStyles.Crossfade;
+
+    /// <summary>"smart", "random" or "sequential". Empty in files from older versions: then <see cref="Shuffle"/> decides.</summary>
+    public string PlayOrder { get; set; } = "";
+
+    /// <summary>A clip is shown for at least this many seconds (shorter clips repeat). 0 = no minimum.</summary>
+    public int MinClipSeconds { get; set; }
+
+    /// <summary>A clip is shown for at most this many seconds. 0 = the whole clip.</summary>
+    public int MaxClipSeconds { get; set; }
+
+    /// <summary>"fill", "smartcrop", "fit" or "original". Empty in older files: then <see cref="FillScreen"/> decides.</summary>
+    public string FitMode { get; set; } = "";
+
+    /// <summary>Where a cropped picture is anchored, in percent (50 = centred).</summary>
+    public double CropX { get; set; } = 50;
+
+    public double CropY { get; set; } = 50;
+
+    /// <summary>Percent, 100 = unchanged.</summary>
+    public double Brightness { get; set; } = 100;
+
+    public double Contrast { get; set; } = 100;
+
+    public double Saturation { get; set; } = 100;
+
+    /// <summary>A very light warm tint, 0 to 30 percent.</summary>
+    public double Warmth { get; set; }
+
+    /// <summary>1.0 = normal speed.</summary>
+    public double PlaybackSpeed { get; set; } = 1.0;
+
+    /// <summary>Sound fades out and in at a transition instead of switching.</summary>
+    public bool AudioFade { get; set; } = true;
+
+    /// <summary>Videos that never play sound, even when sound is on.</summary>
+    public List<string> SilentVideoIds { get; set; } = new();
+
+    /// <summary>Restart the player and skip broken videos by itself.</summary>
+    public bool AutoRecover { get; set; } = true;
+
     /// <summary>Repairs values that are missing or out of range (e.g. from a hand-edited file).</summary>
     public void Normalize()
     {
@@ -73,5 +117,25 @@ internal sealed class SaverSettings
         FavoriteLocalPaths ??= new List<string>();
         FavoriteLocalPaths = FavoriteLocalPaths.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Theme = ThemeManager.Normalize(Theme);
+
+        TransitionStyle = Playback.TransitionStyles.Normalize(TransitionStyle);
+        PlayOrder = Playback.PlayOrders.Normalize(PlayOrder, Shuffle);
+        Shuffle = PlayOrder != Playback.PlayOrders.Sequential;
+        FitMode = Playback.DisplayModes.Normalize(FitMode, FillScreen);
+        FillScreen = FitMode is Playback.DisplayModes.Fill or Playback.DisplayModes.SmartCrop;
+        MinClipSeconds = Math.Clamp(MinClipSeconds, 0, 600);
+        MaxClipSeconds = MaxClipSeconds <= 0 ? 0 : Math.Clamp(MaxClipSeconds, Math.Max(5, MinClipSeconds), 3600);
+        CropX = Num(CropX, 50, 0, 100);
+        CropY = Num(CropY, 50, 0, 100);
+        Brightness = Num(Brightness, 100, 60, 140);
+        Contrast = Num(Contrast, 100, 60, 140);
+        Saturation = Num(Saturation, 100, 0, 160);
+        Warmth = Num(Warmth, 0, 0, 30);
+        PlaybackSpeed = Num(PlaybackSpeed, 1.0, 0.5, 1.5);
+        SilentVideoIds ??= new List<string>();
+        SilentVideoIds = SilentVideoIds.Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    private static double Num(double value, double fallback, double min, double max) =>
+        double.IsNaN(value) || double.IsInfinity(value) ? fallback : Math.Clamp(value, min, max);
 }
