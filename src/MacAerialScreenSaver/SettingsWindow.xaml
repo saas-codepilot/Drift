@@ -506,8 +506,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
                 <ContentControl Style="{StaticResource GlassPanel}" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,14"><StackPanel>
                         <TextBlock Text="Playback behaviour" FontWeight="SemiBold" FontSize="15" />
-                        <CheckBox x:Name="AllMonitorsCheck" Margin="0,8,0,0"
-                                  Content="Play video on all monitors (default: main monitor only; the others stay black)" />
+                        <TextBlock x:Name="AllMonitorsCheck" Margin="0,8,0,0" TextWrapping="Wrap" Opacity="0.75"
+                                   Text="Several monitors, panorama and per-monitor videos are set on the Monitors tab." />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Playback speed" VerticalAlignment="Center" Width="110" />
                             <Slider x:Name="SpeedSlider" Minimum="0.5" Maximum="1.5" Width="240" TickFrequency="0.05" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
@@ -697,6 +697,7 @@
             </TabItem>
 
             <!-- ============ Widget Studio (content is created in code after the window opens) ============ -->
+            <TabItem Header="Monitors" x:Name="MonitorsTab" />
             <TabItem Header="Widgets" x:Name="WidgetsTab" />
 
             <TabItem Header="Windows screen saver">

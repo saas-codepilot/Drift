@@ -33,12 +33,12 @@ public partial class ScreenSaverWindow : Window
 
     private static bool s_exitRequested;
 
-    private readonly Rect _boundsInPixels;
+    private Rect _boundsInPixels;
     private readonly SaverSettings _settings;
     private readonly PlaylistController? _playlist;
     private readonly string? _problem;
     private readonly bool _playAudio;
-    private readonly string _label;
+    private string _label;
     private readonly Stopwatch _sinceCreated = Stopwatch.StartNew();
     private readonly Dictionary<string, string> _hostByFolder = new(StringComparer.OrdinalIgnoreCase);
 
@@ -101,6 +101,22 @@ public partial class ScreenSaverWindow : Window
 
     /// <summary>Receives (kind, text) for every player event. Only the "/selftest" mode sets this.</summary>
     internal Action<string, string>? SelfTestSink { get; set; }
+
+    /// <summary>Set before closing a window on purpose (its monitor was unplugged or the layout changed): closing it must not end the whole saver.</summary>
+    internal bool Retiring { get; set; }
+
+    /// <summary>Puts the window on new bounds after a display change (physical pixels).</summary>
+    internal void MoveTo(Rect boundsInPixels)
+    {
+        _boundsInPixels = boundsInPixels;
+        _label = $"monitor {boundsInPixels.X:0},{boundsInPixels.Y:0} ({boundsInPixels.Width:0}x{boundsInPixels.Height:0})";
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (!SetWindowPos(hwnd, HwndTopmost, (int)boundsInPixels.X, (int)boundsInPixels.Y, (int)boundsInPixels.Width, (int)boundsInPixels.Height, SwpShowWindow))
+        {
+            AppLog.Error($"[{_label}] SetWindowPos failed after a display change (Win32 error {Marshal.GetLastWin32Error()}).");
+        }
+    }
 
     /// <summary>True when this window shows videos (as opposed to a black input-catching window).</summary>
     internal bool PlaysVideo => _playlist is not null;
@@ -582,7 +598,7 @@ public partial class ScreenSaverWindow : Window
             AppLog.Error($"[{_label}] Error while releasing the video player", ex);
         }
 
-        RequestExit();
+        if (!Retiring) RequestExit();
     }
 
     // ---- exit on input ----

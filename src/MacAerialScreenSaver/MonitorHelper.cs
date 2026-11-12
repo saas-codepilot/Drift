@@ -34,7 +34,7 @@ internal static class MonitorHelper
                         primary = (info.Flags & 1) != 0;
                     }
 
-                    list.Add(new Widgets.MonitorInfo(bounds, device, primary, list.Count));
+                    list.Add(new Widgets.MonitorInfo(bounds, device, primary, list.Count, RefreshRateOf(device), FriendlyNameOf(device)));
                     return true;
                 },
                 IntPtr.Zero);
@@ -53,6 +53,42 @@ internal static class MonitorHelper
         return list;
     }
 
+    /// <summary>The current refresh rate of a display in Hz, or 0 when Windows does not say.</summary>
+    private static int RefreshRateOf(string device)
+    {
+        try
+        {
+            var mode = new DevMode { dmDeviceName = "", dmFormName = "", dmSize = (short)Marshal.SizeOf<DevMode>() };
+            if (!string.IsNullOrEmpty(device) && EnumDisplaySettings(device, -1, ref mode) && mode.dmDisplayFrequency > 1) return mode.dmDisplayFrequency;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            AppLog.Error("Could not read the refresh rate", ex);
+        }
+
+        return 0;
+    }
+
+    /// <summary>The monitor's own name ("DELL U2720Q") when Windows has one; generic drivers give "Generic PnP Monitor", which is not shown.</summary>
+    private static string FriendlyNameOf(string device)
+    {
+        try
+        {
+            var d = new DisplayDevice { DeviceName = "", DeviceString = "", DeviceID = "", DeviceKey = "", Size = Marshal.SizeOf<DisplayDevice>() };
+            if (!string.IsNullOrEmpty(device) && EnumDisplayDevices(device, 0, ref d, 0))
+            {
+                string name = (d.DeviceString ?? "").Trim();
+                if (name.Length > 0 && !name.StartsWith("Generic", StringComparison.OrdinalIgnoreCase)) return name;
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            AppLog.Error("Could not read the monitor name", ex);
+        }
+
+        return "";
+    }
+
     private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, ref NativeRect rect, IntPtr data);
 
     [DllImport("user32.dll")]
@@ -60,6 +96,51 @@ internal static class MonitorHelper
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetMonitorInfoW")]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoEx info);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumDisplaySettingsW")]
+    private static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DevMode mode);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "EnumDisplayDevicesW")]
+    private static extern bool EnumDisplayDevices(string device, uint index, ref DisplayDevice info, uint flags);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayDevice
+    {
+        public int Size;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceString;
+
+        public int StateFlags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceID;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceKey;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DevMode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmDeviceName;
+
+        public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public int dmFields;
+        public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmFormName;
+
+        public short dmLogPixels;
+        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+        public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct MonitorInfoEx

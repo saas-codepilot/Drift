@@ -179,47 +179,14 @@ public partial class App : Application
         }
 
         IReadOnlyList<Widgets.MonitorInfo> monitorInfos = MonitorHelper.GetMonitors();
-        IReadOnlyList<Rect> monitors = monitorInfos.Select(m => m.Bounds).ToList();
-        AppLog.Info($"Found {monitors.Count} monitor(s); video on {(settings.AllMonitors ? "all of them" : "the main one")}.");
+        AppLog.Info($"Found {monitorInfos.Count} monitor(s): " + string.Join("; ", monitorInfos.Select(m => m.DisplayName + " " + m.Detail())));
 
-        // The main monitor has its top-left corner at (0, 0) in virtual-desktop pixels.
-        int videoMonitor = MonitorSelector.PickPrimary(monitors.Select(m => m.X == 0 && m.Y == 0).ToList());
-
-        var windows = new List<ScreenSaverWindow>();
-        for (int i = 0; i < monitors.Count; i++)
-        {
-            bool showsVideo = settings.AllMonitors || i == videoMonitor;
-            bool playAudio = showsVideo && !windows.Any(w => w.PlaysVideo);
-
-            // Each monitor with video gets its own order, so with several monitors they show different videos.
-            PlaylistController? controller = showsVideo && playlist.Entries.Count > 0
-                ? new PlaylistController(playlist.Entries, settings.PlayOrder, null, history)
-                : null;
-            string? message = showsVideo ? noVideoMessage : null;
-
-            var window = new ScreenSaverWindow(monitors[i], settings, controller, message, playAudio) { History = history, ForceFallback = safeMode };
-            window.Show();
-            windows.Add(window);
-        }
+        // One window per monitor (or one panorama window across several), each with its own playlist; see MultiMonitor.MonitorPlan.
+        var session = new MultiMonitor.MonitorSession(settings, playlist, noVideoMessage, history, safeMode);
+        session.Apply(monitorInfos);
 
         // Make sure keyboard input reaches one of our windows.
-        windows[Math.Max(0, videoMonitor)].Activate();
-
-        // Widgets (clock, date) live in their own click-through windows above the video windows; the video player is not involved.
-        IReadOnlyList<Widgets.WidgetOverlayWindow> overlays = Widgets.WidgetOverlays.Show(Widgets.WidgetStore.Load(), monitorInfos);
-        if (overlays.Count > 0)
-        {
-            // Activating a video window can bring it above the overlays, so put them back on top shortly after start.
-            var raise = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            int raises = 0;
-            raise.Tick += (_, _) =>
-            {
-                foreach (Widgets.WidgetOverlayWindow o in overlays) o.RaiseToTop();
-                if (++raises >= 5) raise.Stop();
-            };
-            raise.Start();
-            foreach (Widgets.WidgetOverlayWindow o in overlays) o.RaiseToTop();
-        }
+        session.ActivateOne();
 
         StartSleepTimer(settings);
 
@@ -237,23 +204,48 @@ public partial class App : Application
                 StopBecauseOfSession();
             }
         };
+        // A monitor plugged in, unplugged, a changed resolution or a new main display: wait until Windows has settled, then lay the windows out again.
+        // Windows that are still right are left alone, so playback does not restart for nothing. If no window is left, the saver ends instead of leaving a dead screen.
+        var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        settle.Tick += (_, _) =>
+        {
+            settle.Stop();
+            try
+            {
+                session.Apply(MonitorHelper.GetMonitors());
+                if (session.WindowCount == 0)
+                {
+                    AppLog.Info("No screen saver window is left after the display change: closing the screen saver.");
+                    Shutdown();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not lay the screen saver out again after the display change; closing it", ex);
+                Shutdown();
+            }
+        };
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            AppLog.Info("The display layout changed; checking the monitors again.");
+            settle.Stop();
+            settle.Start();
+        }));
         Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
         {
             if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
             {
                 StopBecauseOfSession();
             }
-        };
-
-        // A monitor plugged in, unplugged or changed in resolution leaves our windows in the wrong places, so the saver
-        // ends and the next start lays itself out again. Windows can raise this event while the saver is starting, so the first seconds are ignored.
-        DateTime startedAt = DateTime.UtcNow;
-        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
-        {
-            if ((DateTime.UtcNow - startedAt).TotalSeconds > 4)
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
             {
-                AppLog.Info("The display layout changed: closing the screen saver.");
-                Dispatcher.BeginInvoke(new Action(Shutdown));
+                // Displays often come back in a different order or size after wake: check them again once Windows has settled.
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    AppLog.Info("Resumed from sleep; checking the monitors again.");
+                    settle.Stop();
+                    settle.Start();
+                }));
             }
         };
     }

@@ -33,6 +33,12 @@ internal sealed class PlaylistController
     {
     }
 
+    /// <summary>Several monitors with shared shuffle: asks whether a video is free (not on another monitor right now). Null means every video is allowed.</summary>
+    public Func<string, bool>? IsFreeElsewhere { get; set; }
+
+    /// <summary>Called when a video has really started, so other monitors can avoid it.</summary>
+    public Action<string>? OnPlaying { get; set; }
+
     public int Count => _entries.Count;
 
     public IReadOnlyList<PlaylistEntry> Entries => _entries;
@@ -51,6 +57,21 @@ internal sealed class PlaylistController
     public PlaylistEntry? NextEntry()
     {
         int index = _sequencer.Next(IsPlayable);
+        if (index < 0 && IsFreeElsewhere is not null)
+        {
+            // Fewer videos than monitors: showing the same video twice is better than showing nothing.
+            Func<string, bool>? keep = IsFreeElsewhere;
+            IsFreeElsewhere = null;
+            try
+            {
+                index = _sequencer.Next(IsPlayable);
+            }
+            finally
+            {
+                IsFreeElsewhere = keep;
+            }
+        }
+
         return index < 0 ? null : _entries[index];
     }
 
@@ -62,6 +83,8 @@ internal sealed class PlaylistController
             Note($"{e.Title}: skipped because it failed more than once.");
             return false;
         }
+
+        if (IsFreeElsewhere is not null && !IsFreeElsewhere(e.Id)) return false;
 
         if (!_fileExists(e.FilePath))
         {
@@ -89,6 +112,7 @@ internal sealed class PlaylistController
         _failures.Clear();
         Health.VideoPlayed(id);
         _history?.RecordPlayed(id);
+        OnPlaying?.Invoke(id);
     }
 
     /// <summary>Records a failed video. Returns true when it is time to give up (every video has failed in a row).</summary>

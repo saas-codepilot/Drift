@@ -174,3 +174,15 @@ Nothing was added in this milestone: no further candidate that passed the same v
 **Search, favourites, recent.** Search matches type name, description and category, and the name and description of each style (searching "Flip" shows the Clock card and opens the popup with Flip chosen). Favourites and Recent still store the same `Kind/Style/Variant` keys, so saved favourites, recent entries, layouts and profiles load as before. The category "World" is now labelled "World Clock" (display only; it was never stored).
 
 **Verification.** New unit tests (`WidgetGalleryTests.cs`): one card per kind, every preset in its own popup once, every variant reachable, every style creates the right real widget, search/favourites/recent, equal card sizes without overlap at several widths, popup shows every style. **Not verified:** how the gallery and popup look on a real screen, at other DPI scales, and in the Light theme.
+
+## Milestone: Professional Multi-Monitor Support (base 997239e)
+
+**Reused.** `MonitorHelper` (EnumDisplayMonitors), `MonitorInfo` keys (`DISPLAYn`), `ScreenSaverWindow`, `PlaylistController`, per-monitor widget layouts (`WidgetSettings.LayoutFor`) and `WidgetOverlays`. Single-monitor behaviour goes through the same code path and is covered by tests.
+
+**New.** `MultiMonitor/`: `MonitorPlan.Build` (pure: which windows for which monitors; modes Main, Independent, Panorama), `PanoramaMath` (union, gaps, aspect-correct placement, per-monitor slices, honest limits), `DisplayRecovery.Diff` (keep, move, add, remove windows by id), `SharedPlayback` (shared shuffle), `MonitorSession` (owns the windows; one failing window never stops the others), `MonitorsView` (the Monitors tab: layout drawn from real Windows positions, name, resolution, refresh rate, main flag, per-monitor mode and video list, panorama selection, saved settings of unplugged monitors). Settings gained `MonitorMode`, `SharedShuffle`, `Monitors`, `PanoramaMonitors`; old files keep their meaning (`AllMonitors`).
+
+**Display recovery.** Plug, unplug, resolution change and main-display change are handled by re-planning after the display settles (1.5 s) and changing only what differs; resume from sleep re-checks too. If no window is left the saver ends. Sleep, lock and sign-out still end the saver, as before.
+
+**Panorama.** One window over the union of the chosen monitors, one decoder, video scaled to cover (or fit) without stretching. Gaps between offset monitors are hidden parts of the picture; bezels are not compensated; different DPI scaling may soften one monitor. It is not a per-monitor synchronised multi-player.
+
+**Verification.** Unit tests over mocked monitor lists only. **Not verified:** any physical multi-monitor setup, hot-plug, wake with changed displays, mixed DPI, or panorama on real displays.

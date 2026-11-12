@@ -101,6 +101,22 @@ internal sealed class SaverSettings
     /// <summary>Restart the player and skip broken videos by itself.</summary>
     public bool AutoRecover { get; set; } = true;
 
+    // ---- multiple monitors (all optional: older files get the old behaviour) ----
+
+    /// <summary>"main", "independent" or "panorama" (see <see cref="MultiMonitor.MonitorModes"/>). Empty in older files: then <see cref="AllMonitors"/> decides.</summary>
+    public string MonitorMode { get; set; } = "";
+
+    /// <summary>With several monitors playing, true deals the videos from one shared order so two monitors do not show the same video at once.</summary>
+    public bool SharedShuffle { get; set; }
+
+    /// <summary>Monitor key (for example DISPLAY2) to what that monitor does. Entries of unplugged monitors are kept.</summary>
+    public Dictionary<string, MultiMonitor.MonitorProfile> Monitors { get; set; } = new();
+
+    /// <summary>The monitors the panorama spans, by key.</summary>
+    public List<string> PanoramaMonitors { get; set; } = new();
+
+    private static string Monitors_Key(string key) => key.Trim().ToUpperInvariant();
+
     /// <summary>Repairs values that are missing or out of range (e.g. from a hand-edited file).</summary>
     public void Normalize()
     {
@@ -117,6 +133,19 @@ internal sealed class SaverSettings
         FavoriteLocalPaths ??= new List<string>();
         FavoriteLocalPaths = FavoriteLocalPaths.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Theme = ThemeManager.Normalize(Theme);
+
+        MonitorMode = MultiMonitor.MonitorModes.Normalize(MonitorMode, AllMonitors);
+        AllMonitors = MonitorMode != MultiMonitor.MonitorModes.Main;
+        var cleaned = new Dictionary<string, MultiMonitor.MonitorProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string key, MultiMonitor.MonitorProfile? profile) in Monitors ?? new Dictionary<string, MultiMonitor.MonitorProfile>())
+        {
+            if (string.IsNullOrWhiteSpace(key) || profile is null) continue;
+            profile.Normalize();
+            cleaned[Monitors_Key(key)] = profile;
+        }
+
+        Monitors = cleaned;
+        PanoramaMonitors = (PanoramaMonitors ?? new List<string>()).Where(k => !string.IsNullOrWhiteSpace(k)).Select(Monitors_Key).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         TransitionStyle = Playback.TransitionStyles.Normalize(TransitionStyle);
         PlayOrder = Playback.PlayOrders.Normalize(PlayOrder, Shuffle);

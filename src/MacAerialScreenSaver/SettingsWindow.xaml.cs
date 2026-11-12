@@ -30,6 +30,7 @@ public partial class SettingsWindow : Window
     private static readonly int[] SleepChoices = { 1, 5, 10, 15, 20, 30, 45, 60, 90, 120 };
 
     private Widgets.WidgetStudioView? _studio;
+    private MultiMonitor.MonitorsView? _monitorsView;
 
     public SettingsWindow()
     {
@@ -55,6 +56,21 @@ public partial class SettingsWindow : Window
         SetUpLibraryView();
         UpdateStorageText();
 
+        // Monitors tab: the videos a monitor can be given are the ones in the playlist now (selected library videos, then personal files).
+        _monitorsView = new MultiMonitor.MonitorsView(_settings, () =>
+        {
+            Library.Catalog catalog = Library.CatalogLoader.Load();
+            var pool = new List<(string Id, string Title)>();
+            foreach (string id in OrderedSelectedIds()) pool.Add((id, catalog.FindItem(id)?.Title ?? id));
+            if (IncludeCustomCheck.IsChecked == true)
+            {
+                foreach (LocalVideoItem c in _custom.Where(c => !c.IsProblem)) pool.Add(("file:" + c.Path, System.IO.Path.GetFileNameWithoutExtension(c.Path)));
+            }
+
+            return pool;
+        });
+        MonitorsTab.Content = _monitorsView;
+
         // My videos tab
         CustomList.ItemsSource = _custom;
         IncludeCustomCheck.IsChecked = _settings.IncludeCustomVideos;
@@ -65,7 +81,6 @@ public partial class SettingsWindow : Window
         UpdateFadeLabel();
         FadeSlider.ValueChanged += (_, _) => UpdateFadeLabel();
         ShuffleCheck.IsChecked = _settings.Shuffle;
-        AllMonitorsCheck.IsChecked = _settings.AllMonitors;
         MuteCheck.IsChecked = _settings.Muted;
         VolumeSlider.Value = _settings.Volume;
         VolumeSlider.IsEnabled = !_settings.Muted;
@@ -903,7 +918,7 @@ public partial class SettingsWindow : Window
         _settings.FadeSeconds = FadeSlider.Value;
         SavePlaybackStudio();
         _settings.Shuffle = ShuffleCheck.IsChecked == true;
-        _settings.AllMonitors = AllMonitorsCheck.IsChecked == true;
+        _monitorsView?.Commit();
         _settings.Muted = MuteCheck.IsChecked == true;
         _settings.Volume = VolumeSlider.Value;
         _settings.IdleMinutes = SelectedIdleMinutes;
