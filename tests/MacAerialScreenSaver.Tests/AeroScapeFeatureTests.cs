@@ -6,6 +6,7 @@ using Xunit;
 
 namespace MacAerialScreenSaver.Tests;
 
+[Collection("SettingsFolder")]
 public class AeroScapeFeatureTests
 {
     [Fact]

@@ -4,6 +4,7 @@ using Xunit;
 namespace MacAerialScreenSaver.Tests;
 
 /// <summary>Uses a temporary folder so the tests never touch the real %AppData% settings.</summary>
+[Collection("SettingsFolder")]
 public sealed class SettingsStoreTests : IDisposable
 {
     private readonly string _originalFolder = SettingsStore.FolderPath;
