@@ -38,7 +38,7 @@ public sealed class WidgetGalleryModelTests
     [Fact]
     public void EveryRegisteredVariantAndClockStyle_IsAccessible()
     {
-        Assert.Equal(ClockStyles.All.Count, WidgetGallery.Of(WidgetKind.Clock).Styles.Count);
+        Assert.Equal(ClockStyles.All.Count(), WidgetGallery.Of(WidgetKind.Clock).Styles.Count);
         foreach (ClockStyle s in ClockStyles.All) Assert.Contains(WidgetGallery.Of(WidgetKind.Clock).Styles, p => p.Style == s);
         foreach (WidgetKind kind in Enum.GetValues<WidgetKind>().Where(k => k is not (WidgetKind.Clock or WidgetKind.Date)))
         {
