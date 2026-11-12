@@ -132,7 +132,7 @@ internal sealed class WidgetStudioView : UserControl
             toolbar.Children.Add(e);
         }
 
-        var trayLabel = new TextBlock { Text = "Widget tray: each card shows the widget at its default size and position. Use it as it is, or add it and customize.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
+        var trayLabel = new TextBlock { Text = "Widget gallery: one card per widget type. Click a card to choose from its styles, then add or customize it.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
         var tray = new WidgetTray();
         _tray = tray;
         tray.SetLists(_s.Favourites, _s.Recent);

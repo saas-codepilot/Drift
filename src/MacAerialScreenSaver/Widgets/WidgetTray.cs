@@ -25,7 +25,7 @@ internal static class WidgetCategories
 {
     public const string All = "All", Favourites = "Favourites", Recent = "Recent";
 
-    public static readonly string[] Names = { All, Favourites, Recent, "Clocks", "Weather", "Music", "Calendar", "World", "System", "Lifestyle", "Sun" };
+    public static readonly string[] Names = { All, Favourites, Recent, "Clocks", "Weather", "Music", "Calendar", "World Clock", "System", "Lifestyle", "Sun" };
 
     public static string Of(WidgetKind kind) => kind switch
     {
@@ -33,7 +33,7 @@ internal static class WidgetCategories
         WidgetKind.Weather => "Weather",
         WidgetKind.Music => "Music",
         WidgetKind.Calendar => "Calendar",
-        WidgetKind.WorldClock => "World",
+        WidgetKind.WorldClock => "World Clock",
         WidgetKind.SystemMonitor => "System",
         WidgetKind.Sunrise => "Sun",
         _ => "Lifestyle", // countdown, quote, stopwatch, focus timer
@@ -47,6 +47,19 @@ internal sealed record WidgetPreset(WidgetKind Kind, ClockStyle Style, string Na
     public string Key => $"{Kind}/{Style}/{Variant}";
 
     public string Category => WidgetCategories.Of(Kind);
+
+    /// <summary>The style's own name inside its widget type's popup ("Flip", "Glass tiles", "Big day").</summary>
+    public string StyleName => Kind switch
+    {
+        WidgetKind.Clock => ClockStyles.Name(Style),
+        WidgetKind.Date => Style == ClockStyle.Stacked ? "Big day" : "Standard",
+        _ => WidgetVariants.For(Kind).FirstOrDefault(v => v.Id == Variant)?.Name ?? Name,
+    };
+
+    /// <summary>A short description of the style when the registry has one (the data widgets' layouts do), otherwise empty.</summary>
+    public string StyleNote => Kind is WidgetKind.Clock or WidgetKind.Date
+        ? ""
+        : WidgetVariants.For(Kind).FirstOrDefault(v => v.Id == Variant)?.Description ?? "";
 
     /// <summary>A new widget with this preset's look, size and position.</summary>
     public WidgetConfig Create()
@@ -112,19 +125,19 @@ internal sealed record WidgetPreset(WidgetKind Kind, ClockStyle Style, string Na
     }
 }
 
-/// <summary>A gallery of cards with category buttons and a search box. Each card draws only the widget itself, at its default look, on a small sample chip.</summary>
+/// <summary>The gallery: category buttons, a search box and one card per widget type. Clicking a card opens a popup with every style of that type.</summary>
 internal sealed class WidgetTray : Border
 {
-    private const double CardW = 200;
+    private const double CardMinWidth = 210, CardHeight = 186, PreviewHeight = 88;
 
     public event Action<WidgetPreset, bool>? Chosen;
 
-    /// <summary>The star on a card was clicked.</summary>
+    /// <summary>The star on a style was clicked.</summary>
     public event Action<string>? FavouriteToggled;
 
-    private readonly WrapPanel _strip = new() { Orientation = Orientation.Horizontal };
+    private readonly ResponsiveGrid _grid = new() { MinItemWidth = CardMinWidth, ItemHeight = CardHeight, Gap = 12 };
     private readonly WrapPanel _categoryRow = new() { Margin = new Thickness(0, 0, 0, 6) };
-    private readonly TextBox _search = new() { Width = 200, Margin = new Thickness(0, 0, 12, 6), ToolTip = "Search by name or category" };
+    private readonly TextBox _search = new() { Width = 220, Margin = new Thickness(0, 0, 12, 6), ToolTip = "Search widget types and styles, for example Flip or Glass tiles" };
     private readonly TextBlock _count = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 };
     private readonly List<WidgetHost> _hosts = new();
     private readonly System.Windows.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -132,7 +145,11 @@ internal sealed class WidgetTray : Border
     private string _category = WidgetCategories.All;
     private IReadOnlyCollection<string> _favourites = Array.Empty<string>();
     private IReadOnlyList<string> _recent = Array.Empty<string>();
-    private readonly Dictionary<string, RadioButton> _categoryButtons = new();
+    private WidgetStylePicker? _picker;
+    private WidgetKind? _openKind;
+
+    /// <summary>The cards currently shown, one per widget type (used by tests and by the layout check).</summary>
+    internal IReadOnlyList<UIElement> Cards => _grid.Children.Cast<UIElement>().ToList();
 
     /// <summary>Shows every card with the given theme (empty = the plain preset look).</summary>
     public void SetTheme(string theme)
@@ -149,18 +166,20 @@ internal sealed class WidgetTray : Border
         bool recentChanged = !_recent.SequenceEqual(recent);
         _favourites = favourites.ToList();
         _recent = recent.ToList();
-        if (favouritesChanged || (recentChanged && _category == WidgetCategories.Recent)) Fill();
+        _picker?.SetFavourites(_favourites);
+        bool affectsCards = _category == WidgetCategories.Favourites ? favouritesChanged : _category == WidgetCategories.Recent && recentChanged;
+        if (affectsCards && _picker is null) Fill();
     }
 
     private void Fill()
     {
-        _strip.Children.Clear();
+        _grid.Children.Clear();
         _hosts.Clear();
-        IReadOnlyList<WidgetPreset> shown = WidgetPreset.Filter(_category, _search.Text, _favourites, _recent);
-        foreach (WidgetPreset preset in shown) _strip.Children.Add(Card(preset));
+        IReadOnlyList<WidgetTypeMatch> shown = WidgetGallery.Filter(_category, _search.Text, _favourites, _recent);
+        foreach (WidgetTypeMatch match in shown) _grid.Children.Add(Card(match));
         _count.Text = shown.Count == 0
-            ? (_category == WidgetCategories.Favourites ? "No favourites yet. Click the star on a card." : _category == WidgetCategories.Recent ? "Nothing used yet." : "No widget matches.")
-            : shown.Count + (shown.Count == 1 ? " widget" : " widgets");
+            ? (_category == WidgetCategories.Favourites ? "No favourites yet. Open a widget and click the star on a style." : _category == WidgetCategories.Recent ? "Nothing used yet." : "No widget matches.")
+            : shown.Count + (shown.Count == 1 ? " widget type" : " widget types");
     }
 
     public WidgetTray()
@@ -175,7 +194,6 @@ internal sealed class WidgetTray : Border
                 _category = captured;
                 Fill();
             };
-            _categoryButtons[name] = button;
             _categoryRow.Children.Add(button);
         }
 
@@ -184,10 +202,10 @@ internal sealed class WidgetTray : Border
         searchRow.Children.Add(_search);
         searchRow.Children.Add(_count);
         Fill();
-        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 300, Content = _strip };
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 400, Content = _grid, Padding = new Thickness(0, 0, 8, 0) };
         Child = new StackPanel { Children = { searchRow, _categoryRow, scroll } };
 
-        // One timer for all cards, running only while the gallery is on screen.
+        // One timer for all card previews, running only while the gallery is on screen.
         _timer.Tick += (_, _) =>
         {
             if (!IsVisible) return;
@@ -197,57 +215,89 @@ internal sealed class WidgetTray : Border
         Unloaded += (_, _) => _timer.Stop();
     }
 
-    private UIElement Card(WidgetPreset p)
+    private void Open(WidgetTypeMatch match)
     {
-        // The widget is drawn at its natural size (a 1920 x 1080 screen at full scale) and the Viewbox shrinks it to fit the chip.
-        WidgetConfig w = p.Create();
-        if (_theme.Length > 0) WidgetThemes.Apply(w, _theme);
-        RectF r = w.Rect;
-        w.SetRect(new RectF(0, 0, r.W, r.H));
-        double pxW = Math.Max(10, r.W * 1920), pxH = Math.Max(10, r.H * 1080);
-        var host = new WidgetHost { Width = pxW, Height = pxH, ManualTicks = true };
-        host.Show(new[] { w }, 1920, 1080);
-        _hosts.Add(host);
-        double chipH = Math.Clamp((CardW - 20) * pxH / pxW + 20, 84, 170);
-        var chip = new Border
+        if (_picker is not null) return;
+        _openKind = match.Type.Kind;
+        RefreshSelection();
+        var picker = new WidgetStylePicker(match.Type, match.Matches, _theme, _favourites);
+        _picker = picker;
+        picker.Chosen += (preset, customize) => Chosen?.Invoke(preset, customize);
+        picker.FavouriteToggled += key => FavouriteToggled?.Invoke(key);
+        if (Window.GetWindow(this) is { IsLoaded: true } owner) picker.Owner = owner;
+        else picker.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        try
         {
-            Width = CardW,
-            Height = chipH,
-            CornerRadius = new CornerRadius(8),
-            ClipToBounds = true,
-            Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x2A, 0x4A), Color.FromRgb(0x2B, 0x6E, 0x7F), 60),
-            Child = new Viewbox { Margin = new Thickness(10), Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = host },
-        };
-
-        chip.Cursor = System.Windows.Input.Cursors.Hand;
-        chip.ToolTip = "Click to add this widget and edit it in the large preview below";
-        chip.MouseLeftButtonUp += (_, _) => Chosen?.Invoke(p, true);
-
-        bool fav = _favourites.Contains(p.Key);
-        var star = new Button
+            picker.ShowDialog();
+        }
+        finally
         {
-            Content = fav ? "★" : "☆",
-            ToolTip = fav ? "Remove from favourites" : "Add to favourites",
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 4, 4, 0),
-            Padding = new Thickness(5, 0, 5, 1),
-            FontSize = 14,
+            _picker = null;
+            _openKind = null;
+            Fill();
+        }
+    }
+
+    private void RefreshSelection()
+    {
+        foreach (UIElement c in _grid.Children)
+        {
+            if (c is Border { Tag: WidgetTypeMatch m } b) ApplyCardStyle(b, m.Type.Kind == _openKind, b.IsMouseOver || b.IsKeyboardFocused);
+        }
+    }
+
+    private static void ApplyCardStyle(Border card, bool selected, bool hot)
+    {
+        card.SetResourceReference(Border.BorderBrushProperty, selected ? "Accent" : hot ? "GlassRimHover" : "GlassRim");
+        card.BorderThickness = new Thickness(selected ? 2 : 1);
+        card.SetResourceReference(Border.BackgroundProperty, hot || selected ? "GlassFill" : "CardGlassFill");
+        card.Effect = selected ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 0, Opacity = 0.55, Color = Color.FromRgb(0x3F, 0x8C, 0xFF) } : null;
+    }
+
+    /// <summary>One card for one widget type. Every card has the same size and the same parts: preview, title, count, one description line.</summary>
+    private UIElement Card(WidgetTypeMatch match)
+    {
+        WidgetTypeInfo type = match.Type;
+        WidgetPreset shownPreset = match.Matches.Count > 0 ? match.Matches[0] : type.Representative;
+        Border chip = PresetPreview.Chip(shownPreset, _theme, PreviewHeight, _hosts);
+
+        var title = new TextBlock { Text = type.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+        var count = new TextBlock { Text = type.CountText, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+        count.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        string note = match.Matches.Count > 0 && (_search.Text.Trim().Length > 0 || _category is WidgetCategories.Favourites or WidgetCategories.Recent)
+            ? (_category == WidgetCategories.Favourites ? "Favourite: " : _category == WidgetCategories.Recent ? "Used: " : "Matches: ") + string.Join(", ", match.Matches.Take(3).Select(p => p.StyleName)) + (match.Matches.Count > 3 ? " +" + (match.Matches.Count - 3) : "")
+            : type.Description;
+        var desc = new TextBlock { Text = note, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 30, ToolTip = note };
+        desc.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+
+        var text = new StackPanel { Margin = new Thickness(2, 7, 2, 0), Children = { title, count, desc } };
+        var inner = new StackPanel { Margin = new Thickness(8), Children = { chip, text } };
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(12),
+            Child = inner,
             Cursor = System.Windows.Input.Cursors.Hand,
+            Focusable = true,
+            Tag = match,
+            ToolTip = "Click to choose a style",
+            Background = Brushes.Transparent,
         };
-        star.Click += (_, _) => FavouriteToggled?.Invoke(p.Key);
-        var chipHolder = new Grid { Width = CardW };
-        chipHolder.Children.Add(chip);
-        chipHolder.Children.Add(star);
-
-        var name = new TextBlock { Text = p.Name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-        var shape = new TextBlock { Text = p.Shape, FontSize = 10.5, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, MaxWidth = CardW, Height = 28 };
-        var use = new Button { Content = "Add", Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 3, 10, 3), ToolTip = "Adds this widget exactly as shown" };
-        var custom = new Button { Content = "Customize", Padding = new Thickness(8, 3, 8, 3), ToolTip = "Adds it and jumps to its settings" };
-        use.Click += (_, _) => Chosen?.Invoke(p, false);
-        custom.Click += (_, _) => Chosen?.Invoke(p, true);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { use, custom } };
-        var inner = new StackPanel { Children = { chipHolder, name, shape, buttons } };
-        return new Border { Width = CardW, Margin = new Thickness(0, 0, 14, 8), Child = inner };
+        System.Windows.Automation.AutomationProperties.SetName(card, type.Title + ", " + type.CountText);
+        ApplyCardStyle(card, type.Kind == _openKind, false);
+        card.MouseEnter += (_, _) => ApplyCardStyle(card, type.Kind == _openKind, true);
+        card.MouseLeave += (_, _) => ApplyCardStyle(card, type.Kind == _openKind, card.IsKeyboardFocused);
+        card.GotKeyboardFocus += (_, _) => ApplyCardStyle(card, type.Kind == _openKind, true);
+        card.LostKeyboardFocus += (_, _) => ApplyCardStyle(card, type.Kind == _openKind, card.IsMouseOver);
+        card.MouseLeftButtonUp += (_, _) => Open(match);
+        card.KeyDown += (_, e) =>
+        {
+            if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
+            {
+                e.Handled = true;
+                Open(match);
+            }
+        };
+        return card;
     }
 }
