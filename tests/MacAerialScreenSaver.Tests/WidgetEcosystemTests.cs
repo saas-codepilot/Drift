@@ -608,6 +608,7 @@ public sealed class LayoutTransferTests
     }
 }
 
+[Collection("WeatherService")]
 public sealed class WidgetVariantRenderingTests
 {
     private static void RunSta(Action action)

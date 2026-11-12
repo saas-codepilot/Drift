@@ -7,6 +7,7 @@ using Xunit;
 
 namespace MacAerialScreenSaver.Tests;
 
+[Collection("WeatherService")]
 public sealed class WidgetThemeTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "mas-themes-" + Guid.NewGuid().ToString("N"));

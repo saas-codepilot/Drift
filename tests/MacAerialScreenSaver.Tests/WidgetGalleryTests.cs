@@ -180,6 +180,8 @@ public sealed class WidgetGalleryModelTests
     }
 }
 
+// Building previews of every widget can start a weather request, so these run one at a time with the other weather-sensitive tests.
+[Collection("WeatherService")]
 public sealed class WidgetGalleryUiTests
 {
     private static void RunSta(Action action)

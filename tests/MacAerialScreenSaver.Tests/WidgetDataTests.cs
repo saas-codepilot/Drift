@@ -52,6 +52,7 @@ public sealed class SolarTimesTests
     }
 }
 
+[Collection("WeatherService")]
 public sealed class WidgetLogicTests
 {
     [Fact]
@@ -464,6 +465,7 @@ public sealed class WidgetLogicTests
     }
 }
 
+[Collection("WeatherService")]
 public sealed class WidgetPresetRenderingTests
 {
     private static void RunSta(Action action)
