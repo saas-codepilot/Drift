@@ -266,6 +266,25 @@ jobs:
           if (-not $proc.WaitForExit(90000)) { $proc.Kill(); "codec check timed out" | Set-Content $out; exit 1 }
           if ($proc.ExitCode -ne 0) { exit 1 }
 
+      - name: Settings window - every tab opens and the window stays visible, from the .scr
+        id: tabtest
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
+          $out = Join-Path $env:MAS_LIVE_DIR "5-tabtest.txt"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Join-Path $PWD "dist/AeroScape.scr")
+          $psi.Arguments = "/tabtest `"$out`""
+          $psi.UseShellExecute = $false
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          if (-not $proc.WaitForExit(120000)) { $proc.Kill(); "tab test timed out" | Set-Content $out; exit 1 }
+          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          if (Test-Path $out) { $tail = if (Test-Path $log) { (Get-Content $log -Tail 40) -join "`n" } else { "no app.log" }; (Get-Content $out -Raw) + "`n--- app.log (tail) ---`n" + $tail | Set-Content $out }
+          if ($proc.ExitCode -ne 0) { exit 1 }
+
       - name: Show live reports
         if: always()
         shell: pwsh

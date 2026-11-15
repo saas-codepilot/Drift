@@ -110,6 +110,48 @@ public partial class SettingsWindow : Window
         UpdateStorageManager();
     }
 
+    // ---- tabs ----
+
+    private bool _widenedForWidgets;
+
+    /// <summary>The tabs, for the check that opens every tab of the real window.</summary>
+    internal IReadOnlyList<TabItem> Tabs => MainTabs.Items.OfType<TabItem>().ToList();
+
+    internal Widgets.WidgetStudioView? Studio => _studio;
+
+    internal void SelectTab(TabItem tab) => MainTabs.SelectedItem = tab;
+
+    /// <summary>
+    /// Only chooses which tab is shown. (SelectionChanged also bubbles up from combo boxes and lists inside the tabs, so only the tab strip itself counts.)
+    /// The first time the Widgets tab opens, a small window grows a little so the preview has room; it never closes, hides or minimises anything.
+    /// </summary>
+    private void OnMainTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, MainTabs) || !ReferenceEquals(MainTabs.SelectedItem, WidgetsTab) || _widenedForWidgets) return;
+        _widenedForWidgets = true;
+        try
+        {
+            if (WindowState != WindowState.Normal) return;
+            Rect work = SystemParameters.WorkArea;
+            double wantedWidth = Math.Min(1500, work.Width - 24), wantedHeight = Math.Min(900, work.Height - 24);
+            if (Width < wantedWidth)
+            {
+                Width = wantedWidth;
+                Left = Math.Max(work.Left + 8, Math.Min(Left, work.Right - Width - 8));
+            }
+
+            if (Height < wantedHeight)
+            {
+                Height = wantedHeight;
+                Top = Math.Max(work.Top + 8, Math.Min(Top, work.Bottom - Height - 8));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not make room for the Widgets tab", ex);
+        }
+    }
+
     // ---- closing, tray ----
 
     private bool _realClose;

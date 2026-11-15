@@ -19,17 +19,31 @@ public partial class App : Application
         AppIdentity.Apply();
         ThemeManager.Apply(SettingsStore.Load().Theme);
 
-        // A screen saver must never get stuck fullscreen, so any crash logs and exits.
+        // A screen saver must never get stuck fullscreen, so any crash there logs and exits. In the settings window a crash must NOT end the app:
+        // closing the window would only hide it in the notification area, which looks like the window "closed by itself". There the error is logged and shown.
         DispatcherUnhandledException += (_, args) =>
         {
             AppLog.Error("Unhandled UI exception", args.Exception);
             args.Handled = true;
+            if (_uiErrors is not null)
+            {
+                _uiErrors.Add(args.Exception.ToString());
+                return;
+            }
+
+            if (_keepRunningOnUiError)
+            {
+                ReportSettingsProblem(args.Exception);
+                return;
+            }
+
             Shutdown(1);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             AppLog.Error("Unhandled exception", args.ExceptionObject as Exception);
 
         LaunchOptions options = LaunchOptions.Parse(e.Args);
+        _keepRunningOnUiError = options.Mode is LaunchMode.Configure or LaunchMode.Tray or LaunchMode.Trial;
         AppLog.Info(options.Mode == LaunchMode.Run
             ? (options.IsManualTest
                 ? "Started in screen saver mode as a manual TEST from the settings window."
@@ -65,6 +79,10 @@ public partial class App : Application
                 _ = RunCodecsAsync(options.Extra);
                 break;
 
+            case LaunchMode.TabTest:
+                _ = RunTabTestAsync(options.Extra);
+                break;
+
             case LaunchMode.Diagnose:
                 _ = RunDiagnoseAsync(options.Extra);
                 break;
@@ -81,6 +99,76 @@ public partial class App : Application
 
     // Sleep after the screen saver: the timer belongs to one saver run (this process), is stopped on every exit, and the
     // sleep request is made only after the saver windows are gone, so the PC wakes to the lock screen and not to a saver.
+    private bool _keepRunningOnUiError;
+    private List<string>? _uiErrors;
+    private int _problemsShown;
+
+    private void ReportSettingsProblem(Exception ex)
+    {
+        if (_problemsShown++ >= 3) return;
+        MessageBox.Show(
+            "Something went wrong in this window, but AeroScape is still running and your settings are unchanged.\n\n" + ex.Message + "\n\nThe details are in the log (Settings > Diagnostics).",
+            "AeroScape", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    /// <summary>
+    /// /tabtest file: opens the real settings window, shows every tab twice, and writes whether anything threw, closed, hid or minimised the window.
+    /// Exits 0 only when every tab opened cleanly. Used by CI to guard against a tab that closes the window.
+    /// </summary>
+    private async Task RunTabTestAsync(string? file)
+    {
+        string resultFile = file ?? "tabtest.result.txt";
+        _uiErrors = new List<string>();
+        var report = new System.Text.StringBuilder();
+        bool ok = true;
+        SettingsWindow? window = null;
+        try
+        {
+            window = new SettingsWindow();
+            bool closing = false;
+            window.Closing += (_, _) => closing = true;
+            window.Show();
+            await Task.Delay(3500); // the Widget Studio is built when the window is idle
+
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                foreach (System.Windows.Controls.TabItem tab in window.Tabs)
+                {
+                    int errorsBefore = _uiErrors.Count;
+                    window.SelectTab(tab);
+                    window.UpdateLayout();
+                    await Task.Delay(700);
+                    string name = tab.Header?.ToString() ?? "?";
+                    bool shown = window.IsVisible && window.WindowState != WindowState.Minimized && !closing;
+                    bool clean = _uiErrors.Count == errorsBefore;
+                    string extra = ReferenceEquals(tab, window.Tabs.FirstOrDefault(t => t.Header?.ToString() == "Widgets")) && window.Studio is { } studio ? "; " + studio.LayoutReport() : "";
+                    report.AppendLine($"pass {pass} tab '{name}': {(shown && clean ? "ok" : "FAIL")} (window visible: {shown}, new errors: {_uiErrors.Count - errorsBefore}){extra}");
+                    if (!shown || !clean) ok = false;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ok = false;
+            report.AppendLine("The settings window could not be opened or driven: " + ex);
+        }
+
+        foreach (string error in _uiErrors) report.AppendLine("UI exception: " + error);
+        report.Insert(0, (ok ? "PASS: every tab of the settings window opened without an error and the window stayed visible." : "FAIL: a tab raised an error or hid the window.") + Environment.NewLine);
+        try
+        {
+            File.WriteAllText(resultFile, report.ToString());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not write the tab test result", ex);
+        }
+
+        AppLog.Info("Tab test: " + report.ToString().Split('\n')[0].Trim());
+        window?.CloseForReal();
+        Shutdown(ok ? 0 : 1);
+    }
+
     private PreviewPane? _previewPane;
     private System.Windows.Threading.DispatcherTimer? _sleepTicker;
     private SleepTimer? _sleepTimer;

@@ -307,7 +307,7 @@
             </Grid>
         </ContentControl>
 
-        <TabControl Grid.Row="1">
+        <TabControl x:Name="MainTabs" Grid.Row="1" SelectionChanged="OnMainTabChanged">
 
             <!-- ============ Discover / Library ============ -->
             <TabItem Header="Discover">

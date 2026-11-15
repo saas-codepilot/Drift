@@ -23,6 +23,9 @@ internal enum LaunchMode
     /// <summary>/codecs [file] - ask WebView2 which codecs this PC can decode (H.264, VP9, AV1, HEVC) and write the answer. Not a Windows argument.</summary>
     Codecs,
 
+    /// <summary>/tabtest [file] - open the real settings window, show every tab in turn and report any error or hidden window. For CI and support. Not a Windows argument.</summary>
+    TabTest,
+
     /// <summary>/tray - start hidden in the notification area (used by "Start with Windows").</summary>
     Tray,
 }
@@ -70,12 +73,13 @@ internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow, bool 
             "/diagnose" or "-diagnose" => LaunchMode.Diagnose,
             "/selftest" or "-selftest" => LaunchMode.SelfTest,
             "/codecs" or "-codecs" => LaunchMode.Codecs,
+            "/tabtest" or "-tabtest" => LaunchMode.TabTest,
             "/tray" or "-tray" => LaunchMode.Tray,
             _ => LaunchMode.Configure, // "/c", "-c", or anything unknown
         };
 
         bool manualTest = mode == LaunchMode.Run && args.Skip(1).Any(a => string.Equals(a?.Trim(), "/test", StringComparison.OrdinalIgnoreCase));
-        string? extra = mode is LaunchMode.Diagnose or LaunchMode.SelfTest or LaunchMode.Codecs && args.Length > 1 ? args[1] : null;
+        string? extra = mode is LaunchMode.Diagnose or LaunchMode.SelfTest or LaunchMode.Codecs or LaunchMode.TabTest && args.Length > 1 ? args[1] : null;
         return new LaunchOptions(mode, handle, manualTest, extra);
     }
 }

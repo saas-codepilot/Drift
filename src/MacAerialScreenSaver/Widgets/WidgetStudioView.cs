@@ -27,6 +27,16 @@ internal sealed class WidgetStudioView : UserControl
     private readonly Line _guideH = new() { Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x8A)), StrokeThickness = 1, Visibility = Visibility.Collapsed };
     private readonly Grid _stageArea = new();
     private TextBlock? _selectedHeader;
+    private Grid _root = null!;
+    private ColumnDefinition _leftCol = null!, _rightCol = null!;
+    private Border? _leftPanel, _rightPanel;
+    private GridSplitter? _splitLeft, _splitRight;
+    private CheckBox? _showGallery, _showInspector;
+    private ScrollViewer? _inspectorScroll;
+    private readonly TextBlock _inspectorTitle = new();
+    private readonly TextBlock _inspectorSub = new();
+    private double _leftWanted = StudioLayout.LeftDefault, _rightWanted = StudioLayout.RightDefault;
+    private bool _leftShown = true, _rightShown = true;
     private WidgetTray? _tray;
     private readonly StackPanel _props = new();
     private readonly ListBox _list = new() { MaxHeight = 150 };
@@ -95,16 +105,81 @@ internal sealed class WidgetStudioView : UserControl
 
     private void BuildUi()
     {
-        var root = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
+        // Three panels: gallery (left), a large live preview (centre) and the inspector of the selected widget (right).
+        // The splitters resize them, the toggle buttons hide the side panels, and StudioLayout keeps the preview wide enough when the window is small.
+        _root = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        _leftCol = new ColumnDefinition { Width = new GridLength(StudioLayout.LeftDefault), MinWidth = StudioLayout.LeftMin };
+        _rightCol = new ColumnDefinition { Width = new GridLength(StudioLayout.RightDefault), MinWidth = StudioLayout.RightMin };
+        _root.ColumnDefinitions.Add(_leftCol);
+        _root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
+        _root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _root.ColumnDefinitions.Add(_rightCol);
 
-        // left: banner, toolbar, stage
-        var left = new Grid { Margin = new Thickness(0, 0, 14, 0) };
-        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // ---- left: the gallery ----
+        var trayLabel = new TextBlock { Text = "Widget gallery", FontWeight = FontWeights.SemiBold, FontSize = 15 };
+        var traySub = new TextBlock { Text = "Click a widget type to choose a style.", FontSize = 11.5, Margin = new Thickness(0, 2, 0, 8), TextWrapping = TextWrapping.Wrap };
+        traySub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        var tray = new WidgetTray();
+        _tray = tray;
+        tray.SetLists(_s.Favourites, _s.Recent);
+        tray.FavouriteToggled += key =>
+        {
+            Edit(null, () => LayoutTransfer.ToggleFavourite(_s, key));
+            tray.SetLists(_s.Favourites, _s.Recent);
+        };
+        tray.Chosen += (preset, _) =>
+        {
+            // The popup closes itself; the new widget is selected and its settings open in the inspector.
+            WidgetConfig created = preset.Create();
+            WidgetThemes.Apply(created, _s.DefaultTheme);
+            Edit(null, () =>
+            {
+                _selectedId = LayoutOps.AddConfigured(CurrentLayout, created).Id;
+                LayoutTransfer.RecordRecent(_s, preset.Key);
+            });
+            tray.SetLists(_s.Favourites, _s.Recent);
+            Dispatcher.BeginInvoke(new Action(ShowInspector), System.Windows.Threading.DispatcherPriority.Loaded);
+        };
+        var themeLabel = new TextBlock { Text = "Theme for new widgets", Margin = new Thickness(0, 0, 0, 3) };
+        var themeBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
+        foreach (WidgetTheme th in WidgetThemes.All) themeBox.Items.Add(new ComboBoxItem { Content = th.Name, Tag = th.Id, ToolTip = th.Description });
+        themeBox.SelectedItem = themeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _s.DefaultTheme) ?? themeBox.Items[0];
+        tray.SetTheme(_s.DefaultTheme);
+        themeBox.SelectionChanged += (_, _) =>
+        {
+            if (themeBox.SelectedItem is not ComboBoxItem { Tag: string id } || id == _s.DefaultTheme) return;
+            Edit(null, () => _s.DefaultTheme = id);
+            tray.SetTheme(id);
+        };
+        var leftGrid = new Grid();
+        leftGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        leftGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        leftGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        leftGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(trayLabel, 0);
+        Grid.SetRow(traySub, 1);
+        var themeRow = new StackPanel { Children = { themeLabel, themeBox } };
+        Grid.SetRow(themeRow, 2);
+        Grid.SetRow(tray, 3);
+        leftGrid.Children.Add(trayLabel);
+        leftGrid.Children.Add(traySub);
+        leftGrid.Children.Add(themeRow);
+        leftGrid.Children.Add(tray);
+        _leftPanel = SidePanel(leftGrid);
+        Grid.SetColumn(_leftPanel, 0);
+        _root.Children.Add(_leftPanel);
+
+        _splitLeft = Splitter();
+        Grid.SetColumn(_splitLeft, 1);
+        _root.Children.Add(_splitLeft);
+
+        // ---- centre: banner, toolbar, the large preview ----
+        var centre = new Grid { Margin = new Thickness(2, 0, 2, 0) };
+        centre.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        centre.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        centre.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        centre.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var bannerRow = new DockPanel();
         var bannerButton = new Button { Content = "Show widgets on the screen saver", Margin = new Thickness(12, 0, 0, 0), Padding = new Thickness(12, 4, 12, 4) };
@@ -115,7 +190,7 @@ internal sealed class WidgetStudioView : UserControl
         _banner.Child = bannerRow;
         _banner.Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xB0, 0x20));
         Grid.SetRow(_banner, 0);
-        left.Children.Add(_banner);
+        centre.Children.Add(_banner);
 
         var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         _undo.Click += (_, _) => DoUndo();
@@ -126,51 +201,19 @@ internal sealed class WidgetStudioView : UserControl
             Flush();
             TestRequested?.Invoke();
         };
-        foreach (UIElement e in new UIElement[] { _undo, _redo, test })
+        _showGallery = new CheckBox { Content = "Gallery", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Show or hide the gallery panel" };
+        _showInspector = new CheckBox { Content = "Inspector", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Show or hide the settings panel" };
+        _showGallery.Click += (_, _) => { _leftShown = _showGallery.IsChecked == true; ApplyPanels(); };
+        _showInspector.Click += (_, _) => { _rightShown = _showInspector.IsChecked == true; ApplyPanels(); };
+        foreach (UIElement e in new UIElement[] { _undo, _redo, test, _showGallery, _showInspector })
         {
-            if (e is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 8, 4);
+            if (e is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 10, 4);
             toolbar.Children.Add(e);
         }
 
-        var trayLabel = new TextBlock { Text = "Widget gallery: one card per widget type. Click a card to choose from its styles, then add or customize it.", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
-        var tray = new WidgetTray();
-        _tray = tray;
-        tray.SetLists(_s.Favourites, _s.Recent);
-        tray.FavouriteToggled += key =>
-        {
-            Edit(null, () => LayoutTransfer.ToggleFavourite(_s, key));
-            tray.SetLists(_s.Favourites, _s.Recent);
-        };
-        tray.Chosen += (preset, customize) =>
-        {
-            WidgetConfig created = preset.Create();
-            WidgetThemes.Apply(created, _s.DefaultTheme);
-            Edit(null, () =>
-            {
-                _selectedId = LayoutOps.AddConfigured(CurrentLayout, created).Id;
-                LayoutTransfer.RecordRecent(_s, preset.Key);
-            });
-            tray.SetLists(_s.Favourites, _s.Recent);
-            if (customize) Dispatcher.BeginInvoke(new Action(() => _selectedHeader?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
-        };
-        var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        themeRow.Children.Add(new TextBlock { Text = "Theme for new widgets", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        var themeBox = new ComboBox { Width = 180 };
-        foreach (WidgetTheme th in WidgetThemes.All) themeBox.Items.Add(new ComboBoxItem { Content = th.Name, Tag = th.Id, ToolTip = th.Description });
-        themeBox.SelectedItem = themeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _s.DefaultTheme) ?? themeBox.Items[0];
-        tray.SetTheme(_s.DefaultTheme);
-        themeBox.SelectionChanged += (_, _) =>
-        {
-            if (themeBox.SelectedItem is not ComboBoxItem { Tag: string id } || id == _s.DefaultTheme) return;
-            Edit(null, () => _s.DefaultTheme = id);
-            tray.SetTheme(id);
-        };
-        themeRow.Children.Add(themeBox);
-        var top = new StackPanel { Children = { toolbar, themeRow, trayLabel, tray } };
-        Grid.SetRow(top, 1);
-        left.Children.Add(top);
+        Grid.SetRow(toolbar, 1);
+        centre.Children.Add(toolbar);
 
-        // stage
         _stage.Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x2A, 0x4A), Color.FromRgb(0x2B, 0x6E, 0x7F), 60);
         _stage.Children.Add(_host);
         _overlay.Children.Add(_selection);
@@ -194,32 +237,140 @@ internal sealed class WidgetStudioView : UserControl
         IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(new Action(FitStage), System.Windows.Threading.DispatcherPriority.Loaded);
         Loaded += (_, _) => FitStage();
         Grid.SetRow(_stageArea, 2);
-        left.Children.Add(_stageArea);
+        centre.Children.Add(_stageArea);
 
         var hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
-            Text = "Drag a widget to move it, drag a corner to resize it (pink lines show snapping). Arrow keys nudge the selected widget; Delete removes it. The backdrop is only a sample picture, not your video. Widget changes are saved at once (Cancel at the bottom does not undo them; use Undo).",
+            FontSize = 11.5,
+            Text = "Drag a widget to move it, drag a corner to resize it (pink lines show snapping). Arrow keys nudge it; Delete removes it. The backdrop is only a sample picture, not your video. Changes are saved at once (Cancel does not undo them; use Undo).",
         };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Grid.SetRow(hint, 3);
-        left.Children.Add(hint);
-        Grid.SetColumn(left, 0);
-        root.Children.Add(left);
+        centre.Children.Add(hint);
+        Grid.SetColumn(centre, 2);
+        _root.Children.Add(centre);
 
-        // right: properties
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _props, Padding = new Thickness(0, 0, 8, 0) };
-        Grid.SetColumn(scroll, 1);
-        root.Children.Add(scroll);
+        _splitRight = Splitter();
+        Grid.SetColumn(_splitRight, 3);
+        _root.Children.Add(_splitRight);
 
+        // ---- right: the inspector of the selected widget ----
+        _inspectorTitle.FontSize = 15;
+        _inspectorTitle.FontWeight = FontWeights.SemiBold;
+        _inspectorTitle.TextTrimming = TextTrimming.CharacterEllipsis;
+        _inspectorSub.FontSize = 11.5;
+        _inspectorSub.TextWrapping = TextWrapping.Wrap;
+        _inspectorSub.Margin = new Thickness(0, 2, 0, 6);
+        _inspectorSub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        _inspectorScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _props, Padding = new Thickness(0, 0, 8, 0) };
+        var rightGrid = new Grid();
+        rightGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rightGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rightGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(_inspectorTitle, 0);
+        Grid.SetRow(_inspectorSub, 1);
+        Grid.SetRow(_inspectorScroll, 2);
+        rightGrid.Children.Add(_inspectorTitle);
+        rightGrid.Children.Add(_inspectorSub);
+        rightGrid.Children.Add(_inspectorScroll);
+        _rightPanel = SidePanel(rightGrid);
+        Grid.SetColumn(_rightPanel, 4);
+        _root.Children.Add(_rightPanel);
+
+        _root.SizeChanged += (_, _) => ApplyPanels();
         BuildPanel();
-        Content = root;
+        Content = _root;
+        ApplyPanels();
     }
+
+    private static Border SidePanel(UIElement content)
+    {
+        var panel = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10), Child = content };
+        panel.SetResourceReference(Border.BackgroundProperty, "CardGlassFill");
+        panel.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
+        return panel;
+    }
+
+    private GridSplitter Splitter()
+    {
+        var splitter = new GridSplitter
+        {
+            Width = StudioLayout.SplitterWidth,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            ResizeDirection = GridResizeDirection.Columns,
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+            ShowsPreview = false,
+            Background = Brushes.Transparent,
+            Cursor = Cursors.SizeWE,
+            ToolTip = "Drag to resize the panels",
+            Focusable = false,
+        };
+        splitter.DragCompleted += (_, _) =>
+        {
+            // Remember what the user chose, so the panels return to it when the window grows again.
+            if (_leftShown) _leftWanted = _leftCol.ActualWidth;
+            if (_rightShown) _rightWanted = _rightCol.ActualWidth;
+            ApplyPanels();
+        };
+        return splitter;
+    }
+
+    /// <summary>Sets the widths of the side panels from what the user chose and the room there is.</summary>
+    private void ApplyPanels()
+    {
+        if (_root is null || _leftCol is null || _rightCol is null) return;
+        (double l, double r) = StudioLayout.Fit(_root.ActualWidth, _leftWanted, _rightWanted, _leftShown, _rightShown);
+        _leftCol.MinWidth = _leftShown ? StudioLayout.LeftMin : 0;
+        _rightCol.MinWidth = _rightShown ? StudioLayout.RightMin : 0;
+        if (Math.Abs(_leftCol.Width.Value - l) > 0.5 || !_leftCol.Width.IsAbsolute) _leftCol.Width = new GridLength(l);
+        if (Math.Abs(_rightCol.Width.Value - r) > 0.5 || !_rightCol.Width.IsAbsolute) _rightCol.Width = new GridLength(r);
+        Visibility left = _leftShown ? Visibility.Visible : Visibility.Collapsed, right = _rightShown ? Visibility.Visible : Visibility.Collapsed;
+        if (_leftPanel is not null) _leftPanel.Visibility = left;
+        if (_splitLeft is not null) _splitLeft.Visibility = left;
+        if (_rightPanel is not null) _rightPanel.Visibility = right;
+        if (_splitRight is not null) _splitRight.Visibility = right;
+        if (_showGallery is not null) _showGallery.IsChecked = _leftShown;
+        if (_showInspector is not null) _showInspector.IsChecked = _rightShown;
+    }
+
+    /// <summary>Makes sure the inspector is visible and shows the top of the selected widget's settings (after a widget was added).</summary>
+    private void ShowInspector()
+    {
+        if (!_rightShown)
+        {
+            _rightShown = true;
+            ApplyPanels();
+        }
+
+        _inspectorScroll?.ScrollToTop();
+    }
+
+    /// <summary>The name shown in the widget list and at the top of the inspector, for example "Flip clock" or "Weather (glass tiles)".</summary>
+    internal static string WidgetLabel(WidgetConfig w) =>
+        ClockStyles.Name(w.Kind, w.Style) + (w.Kind == WidgetKind.Clock && w.ShowDate ? " + date" : "")
+        + (w.Variant.Length > 0 && w.Kind != WidgetKind.Clock ? " (" + (WidgetVariants.For(w.Kind).FirstOrDefault(v => v.Id == w.Variant)?.Name ?? w.Variant).ToLowerInvariant() + ")" : "");
+
+    internal static (string Title, string Detail) InspectorText(WidgetConfig? w) => w is null
+        ? ("No widget selected", "Choose a style from the gallery, or click a widget in the preview, to change its settings here.")
+        : (WidgetLabel(w), "Settings of the selected widget. Changes appear in the preview at once.");
+
+    private void UpdateInspectorTitle()
+    {
+        (string title, string detail) = InspectorText(Selected);
+        _inspectorTitle.Text = title;
+        _inspectorSub.Text = detail;
+    }
+
+    /// <summary>The size of the preview screen and of the three columns, for the layout check that runs on Windows.</summary>
+    internal string LayoutReport() => $"preview {_stage.Width:0}x{_stage.Height:0}; gallery {_leftCol.ActualWidth:0}; inspector {_rightCol.ActualWidth:0}; total {_root.ActualWidth:0}";
 
     private void BuildPanel()
     {
-        // layouts
+        // layouts (moved into a section at the bottom of the inspector, so the selected widget's settings come first)
+        int layoutFrom = _props.Children.Count;
         Header("Layout profile");
         _layoutBox.SelectionChanged += (_, _) =>
         {
@@ -270,6 +421,10 @@ internal sealed class WidgetStudioView : UserControl
         _clean.Margin = new Thickness(0, 12, 0, 0);
         _clean.Click += (_, _) => SetClean(_clean.IsChecked == true);
         _props.Children.Add(_clean);
+        var layoutPanel = new StackPanel();
+        List<UIElement> layoutParts = _props.Children.Cast<UIElement>().Skip(layoutFrom).ToList();
+        _props.Children.RemoveRange(layoutFrom, layoutParts.Count);
+        foreach (UIElement part in layoutParts) layoutPanel.Children.Add(part);
 
         // widget list
         Header("Widgets in this layout");
@@ -351,6 +506,8 @@ internal sealed class WidgetStudioView : UserControl
         AddColor("Border colour", w => w.BorderColor, (w, v) => w.BorderColor = v);
         AddSlider("Corner radius", 0, 60, w => w.CornerRadius, (w, v) => w.CornerRadius = v, "0", " px");
         AddCheck("Fade in when the screen saver starts", w => w.Animation, (w, v) => w.Animation = v);
+
+        _props.Children.Add(new Expander { Header = "Layout profiles, displays and Clean Mode", Content = layoutPanel, IsExpanded = false, Margin = new Thickness(0, 18, 0, 0) });
 
         var note = new TextBlock
         {
@@ -892,7 +1049,7 @@ internal sealed class WidgetStudioView : UserControl
             check.Click += (_, _) => Edit(null, () => CurrentLayout.Widgets.First(x => x.Id == id).Visible = check.IsChecked == true);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(check);
-            row.Children.Add(new TextBlock { Text = ClockStyles.Name(w.Kind, w.Style) + (w.Kind == WidgetKind.Clock && w.ShowDate ? " + date" : "") + (w.Variant.Length > 0 && w.Kind != WidgetKind.Clock ? " (" + (WidgetVariants.For(w.Kind).FirstOrDefault(v => v.Id == w.Variant)?.Name ?? w.Variant).ToLowerInvariant() + ")" : ""), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = WidgetLabel(w), VerticalAlignment = VerticalAlignment.Center });
             var item = new ListBoxItem { Content = row, Tag = w.Id };
             _list.Items.Add(item);
             if (w.Id == _selectedId) _list.SelectedItem = item;
@@ -963,6 +1120,8 @@ internal sealed class WidgetStudioView : UserControl
             {
                 header.Visibility = w is not null && visible(w) ? Visibility.Visible : Visibility.Collapsed;
             }
+
+            UpdateInspectorTitle();
         }
         finally
         {

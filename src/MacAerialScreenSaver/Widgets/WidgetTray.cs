@@ -20,6 +20,35 @@ internal static class StageFit
         double.IsNaN(currentW) || double.IsNaN(currentH) || Math.Abs(currentW - wantedW) > 0.5 || Math.Abs(currentH - wantedH) > 0.5;
 }
 
+/// <summary>How the Widget Studio shares its width between the gallery (left), the preview (centre) and the inspector (right).</summary>
+internal static class StudioLayout
+{
+    public const double LeftDefault = 320, RightDefault = 350, LeftMin = 220, RightMin = 260, CenterMin = 340, SplitterWidth = 6;
+
+    /// <summary>
+    /// The widths the two side panels get for a total width. A hidden panel gets 0. When there is not enough room the panels shrink
+    /// together (never below their minimum) so the preview keeps its minimum width; wide windows give the preview everything that is left.
+    /// </summary>
+    public static (double Left, double Right) Fit(double total, double left, double right, bool leftShown = true, bool rightShown = true)
+    {
+        double l = leftShown ? Math.Max(LeftMin, double.IsNaN(left) ? LeftDefault : left) : 0;
+        double r = rightShown ? Math.Max(RightMin, double.IsNaN(right) ? RightDefault : right) : 0;
+        if (double.IsNaN(total) || total <= 0) return (l, r);
+        double splitters = (leftShown ? SplitterWidth : 0) + (rightShown ? SplitterWidth : 0);
+        double over = l + r + splitters + CenterMin - total;
+        if (over <= 0) return (l, r);
+        double slackL = l - (leftShown ? LeftMin : 0), slackR = r - (rightShown ? RightMin : 0);
+        double slack = slackL + slackR;
+        if (slack <= 0) return (l, r);
+        double take = Math.Min(over, slack);
+        return (l - take * slackL / slack, r - take * slackR / slack);
+    }
+
+    /// <summary>The width left for the preview.</summary>
+    public static double Center(double total, double left, double right, bool leftShown = true, bool rightShown = true) =>
+        total - left - right - (leftShown ? SplitterWidth : 0) - (rightShown ? SplitterWidth : 0);
+}
+
 /// <summary>The groups of the gallery.</summary>
 internal static class WidgetCategories
 {
@@ -128,7 +157,7 @@ internal sealed record WidgetPreset(WidgetKind Kind, ClockStyle Style, string Na
 /// <summary>The gallery: category buttons, a search box and one card per widget type. Clicking a card opens a popup with every style of that type.</summary>
 internal sealed class WidgetTray : Border
 {
-    private const double CardMinWidth = 210, CardHeight = 186, PreviewHeight = 88;
+    private const double CardMinWidth = 150, CardHeight = 186, PreviewHeight = 88;
 
     public event Action<WidgetPreset, bool>? Chosen;
 
@@ -137,8 +166,8 @@ internal sealed class WidgetTray : Border
 
     private readonly ResponsiveGrid _grid = new() { MinItemWidth = CardMinWidth, ItemHeight = CardHeight, Gap = 12 };
     private readonly WrapPanel _categoryRow = new() { Margin = new Thickness(0, 0, 0, 6) };
-    private readonly TextBox _search = new() { Width = 220, Margin = new Thickness(0, 0, 12, 6), ToolTip = "Search widget types and styles, for example Flip or Glass tiles" };
-    private readonly TextBlock _count = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 };
+    private readonly TextBox _search = new() { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Search widget types and styles, for example Flip or Glass tiles" };
+    private readonly TextBlock _count = new() { Opacity = 0.7, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly List<WidgetHost> _hosts = new();
     private readonly System.Windows.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string _theme = "";
@@ -197,13 +226,21 @@ internal sealed class WidgetTray : Border
             _categoryRow.Children.Add(button);
         }
 
-        var searchRow = new StackPanel { Orientation = Orientation.Horizontal };
-        searchRow.Children.Add(new TextBlock { Text = "Search", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) });
-        searchRow.Children.Add(_search);
-        searchRow.Children.Add(_count);
         Fill();
-        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 400, Content = _grid, Padding = new Thickness(0, 0, 8, 0) };
-        Child = new StackPanel { Children = { searchRow, _categoryRow, scroll } };
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _grid, Padding = new Thickness(0, 0, 8, 0) };
+        // The gallery fills the height it is given: search, categories and the count stay put and only the cards scroll.
+        var root = new Grid();
+        for (int i = 0; i < 3; i++) root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(_search, 0);
+        Grid.SetRow(_categoryRow, 1);
+        Grid.SetRow(_count, 2);
+        Grid.SetRow(scroll, 3);
+        root.Children.Add(_search);
+        root.Children.Add(_categoryRow);
+        root.Children.Add(_count);
+        root.Children.Add(scroll);
+        Child = root;
 
         // One timer for all card previews, running only while the gallery is on screen.
         _timer.Tick += (_, _) =>
