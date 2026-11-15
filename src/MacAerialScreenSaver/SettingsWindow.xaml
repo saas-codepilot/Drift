@@ -596,7 +596,7 @@
                         <ItemsControl x:Name="VideoRows" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Hairline}">
+                                    <Border Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}">
                                         <StackPanel>
                                             <DockPanel>
                                                 <CheckBox DockPanel.Dock="Right" Content="Keep silent" IsChecked="{Binding Silent, Mode=TwoWay}" VerticalAlignment="Center" Margin="12,0,0,0"
