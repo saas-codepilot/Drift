@@ -79,7 +79,11 @@ public partial class ScreenSaverWindow : Window
         };
         Player.SpeedRatio = Math.Clamp(settings.PlaybackSpeed, 0.5, 1.5);
 
-        PreviewKeyDown += (_, _) => ExitIfArmed();
+        // Media keys (play/pause, next, previous, volume) go to the app that is playing music and must not end the saver.
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!InputRules.IsMediaKey(e.Key == Key.System ? e.SystemKey : e.Key)) ExitIfArmed();
+        };
         PreviewMouseDown += (_, _) => ExitIfArmed();
         PreviewMouseWheel += (_, _) => ExitIfArmed();
         PreviewTouchDown += (_, _) => ExitIfArmed();
@@ -652,4 +656,11 @@ public partial class ScreenSaverWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(
         IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+}
+
+/// <summary>Which keys do not count as "the user came back" for the screen saver.</summary>
+internal static class InputRules
+{
+    public static bool IsMediaKey(Key key) => key is Key.MediaPlayPause or Key.MediaNextTrack or Key.MediaPreviousTrack or Key.MediaStop
+        or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute;
 }

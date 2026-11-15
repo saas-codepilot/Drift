@@ -512,3 +512,24 @@ public sealed class MonitorWidgetAssignmentTests
         Assert.Equal("DISPLAY2", unknown.Key);
     }
 }
+
+public sealed class InputRulesTests
+{
+    [Theory]
+    [InlineData(System.Windows.Input.Key.MediaPlayPause)]
+    [InlineData(System.Windows.Input.Key.MediaNextTrack)]
+    [InlineData(System.Windows.Input.Key.MediaPreviousTrack)]
+    [InlineData(System.Windows.Input.Key.MediaStop)]
+    [InlineData(System.Windows.Input.Key.VolumeUp)]
+    [InlineData(System.Windows.Input.Key.VolumeDown)]
+    [InlineData(System.Windows.Input.Key.VolumeMute)]
+    public void MediaKeys_DoNotEndTheScreenSaver(System.Windows.Input.Key key) => Assert.True(InputRules.IsMediaKey(key));
+
+    [Theory]
+    [InlineData(System.Windows.Input.Key.A)]
+    [InlineData(System.Windows.Input.Key.Space)]
+    [InlineData(System.Windows.Input.Key.Escape)]
+    [InlineData(System.Windows.Input.Key.Enter)]
+    [InlineData(System.Windows.Input.Key.LeftCtrl)]
+    public void EveryOtherKey_StillEndsIt(System.Windows.Input.Key key) => Assert.False(InputRules.IsMediaKey(key));
+}
