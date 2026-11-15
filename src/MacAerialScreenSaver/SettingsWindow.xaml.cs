@@ -133,7 +133,7 @@ public partial class SettingsWindow : Window
         {
             if (WindowState != WindowState.Normal) return;
             Rect work = SystemParameters.WorkArea;
-            double wantedWidth = Math.Min(1500, work.Width - 24), wantedHeight = Math.Min(900, work.Height - 24);
+            double wantedWidth = Math.Min(1700, work.Width - 24), wantedHeight = Math.Min(940, work.Height - 24);
             if (Width < wantedWidth)
             {
                 Width = wantedWidth;

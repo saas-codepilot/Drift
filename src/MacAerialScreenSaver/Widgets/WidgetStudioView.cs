@@ -239,12 +239,16 @@ internal sealed class WidgetStudioView : UserControl
         Grid.SetRow(_stageArea, 2);
         centre.Children.Add(_stageArea);
 
+        // One line, so the preview keeps the height; the full text is in the tooltip.
+        const string hintText = "Drag a widget to move it, drag a corner to resize it (pink lines show snapping). Arrow keys nudge it; Delete removes it. The backdrop is only a sample picture, not your video. Changes are saved at once (Cancel does not undo them; use Undo).";
         var hint = new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 6, 0, 0),
             FontSize = 11.5,
-            Text = "Drag a widget to move it, drag a corner to resize it (pink lines show snapping). Arrow keys nudge it; Delete removes it. The backdrop is only a sample picture, not your video. Changes are saved at once (Cancel does not undo them; use Undo).",
+            Text = "Drag to move, drag a corner to resize, arrow keys nudge, Delete removes. Hover for details.",
+            ToolTip = hintText,
         };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Grid.SetRow(hint, 3);

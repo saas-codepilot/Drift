@@ -11,25 +11,25 @@ public sealed class StudioLayoutTests
     [Fact]
     public void WideWindow_KeepsTheChosenPanelWidths()
     {
-        (double l, double r) = StudioLayout.Fit(1600, 320, 350);
-        Assert.Equal(320, l);
-        Assert.Equal(350, r);
+        (double l, double r) = StudioLayout.Fit(1600, 300, 330);
+        Assert.Equal(300, l);
+        Assert.Equal(330, r);
         Assert.True(StudioLayout.Center(1600, l, r) > 800, "the preview must get the room that is left");
     }
 
     [Fact]
     public void SmallWindow_ShrinksThePanelsTogether_AndKeepsThePreviewWide()
     {
-        (double l, double r) = StudioLayout.Fit(1000, 320, 350);
-        Assert.InRange(l, StudioLayout.LeftMin, 320);
-        Assert.InRange(r, StudioLayout.RightMin, 350);
+        (double l, double r) = StudioLayout.Fit(1000, 300, 330);
+        Assert.InRange(l, StudioLayout.LeftMin, 300);
+        Assert.InRange(r, StudioLayout.RightMin, 330);
         Assert.True(StudioLayout.Center(1000, l, r) >= StudioLayout.CenterMin - 0.001);
     }
 
     [Fact]
     public void PanelsNeverGoBelowTheirMinimum_EvenInATinyWindow()
     {
-        (double l, double r) = StudioLayout.Fit(300, 320, 350);
+        (double l, double r) = StudioLayout.Fit(300, 300, 330);
         Assert.Equal(StudioLayout.LeftMin, l);
         Assert.Equal(StudioLayout.RightMin, r);
     }
@@ -37,11 +37,11 @@ public sealed class StudioLayoutTests
     [Fact]
     public void AHiddenPanel_TakesNoWidth_AndGivesItToThePreview()
     {
-        (double l, double r) = StudioLayout.Fit(1200, 320, 350, leftShown: false);
+        (double l, double r) = StudioLayout.Fit(1200, 300, 330, leftShown: false);
         Assert.Equal(0, l);
-        Assert.Equal(350, r);
-        Assert.Equal(1200 - 350 - StudioLayout.SplitterWidth, StudioLayout.Center(1200, l, r, leftShown: false));
-        (double l2, double r2) = StudioLayout.Fit(1200, 320, 350, false, false);
+        Assert.Equal(330, r);
+        Assert.Equal(1200 - 330 - StudioLayout.SplitterWidth, StudioLayout.Center(1200, l, r, leftShown: false));
+        (double l2, double r2) = StudioLayout.Fit(1200, 300, 330, false, false);
         Assert.Equal((0.0, 0.0), (l2, r2));
     }
 

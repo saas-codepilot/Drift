@@ -23,7 +23,7 @@ internal static class StageFit
 /// <summary>How the Widget Studio shares its width between the gallery (left), the preview (centre) and the inspector (right).</summary>
 internal static class StudioLayout
 {
-    public const double LeftDefault = 320, RightDefault = 350, LeftMin = 220, RightMin = 260, CenterMin = 340, SplitterWidth = 6;
+    public const double LeftDefault = 300, RightDefault = 330, LeftMin = 220, RightMin = 260, CenterMin = 340, SplitterWidth = 6;
 
     /// <summary>
     /// The widths the two side panels get for a total width. A hidden panel gets 0. When there is not enough room the panels shrink
