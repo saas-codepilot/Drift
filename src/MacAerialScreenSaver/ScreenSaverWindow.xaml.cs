@@ -82,7 +82,7 @@ public partial class ScreenSaverWindow : Window
         {
             if (InputRules.KeyEndsSaver(e.Key == Key.System ? e.SystemKey : e.Key)) ExitIfArmed();
         };
-        // Moving the mouse never ends the saver (there is deliberately no PreviewMouseMove handler). Clicks, the wheel and touch do,
+        // Moving the mouse never ends the saver (deliberately, no mouse-move handler exists). Clicks, the wheel and touch do,
         // unless they land on an interactive control (see InputRules.KeepAlive).
         PreviewMouseDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
         PreviewMouseWheel += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
