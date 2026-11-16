@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace MacAerialScreenSaver.Dynamic;
 
 /// <summary>A look for the Island: which layout and surface it uses. Presets only set looks; behaviour settings are never touched by choosing one.</summary>
-internal sealed record IslandPreset(string Key, string Name, string Description, string Layout, string Surface, double CornerRadius, bool ShowArtwork, bool ShowProgress, bool ShowSource)
+internal sealed record IslandPreset(string Key, string Name, string Description, string Layout, string Surface, double CornerRadius, bool ShowArtwork, bool ShowProgress, bool ShowSource, string Gradient = "aurora")
 {
     public const string Pill = "pill", Card = "card", Bar = "bar";
     public const string Black = "black", Glass = "glass", Light = "light";
@@ -14,12 +14,12 @@ internal static class IslandPresets
 {
     public static readonly IReadOnlyList<IslandPreset> All = new[]
     {
-        new IslandPreset("classic", "Classic Island", "Black pill, artwork on the left. Expands into a full player.", IslandPreset.Pill, IslandPreset.Black, 26, true, true, true),
-        new IslandPreset("glass", "Glass", "Frosted glass pill that lets the video show through.", IslandPreset.Pill, IslandPreset.Glass, 26, true, true, true),
-        new IslandPreset("artwork", "Artwork Card", "A rounded card that leads with large artwork.", IslandPreset.Card, IslandPreset.Glass, 22, true, true, true),
-        new IslandPreset("minimal", "Minimal", "Just the title and the play button.", IslandPreset.Pill, IslandPreset.Black, 20, false, false, false),
-        new IslandPreset("bar", "Slim Bar", "A wide, low bar with progress along the bottom edge.", IslandPreset.Bar, IslandPreset.Black, 14, true, true, false),
-        new IslandPreset("light", "Light", "Bright surface with dark text.", IslandPreset.Pill, IslandPreset.Light, 26, true, true, true),
+        new IslandPreset("classic", "Classic Island", "Black pill, artwork on the left. Expands into a full player.", IslandPreset.Pill, IslandPreset.Black, 26, true, true, true, "midnight"),
+        new IslandPreset("glass", "Glass", "Frosted glass pill that lets the video show through.", IslandPreset.Pill, IslandPreset.Glass, 26, true, true, true, "aurora"),
+        new IslandPreset("artwork", "Artwork Card", "A rounded card that leads with large artwork.", IslandPreset.Card, IslandPreset.Glass, 22, true, true, true, "ocean"),
+        new IslandPreset("minimal", "Minimal", "Just the title and the play button.", IslandPreset.Pill, IslandPreset.Black, 20, false, false, false, "graphite"),
+        new IslandPreset("bar", "Slim Bar", "A wide, low bar with progress along the bottom edge.", IslandPreset.Bar, IslandPreset.Black, 14, true, true, false, "sunset"),
+        new IslandPreset("light", "Light", "Bright surface with dark text.", IslandPreset.Pill, IslandPreset.Light, 26, true, true, true, "mist"),
     };
 
     public const string DefaultKey = "classic";
@@ -62,6 +62,36 @@ internal sealed class IslandSettings
 
     public bool AutoHide { get; set; }
 
+    // ---- looks (an older file without these gets the defaults below) ----
+
+    /// <summary>A key from <see cref="IslandGradients"/>, "custom" (use the colours below) or empty (the preset's flat surface).</summary>
+    public string GradientKey { get; set; } = "aurora";
+
+    public string GradientStart { get; set; } = "#4F7CFF";
+
+    public string GradientEnd { get; set; } = "#9B5CFF";
+
+    /// <summary>0 = left to right, 90 = top to bottom.</summary>
+    public double GradientAngle { get; set; } = 135;
+
+    public bool ShowBorder { get; set; } = true;
+
+    public bool ShowShadow { get; set; } = true;
+
+    public List<IslandCustomStyle> SavedStyles { get; set; } = new();
+
+    // ---- operating modes: Enabled above is Screensaver Mode ----
+
+    /// <summary>Desktop Mode: the Island floats on the normal Windows desktop while AeroScape runs in the tray.</summary>
+    public bool DesktopEnabled { get; set; }
+
+    public double DesktopX { get; set; } = 0.5;
+
+    public double DesktopY { get; set; } = 0.05;
+
+    /// <summary>Keep the desktop Island out of the way of full-screen apps and games.</summary>
+    public bool DesktopHideInFullscreen { get; set; } = true;
+
     public int AutoHideSeconds { get; set; } = 8;
 
     /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
@@ -80,6 +110,65 @@ internal sealed class IslandSettings
         Opacity = Clamp(Opacity, 0.4, 1.0, 0.92);
         CornerRadius = Clamp(CornerRadius, 6, 40, 26);
         AutoHideSeconds = Math.Clamp(AutoHideSeconds, 3, 120);
+        DesktopX = Clamp(DesktopX, 0, 1, 0.5);
+        DesktopY = Clamp(DesktopY, 0, 1, 0.05);
+        GradientKey = (GradientKey ?? "").Trim();
+        if (GradientKey.Length > 0 && IslandGradients.Find(GradientKey) is null) GradientKey = IslandGradients.Custom;
+        GradientStart = ColorMath.Normalize(GradientStart, "#4F7CFF");
+        GradientEnd = ColorMath.Normalize(GradientEnd, "#9B5CFF");
+        GradientAngle = Clamp(GradientAngle, 0, 360, 135);
+        SavedStyles = (SavedStyles ?? new()).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Name)).Take(24).ToList();
+        foreach (IslandCustomStyle st in SavedStyles)
+        {
+            st.Start = ColorMath.Normalize(st.Start, "#4F7CFF");
+            st.End = ColorMath.Normalize(st.End, "#9B5CFF");
+            st.Angle = Clamp(st.Angle, 0, 360, 135);
+            st.Opacity = Clamp(st.Opacity, 0.4, 1.0, 0.92);
+            st.CornerRadius = Clamp(st.CornerRadius, 6, 40, 26);
+        }
+    }
+
+    /// <summary>Picks a built-in gradient; its colours are copied so editing them afterwards starts from there.</summary>
+    public void ApplyGradient(IslandGradient g)
+    {
+        GradientKey = g.Key;
+        GradientStart = g.Start;
+        GradientEnd = g.End;
+        GradientAngle = g.Angle;
+    }
+
+    public void ApplyCustomStyle(IslandCustomStyle st)
+    {
+        GradientKey = IslandGradients.Custom;
+        GradientStart = st.Start;
+        GradientEnd = st.End;
+        GradientAngle = st.Angle;
+        Opacity = st.Opacity;
+        CornerRadius = st.CornerRadius;
+        ShowBorder = st.ShowBorder;
+        ShowShadow = st.ShowShadow;
+        Normalize();
+    }
+
+    public IslandCustomStyle ToCustomStyle(string name)
+    {
+        IslandStyleSnapshot();
+        return new IslandCustomStyle
+        {
+            Name = name.Trim(), Start = GradientStart, End = GradientEnd, Angle = GradientAngle, Opacity = Opacity,
+            CornerRadius = CornerRadius, ShowBorder = ShowBorder, ShowShadow = ShowShadow,
+        };
+    }
+
+    // Saving while a built-in gradient is selected stores that gradient's real colours.
+    private void IslandStyleSnapshot()
+    {
+        if (IslandGradients.Find(GradientKey) is { } g)
+        {
+            GradientStart = g.Start;
+            GradientEnd = g.End;
+            GradientAngle = g.Angle;
+        }
     }
 
     private static double Clamp(double v, double lo, double hi, double fallback) => double.IsNaN(v) || double.IsInfinity(v) ? fallback : Math.Clamp(v, lo, hi);
@@ -92,6 +181,7 @@ internal sealed class IslandSettings
         ShowArtwork = p.ShowArtwork;
         ShowProgress = p.ShowProgress;
         ShowSource = p.ShowSource;
+        if (IslandGradients.Find(p.Gradient) is { } g) ApplyGradient(g);
         Normalize();
     }
 

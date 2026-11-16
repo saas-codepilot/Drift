@@ -46,6 +46,7 @@ public partial class SettingsWindow : Window
             {
                 var dynamic = new Dynamic.DynamicStudioView();
                 dynamic.TestRequested += () => OnSaveAndTestClick(this, new RoutedEventArgs());
+                dynamic.StartupRequested += OnIslandStartupRequested;
                 DynamicTab.Content = dynamic;
                 DynamicStudio = dynamic;
             }
@@ -235,6 +236,18 @@ public partial class SettingsWindow : Window
             // Keep the tray menu text in step with this tick box.
             app.SyncTrayPaused(paused);
         }
+    }
+
+    /// <summary>The Dynamic Studio's "Start with Windows" box is the same setting as the Settings tab's; keep both in step and apply it now.</summary>
+    private void OnIslandStartupRequested(bool on)
+    {
+        if (StartupRegistration.Set(on, Environment.ProcessPath))
+        {
+            SettingsStore.Update(s => s.StartWithWindows = on);
+            _settings.StartWithWindows = on;
+        }
+
+        StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
     }
 
     // ---- Library tab ----

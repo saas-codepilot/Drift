@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
@@ -12,10 +13,11 @@ namespace MacAerialScreenSaver.Dynamic;
 internal static class IslandVisibility
 {
     /// <param name="hiddenByUser">The user pressed Hide; it comes back on a new track or when the mouse moves.</param>
+    /// <param name="suppressed">Desktop Mode only: the screensaver or a full-screen app is in front.</param>
     /// <param name="idleSeconds">Seconds since the last interaction, track change or mouse movement.</param>
-    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds)
+    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds, bool suppressed = false)
     {
-        if (hiddenByUser) return false;
+        if (suppressed || hiddenByUser) return false;
         if (s.HideWhenNoMedia && !hasMedia) return false;
         if (s.AutoHide && idleSeconds >= s.AutoHideSeconds) return false;
         return true;
@@ -47,6 +49,10 @@ internal sealed class IslandWindow : Window
     private const uint SwpHideWindow = 0x0080;
 
     private readonly Rect _monitorPx;
+    private readonly bool _desktop;
+    private Rect _lastRectPx;
+    private DateTime _nextSystemCheckUtc;
+    private bool _suppressed;
     private readonly IslandSettings _settings;
     private readonly MediaSessionService _service;
     private readonly IslandView _view;
@@ -60,8 +66,9 @@ internal sealed class IslandWindow : Window
     private double _startFx, _startFy;
     private bool _shown = true;
 
-    public IslandWindow(Rect monitorBoundsInPixels, IslandSettings settings, MediaSessionService service)
+    public IslandWindow(Rect monitorBoundsInPixels, IslandSettings settings, MediaSessionService service, bool desktopMode = false)
     {
+        _desktop = desktopMode;
         _monitorPx = monitorBoundsInPixels;
         _settings = settings;
         _service = service;
@@ -93,10 +100,14 @@ internal sealed class IslandWindow : Window
         _view.MouseLeftButtonUp += OnUp;
 
         // A key can only arrive here if the window was activated anyway: it ends the saver like on any other window.
-        PreviewKeyDown += (_, e) =>
+        // On the desktop there is no keyboard handling at all.
+        if (!desktopMode)
         {
-            if (InputRules.KeyEndsSaver(e.Key == Key.System ? e.SystemKey : e.Key)) ScreenSaverWindow.RequestExit();
-        };
+            PreviewKeyDown += (_, e) =>
+            {
+                if (InputRules.KeyEndsSaver(e.Key == Key.System ? e.SystemKey : e.Key)) ScreenSaverWindow.RequestExit();
+            };
+        }
 
         SizeChanged += (_, _) => Reposition();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(new Action(Reposition));
@@ -110,6 +121,20 @@ internal sealed class IslandWindow : Window
     }
 
     public IslandView View => _view;
+
+    // The desktop and the screensaver keep separate positions.
+    private double FX { get => _desktop ? _settings.DesktopX : _settings.PositionX; set { if (_desktop) _settings.DesktopX = value; else _settings.PositionX = value; } }
+    private double FY { get => _desktop ? _settings.DesktopY : _settings.PositionY; set { if (_desktop) _settings.DesktopY = value; else _settings.PositionY = value; } }
+
+    /// <summary>True when the window is in Desktop Mode.</summary>
+    public bool IsDesktop => _desktop;
+
+    /// <summary>Re-applies look and position after the settings changed (used by the live preview and the controller).</summary>
+    public void Refresh()
+    {
+        _view.Restyle();
+        Dispatcher.BeginInvoke(new Action(Reposition));
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -162,15 +187,24 @@ internal sealed class IslandWindow : Window
 
             _lastTrackKey = key;
 
-            // Mouse movement only wakes the Island; it never ends the saver.
-            if (GetCursorPos(out POINT p) && (p.X != _lastCursor.X || p.Y != _lastCursor.Y))
+            // Mouse movement only wakes the Island; it never ends the saver. On the desktop only the cursor over the Island's own spot wakes it.
+            if (GetCursorPos(out POINT p))
             {
-                if (_lastCursor.X != int.MinValue && _shown == false && !_hiddenByUser) Touch();
+                bool over = _lastRectPx.Contains(p.X, p.Y);
+                bool moved = p.X != _lastCursor.X || p.Y != _lastCursor.Y;
+                if (over || (moved && _lastCursor.X != int.MinValue && !_shown && !_hiddenByUser && !_desktop)) Touch();
                 _lastCursor = p;
             }
 
-            _view.Update(sessions, selected, now, sample: false);
-            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds);
+            if (_desktop && now >= _nextSystemCheckUtc)
+            {
+                _nextSystemCheckUtc = now.AddSeconds(2);
+                _suppressed = DesktopContext.ScreensaverRunning() || (_settings.DesktopHideInFullscreen && DesktopContext.FullScreenAppInFront());
+            }
+
+            _view.Update(sessions, selected, now, sample: false, _service.CurrentNote(now));
+            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed);
+            if (_desktop && visible) RaiseToTop();
             SetShown(visible);
         }
         catch (Exception ex)
@@ -201,7 +235,8 @@ internal sealed class IslandWindow : Window
         if (hwnd == IntPtr.Zero || ActualWidth <= 0) return;
         double s = Scale();
         double w = ActualWidth * s, h = ActualHeight * s;
-        (double x, double y) = IslandVisibility.Place(_monitorPx, _settings.PositionX, _settings.PositionY, w, h);
+        (double x, double y) = IslandVisibility.Place(_monitorPx, FX, FY, w, h);
+        _lastRectPx = new Rect(x, y, Math.Ceiling(w), Math.Ceiling(h));
         SetWindowPos(hwnd, HwndTopmost, (int)x, (int)y, (int)Math.Ceiling(w), (int)Math.Ceiling(h), SwpNoActivate | (_shown ? SwpShowWindow : 0));
     }
 
@@ -211,8 +246,8 @@ internal sealed class IslandWindow : Window
         if (!GetCursorPos(out _dragStart)) return;
         _dragging = true;
         _moved = false;
-        _startFx = _settings.PositionX;
-        _startFy = _settings.PositionY;
+        _startFx = FX;
+        _startFy = FY;
         _view.CaptureMouse();
     }
 
@@ -222,8 +257,8 @@ internal sealed class IslandWindow : Window
         int dx = now.X - _dragStart.X, dy = now.Y - _dragStart.Y;
         if (!_moved && Math.Abs(dx) < 5 && Math.Abs(dy) < 5) return;
         _moved = true;
-        _settings.PositionX = Math.Clamp(_startFx + dx / _monitorPx.Width, 0, 1);
-        _settings.PositionY = Math.Clamp(_startFy + dy / _monitorPx.Height, 0, 1);
+        FX = Math.Clamp(_startFx + dx / _monitorPx.Width, 0, 1);
+        FY = Math.Clamp(_startFy + dy / _monitorPx.Height, 0, 1);
         Reposition();
     }
 
@@ -274,5 +309,153 @@ internal static class IslandHost
             AppLog.Error("Dynamic Island: could not start", ex);
             return null;
         }
+    }
+}
+
+
+/// <summary>Facts about the rest of the system that decide whether the desktop Island should step aside.</summary>
+internal static class DesktopContext
+{
+    /// <summary>The screensaver runs as its own process and holds this named mutex (see App.RunSaver).</summary>
+    public const string SaverMutexName = @"Local\MacAerialScreenSaver.Run";
+
+    public static bool ScreensaverRunning()
+    {
+        try
+        {
+            if (!System.Threading.Mutex.TryOpenExisting(SaverMutexName, out System.Threading.Mutex? m)) return false;
+            m.Dispose();
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Threading.WaitHandleCannotBeOpenedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>True when a full-screen app, game or presentation is in front (Windows' own "do not disturb" states).</summary>
+    public static bool FullScreenAppInFront()
+    {
+        try
+        {
+            return SHQueryUserNotificationState(out int state) == 0 && state is 2 or 3 or 4; // busy, full-screen Direct3D, presentation mode
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or COMException)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHQueryUserNotificationState(out int state);
+}
+
+/// <summary>
+/// Starts and stops the Desktop Mode Island. It lives in the tray process and uses its own window, so closing or hiding it never touches playback.
+/// The settings object is shared with the Dynamic Studio, so edits there show up live.
+/// </summary>
+internal sealed class DesktopIslandController
+{
+    private IslandSettings? _settings;
+    private IslandWindow? _window;
+    private bool _subscribed;
+
+    public static DesktopIslandController Shared { get; } = new();
+
+    public IslandSettings Settings => _settings ??= IslandStore.Load();
+
+    public bool IsRunning => _window is not null;
+
+    internal IslandWindow? Window => _window;
+
+    /// <summary>Raised when the Island is started or stopped, so the tray item and the Studio switch can follow.</summary>
+    public event Action? Changed;
+
+    /// <summary>Makes the running state match <see cref="IslandSettings.DesktopEnabled"/>.</summary>
+    public void Apply()
+    {
+        try
+        {
+            if (Settings.DesktopEnabled && _window is null)
+            {
+                Start();
+            }
+            else if (!Settings.DesktopEnabled && _window is not null)
+            {
+                Stop();
+            }
+            else
+            {
+                _window?.Refresh();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Desktop Island: could not apply the settings", ex);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Switches Desktop Mode on or off and remembers the choice.</summary>
+    public void SetEnabled(bool on)
+    {
+        Settings.DesktopEnabled = on;
+        IslandStore.Save(Settings);
+        Apply();
+    }
+
+    private void Start()
+    {
+        Rect area = WorkAreaPx();
+        _window = new IslandWindow(area, Settings, MediaSessionService.Shared, desktopMode: true);
+        _window.Show();
+        if (!_subscribed)
+        {
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            _subscribed = true;
+        }
+
+        AppLog.Info($"Desktop Island: started on the main monitor ({area.Width:0}x{area.Height:0}).");
+    }
+
+    /// <summary>Stops the window only. Media keeps playing; nothing is sent to any app.</summary>
+    public void Stop()
+    {
+        IslandWindow? w = _window;
+        _window = null;
+        if (_subscribed)
+        {
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            _subscribed = false;
+        }
+
+        try
+        {
+            w?.Close();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Desktop Island: error while closing", ex);
+        }
+
+        if (w is not null) AppLog.Info("Desktop Island: stopped.");
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e)
+    {
+        // Monitors changed: rebuild the window on the new work area.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_window is null) return;
+            Stop();
+            Apply();
+        }));
+    }
+
+    private static Rect WorkAreaPx()
+    {
+        System.Drawing.Rectangle r = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1280, 720);
+        return new Rect(r.X, r.Y, r.Width, r.Height);
     }
 }

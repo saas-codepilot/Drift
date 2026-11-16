@@ -591,18 +591,30 @@ public sealed class SaverInputPolicyTests
     }
 
     [Fact]
-    public void TheSaverWindowHasNoMouseMoveExit()
+    public void TheSaverWindow_MouseMoveOnlyChangesTheCursor_NeverEndsTheSaver()
     {
         string code = Source("ScreenSaverWindow.xaml.cs");
-        Assert.DoesNotContain("PreviewMouseMove", code);
         Assert.DoesNotContain("MouseMove +=", code);
+        int start = code.IndexOf("private void OnCursorActivity", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        string body = code[start..code.IndexOf("\n    }", start, StringComparison.Ordinal)];
+        Assert.DoesNotContain("Exit", body);
+        Assert.Contains("Cursors.Arrow", body);
+        Assert.Contains("Cursors.None", code); // hidden again after a pause
     }
 
     [Fact]
-    public void TheVideoPageDoesNotRelayMouseMovement()
+    public void TheVideoPageDoesNotRelayMouseMovement_ItOnlyTogglesTheCursor()
     {
         string page = Source("Playback", "PlayerHtml.cs");
-        Assert.DoesNotContain("'mousemove'", page);
+        int a = page.IndexOf("// ---- cursor", StringComparison.Ordinal);
+        int b = page.IndexOf("// ---- end cursor ----", StringComparison.Ordinal);
+        Assert.True(a > 0 && b > a);
+        string cursor = page[a..b];
+        Assert.DoesNotContain("input(", cursor);
+        Assert.DoesNotContain("hostPost", cursor);
+        Assert.Contains("'default'", cursor);
+        Assert.Contains("'none'", cursor);
         Assert.DoesNotContain("mouse-move", page);
         Assert.Contains("data-keep-alive", page);
     }

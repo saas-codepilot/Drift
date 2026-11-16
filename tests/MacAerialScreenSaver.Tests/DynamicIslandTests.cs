@@ -35,6 +35,7 @@ internal sealed class FakeBackend : IMediaSessionBackend
     public List<MediaSessionInfo> Sessions { get; set; } = new();
     public bool ThrowOnList { get; set; }
     public bool ThrowOnSend { get; set; }
+    public Action<MediaCommand>? OnSend { get; set; }
     public List<(string Id, MediaCommand Command, TimeSpan Position)> Sent { get; } = new();
 
     public Task<IReadOnlyList<MediaSessionInfo>> ListAsync() =>
@@ -44,6 +45,7 @@ internal sealed class FakeBackend : IMediaSessionBackend
     {
         if (ThrowOnSend) throw new InvalidOperationException("boom");
         Sent.Add((sessionId, command, position));
+        OnSend?.Invoke(command);
         return Task.FromResult(CommandResult.Sent);
     }
 }
@@ -437,5 +439,417 @@ public sealed class IslandViewTests
             Assert.True(MacAerialScreenSaver.InputRules.IsOverKeepAlive(v.PlayPauseButton));
             Assert.True(MacAerialScreenSaver.InputRules.IsOverKeepAlive(v.SeekBar));
         });
+    }
+}
+
+public sealed class PlayPauseSyncTests
+{
+    private static SessionCaps Caps(bool play, bool pause, bool toggle = false) => new(play, pause, true, true, true, toggle);
+
+    [Theory]
+    [InlineData(MediaStatus.Stopped, true, false, PlayPauseAction.Play)]
+    [InlineData(MediaStatus.Paused, true, false, PlayPauseAction.Play)]
+    [InlineData(MediaStatus.Playing, false, true, PlayPauseAction.Pause)]
+    [InlineData(MediaStatus.Playing, true, true, PlayPauseAction.Pause)]
+    [InlineData(MediaStatus.Paused, true, true, PlayPauseAction.Play)]
+    public void TheCommandFollowsTheLatestState(MediaStatus status, bool play, bool pause, PlayPauseAction expected) =>
+        Assert.Equal(expected, PlayPauseDecision.Choose(status, Caps(play, pause)));
+
+    [Fact]
+    public void TheToggleIsUsedOnlyWhenTheExactCommandIsNotOffered()
+    {
+        Assert.Equal(PlayPauseAction.Toggle, PlayPauseDecision.Choose(MediaStatus.Playing, Caps(true, false, toggle: true)));
+        Assert.Equal(PlayPauseAction.Toggle, PlayPauseDecision.Choose(MediaStatus.Stopped, Caps(false, true, toggle: true)));
+        Assert.Equal(PlayPauseAction.None, PlayPauseDecision.Choose(MediaStatus.Playing, Caps(true, false)));
+        Assert.Equal(PlayPauseAction.None, PlayPauseDecision.Choose(MediaStatus.Stopped, Caps(false, false)));
+    }
+
+    [Fact]
+    public void ATogglePressIsEnoughToEnableTheButton() =>
+        Assert.True(IslandControls.For(DynamicFixtures.Session(play: false, pause: false)).PlayPause == false
+            && IslandControls.For(new MediaSessionInfo("x", "X", "T", "A", "", MediaStatus.Playing, TimeSpan.Zero, TimeSpan.Zero, DateTime.UtcNow, Caps(false, false, toggle: true), null, false)).PlayPause);
+
+    [Fact]
+    public async Task TheStateShownIsTheOneTheSessionReportsAfterTheCommand()
+    {
+        var backend = new FakeBackend { Sessions = { DynamicFixtures.Session("chrome.exe", status: MediaStatus.Stopped) } };
+        backend.OnSend = _ => backend.Sessions[0] = backend.Sessions[0] with { Status = MediaStatus.Playing };
+        var service = new MediaSessionService(backend);
+        await service.RefreshAsync();
+        MediaSessionInfo before = service.Poll(DateTime.MinValue)[0];
+        Assert.Equal(MediaStatus.Stopped, before.Status);
+        Assert.Equal(CommandResult.Sent, await service.SendAsync(before, MediaCommand.PlayPause));
+        await Task.Delay(600); // the service looks again shortly after a command
+        Assert.Equal(MediaStatus.Playing, service.Poll(DateTime.MinValue)[0].Status);
+    }
+
+    [Fact]
+    public async Task APlayPausePress_IsAlwaysPassedOn_SoAStaleButtonCannotBlockIt()
+    {
+        var backend = new FakeBackend();
+        var service = new MediaSessionService(backend);
+        MediaSessionInfo staleNoPause = DynamicFixtures.Session(play: true, pause: false);
+        Assert.Equal(CommandResult.Sent, await service.SendAsync(staleNoPause, MediaCommand.PlayPause));
+        Assert.Single(backend.Sent);
+    }
+
+    [Fact]
+    public async Task ProblemsAreReportedHonestly()
+    {
+        var service = new MediaSessionService(new FakeBackend());
+        Assert.Null(service.CurrentNote(DateTime.UtcNow));
+        await service.SendAsync(DynamicFixtures.Session("chrome.exe", next: false), MediaCommand.Next);
+        Assert.Contains("Google Chrome", service.CurrentNote(DateTime.UtcNow));
+        Assert.Null(service.CurrentNote(DateTime.UtcNow.AddMinutes(1))); // notes fade
+        Assert.Null(CommandNotes.For(CommandResult.Sent, "X"));
+        Assert.Contains("no longer", CommandNotes.For(CommandResult.SessionGone, "X"));
+        Assert.Contains("did not accept", CommandNotes.For(CommandResult.Refused, "X"));
+    }
+
+    [Fact]
+    public void TheWindowsBackend_ReadsTheFreshStateBeforePlayOrPause()
+    {
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"));
+        Assert.Contains("PlayPauseDecision.Choose", code);
+        Assert.Contains("TryPauseAsync", code);
+        Assert.Contains("TryPlayAsync", code);
+        Assert.Contains("RefreshAfterCommandAsync", code);
+        Assert.Contains("mine > _applied", code); // an older answer never replaces a newer one
+    }
+}
+
+public sealed class ArtworkTests
+{
+    private static byte[] Png()
+    {
+        var pixels = new byte[4 * 4 * 4];
+        System.Windows.Media.Imaging.BitmapSource bmp = System.Windows.Media.Imaging.BitmapSource.Create(4, 4, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, 16);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void RealArtwork_ReplacesThePlaceholder_AndIsDecodedOnlyOnce()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            byte[] bytes = Png();
+            MediaSessionInfo s = DynamicFixtures.Session() with { Art = bytes };
+            var a = new IslandView(new IslandSettings(), (_, _) => Task.CompletedTask, _ => { });
+            var b = new IslandView(new IslandSettings(), (_, _) => Task.CompletedTask, _ => { });
+            a.Update(new[] { s }, s, DateTime.UtcNow, false);
+            b.Update(new[] { s }, s, DateTime.UtcNow, false);
+            Assert.NotNull(a.ArtSource);
+            Assert.False(a.PlaceholderShown);
+            Assert.Same(a.ArtSource, b.ArtSource); // one decode, shared
+            a.Update(new[] { s }, s, DateTime.UtcNow, false);
+            Assert.Same(a.ArtSource, b.ArtSource);
+        });
+    }
+
+    [Fact]
+    public void WithoutArtwork_ACleanPlaceholderShows_AndANewTrackReplacesTheOldPicture()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var v = new IslandView(new IslandSettings(), (_, _) => Task.CompletedTask, _ => { });
+            MediaSessionInfo none = DynamicFixtures.Session();
+            v.Update(new[] { none }, none, DateTime.UtcNow, false);
+            Assert.Null(v.ArtSource);
+            Assert.True(v.PlaceholderShown);
+            MediaSessionInfo withArt = none with { Art = Png() };
+            v.Update(new[] { withArt }, withArt, DateTime.UtcNow, false);
+            Assert.NotNull(v.ArtSource);
+            MediaSessionInfo nextTrackNoArt = DynamicFixtures.Session(title: "Next") ;
+            v.Update(new[] { nextTrackNoArt }, nextTrackNoArt, DateTime.UtcNow, false);
+            Assert.Null(v.ArtSource);
+            Assert.True(v.PlaceholderShown);
+        });
+    }
+
+    [Fact]
+    public void TheBackendKeepsArtworkPerTrack_AndRetriesWhenItArrivesLate()
+    {
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"));
+        Assert.Contains("MaxArtTries", code);
+        Assert.Contains("SequenceEqual", code); // an identical picture keeps the decoded copy
+        Assert.Contains("MaxArtBytes", code);
+    }
+}
+
+public sealed class IslandStyleTests
+{
+    [Fact]
+    public void EveryBuiltInGradient_KeepsTextReadable_InEachPreset()
+    {
+        foreach (IslandGradient g in IslandGradients.All)
+        {
+            var s = new IslandSettings(); // Opacity default
+            s.ApplyGradient(g);
+            ResolvedIslandStyle r = IslandStyleResolver.Resolve(s);
+            AssertReadable(r);
+        }
+    }
+
+    [Fact]
+    public void RandomCustomColours_AreAlwaysReadable()
+    {
+        var rng = new Random(7);
+        for (int i = 0; i < 400; i++)
+        {
+            var s = new IslandSettings { GradientKey = IslandGradients.Custom, GradientStart = $"#{rng.Next(0x1000000):X6}", GradientEnd = $"#{rng.Next(0x1000000):X6}" };
+            AssertReadable(IslandStyleResolver.Resolve(s));
+        }
+    }
+
+    [Fact]
+    public void ThePresetSurfaces_AreReadableToo()
+    {
+        foreach (IslandPreset p in IslandPresets.All)
+        {
+            var s = new IslandSettings { Preset = p.Key, GradientKey = IslandGradients.FromPreset };
+            AssertReadable(IslandStyleResolver.Resolve(s));
+        }
+    }
+
+    private static void AssertReadable(ResolvedIslandStyle r)
+    {
+        System.Windows.Media.Color Under(System.Windows.Media.Color c) => r.ScrimAlpha <= 0 ? c : ColorMath.Mix(c, r.Scrim, r.ScrimAlpha);
+        foreach (System.Windows.Media.Color end in new[] { r.Start, r.End })
+        {
+            Assert.True(ColorMath.Contrast(r.Fg, Under(end)) >= ResolvedIslandStyle.MinPrimaryContrast, $"primary text on {ColorMath.ToHex(end)}");
+            Assert.True(ColorMath.Contrast(r.FgDim, Under(end)) >= ResolvedIslandStyle.MinSecondaryContrast, $"secondary text on {ColorMath.ToHex(end)}");
+        }
+    }
+
+    [Fact]
+    public void LightGradientsGetDarkText_AndDarkOnesLightText()
+    {
+        var light = new IslandSettings { GradientKey = IslandGradients.Custom, GradientStart = "#F5F5F5", GradientEnd = "#E0E0E0" };
+        var dark = new IslandSettings { GradientKey = IslandGradients.Custom, GradientStart = "#101010", GradientEnd = "#202020" };
+        Assert.True(ColorMath.Luminance(IslandStyleResolver.Resolve(light).Fg) < 0.2);
+        Assert.True(ColorMath.Luminance(IslandStyleResolver.Resolve(dark).Fg) > 0.8);
+    }
+
+    [Fact]
+    public void Directions_MapToGradientEndPoints()
+    {
+        (System.Windows.Point a, System.Windows.Point b) = IslandStyleResolver.Points(0);
+        Assert.Equal(0, a.X, 3);
+        Assert.Equal(1, b.X, 3);
+        (a, b) = IslandStyleResolver.Points(90);
+        Assert.Equal(0, a.Y, 3);
+        Assert.Equal(1, b.Y, 3);
+    }
+
+    [Theory]
+    [InlineData("#FF7A59", true)]
+    [InlineData("ff7a59", true)]
+    [InlineData("#abc", true)]
+    [InlineData("#GG0000", false)]
+    [InlineData("", false)]
+    [InlineData("#12345", false)]
+    public void HexColours_AreParsedStrictly(string text, bool ok) => Assert.Equal(ok, ColorMath.TryParse(text, out _));
+
+    [Fact]
+    public void Gradients_HaveUniqueKeys_AndAtLeastEightPresets()
+    {
+        Assert.True(IslandGradients.All.Count >= 8);
+        Assert.Equal(IslandGradients.All.Count, IslandGradients.All.Select(g => g.Key).Distinct().Count());
+        Assert.All(IslandGradients.All, g => Assert.True(ColorMath.TryParse(g.Start, out _) && ColorMath.TryParse(g.End, out _)));
+    }
+
+    [Fact]
+    public void TheView_UsesAGradientBrush_WithTheChosenAlpha()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var s = new IslandSettings { Opacity = 0.5, ShowBorder = false, ShowShadow = false };
+            var v = new IslandView(s, (_, _) => Task.CompletedTask, _ => { });
+            var brush = Assert.IsType<System.Windows.Media.LinearGradientBrush>(v.Background);
+            Assert.Equal(2, brush.GradientStops.Count);
+            Assert.Equal(128, brush.GradientStops[0].Color.A, 1);
+            Assert.Equal(new System.Windows.Thickness(0), v.BorderThickness);
+            Assert.Null(v.Effect);
+        });
+    }
+}
+
+[Collection("IslandStore")]
+public sealed class IslandStyleSettingsTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "island-style-" + Guid.NewGuid().ToString("N"));
+
+    public IslandStyleSettingsTests() => IslandStore.FolderOverride = _folder;
+
+    public void Dispose()
+    {
+        IslandStore.FolderOverride = null;
+        try { Directory.Delete(_folder, true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void AnOlderFile_WithoutTheNewFields_StillLoads_WithDefaultsAndKeepsItsSettings()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(IslandStore.FilePath, "{ \"Enabled\": true, \"Preset\": \"glass\", \"PreferredSourceId\": \"chrome.exe\", \"PositionX\": 0.25 }");
+        IslandSettings s = IslandStore.Load();
+        Assert.True(s.Enabled);
+        Assert.Equal("glass", s.Preset);
+        Assert.Equal("chrome.exe", s.PreferredSourceId);
+        Assert.Equal(0.25, s.PositionX);
+        Assert.False(s.DesktopEnabled);
+        Assert.NotNull(IslandGradients.Find(s.GradientKey));
+        Assert.True(s.ShowBorder && s.ShowShadow);
+    }
+
+    [Fact]
+    public void ACustomStyle_IsSaved_RememberedAndReapplied()
+    {
+        var s = new IslandSettings { GradientKey = IslandGradients.Custom, GradientStart = "#112233", GradientEnd = "#AABBCC", GradientAngle = 45, Opacity = 0.7, CornerRadius = 12, ShowBorder = false, ShowShadow = false };
+        s.SavedStyles.Add(s.ToCustomStyle("Mine"));
+        Assert.True(IslandStore.Save(s));
+        IslandSettings back = IslandStore.Load();
+        Assert.Equal("custom", back.GradientKey);
+        Assert.Equal("#112233", back.GradientStart);
+        IslandCustomStyle saved = Assert.Single(back.SavedStyles);
+        Assert.Equal("Mine", saved.Name);
+
+        back.ApplyGradient(IslandGradients.All[0]);
+        back.Enabled = true;
+        back.PreferredSourceId = "msedge.exe";
+        back.ApplyCustomStyle(saved);
+        Assert.Equal("#AABBCC", back.GradientEnd);
+        Assert.Equal(45, back.GradientAngle);
+        Assert.Equal(0.7, back.Opacity);
+        Assert.False(back.ShowBorder);
+        Assert.True(back.Enabled);
+        Assert.Equal("msedge.exe", back.PreferredSourceId); // a style never changes behaviour
+    }
+
+    [Fact]
+    public void BadColoursAndUnknownGradients_AreRepaired()
+    {
+        var s = new IslandSettings { GradientKey = "does-not-exist", GradientStart = "red", GradientEnd = "#zzz", GradientAngle = 999 };
+        s.SavedStyles.Add(new IslandCustomStyle { Name = "x", Start = "nope", Opacity = 9 });
+        s.SavedStyles.Add(new IslandCustomStyle { Name = " " });
+        s.Normalize();
+        Assert.Equal(IslandGradients.Custom, s.GradientKey);
+        Assert.True(ColorMath.TryParse(s.GradientStart, out _));
+        Assert.Equal(360, s.GradientAngle);
+        Assert.Single(s.SavedStyles);
+        Assert.Equal(1.0, s.SavedStyles[0].Opacity);
+    }
+
+    [Fact]
+    public void ChoosingAPreset_AppliesItsGradient_ButNotTheModesOrPositions()
+    {
+        var s = new IslandSettings { Enabled = true, DesktopEnabled = true, DesktopX = 0.2, PositionX = 0.3 };
+        s.ApplyPreset(IslandPresets.Find("bar"));
+        Assert.Equal("sunset", s.GradientKey);
+        Assert.True(s.Enabled);
+        Assert.True(s.DesktopEnabled);
+        Assert.Equal(0.2, s.DesktopX);
+        Assert.Equal(0.3, s.PositionX);
+    }
+
+    [Fact]
+    public void BothModesAreOffByDefault_AndIndependent()
+    {
+        var s = new IslandSettings();
+        Assert.False(s.Enabled);
+        Assert.False(s.DesktopEnabled);
+        s.DesktopEnabled = true;
+        Assert.False(s.Enabled);
+        Assert.True(IslandStore.Save(s));
+        IslandSettings back = IslandStore.Load();
+        Assert.True(back.DesktopEnabled);
+        Assert.False(back.Enabled);
+    }
+}
+
+[Collection("IslandStore")]
+public sealed class DesktopModeTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "island-desktop-" + Guid.NewGuid().ToString("N"));
+
+    public DesktopModeTests() => IslandStore.FolderOverride = _folder;
+
+    public void Dispose()
+    {
+        IslandStore.FolderOverride = null;
+        try { Directory.Delete(_folder, true); } catch (IOException) { }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [Fact]
+    public void Visibility_StepsAsideForTheScreensaverOrAFullScreenApp()
+    {
+        var s = new IslandSettings();
+        Assert.True(IslandVisibility.Visible(s, true, false, 0, suppressed: false));
+        Assert.False(IslandVisibility.Visible(s, true, false, 0, suppressed: true));
+    }
+
+    [Fact]
+    public void TheDesktopIsland_StartsAndStops_FromTheSettings_WithoutTakingFocusOrBlockingTheDesktop()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var controller = new DesktopIslandController();
+            int changes = 0;
+            controller.Changed += () => changes++;
+            Assert.False(controller.IsRunning);
+
+            controller.SetEnabled(true);
+            try
+            {
+                Assert.True(controller.IsRunning);
+                Assert.True(controller.Window!.IsDesktop);
+                IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(controller.Window).Handle;
+                Assert.NotEqual(IntPtr.Zero, hwnd);
+                int ex = GetWindowLong(hwnd, -20);
+                Assert.NotEqual(0, ex & 0x08000000); // WS_EX_NOACTIVATE: never takes the keyboard focus
+                Assert.NotEqual(0, ex & 0x80);       // WS_EX_TOOLWINDOW: not in the taskbar or Alt-Tab
+                Assert.Equal(0, ex & 0x20);          // not WS_EX_TRANSPARENT: it takes clicks on itself...
+                Assert.True(controller.Window.Topmost);
+                Assert.Equal(System.Windows.SizeToContent.WidthAndHeight, controller.Window.SizeToContent); // ...and covers only the Island, not the desktop
+                Assert.True(IslandStore.Load().DesktopEnabled);
+            }
+            finally
+            {
+                controller.SetEnabled(false);
+            }
+
+            Assert.False(controller.IsRunning);
+            Assert.False(IslandStore.Load().DesktopEnabled);
+            Assert.True(changes >= 2);
+        });
+    }
+
+    [Fact]
+    public void ClosingTheDesktopIsland_NeverSendsAMediaCommand_AndHasNoKeyboardHandling()
+    {
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "IslandWindow.cs"));
+        Assert.Contains("_view.HideRequested += () => _hiddenByUser = true;", code);
+        Assert.Contains("if (!desktopMode)", code);
+        int stop = code.IndexOf("public void Stop()", StringComparison.Ordinal);
+        string stopBody = code[stop..code.IndexOf("private void OnDisplayChanged", stop, StringComparison.Ordinal)];
+        Assert.DoesNotContain("SendAsync", stopBody);
+    }
+
+    [Fact]
+    public void TheTrayMenu_AndTheStartup_AreWiredUp()
+    {
+        string root = MediaSessionServiceTests.SourceRoot();
+        Assert.Contains("Dynamic Island on desktop", File.ReadAllText(Path.Combine(root, "TrayManager.cs")));
+        string app = File.ReadAllText(Path.Combine(root, "App.xaml.cs"));
+        Assert.Contains("DesktopIslandController.Shared.Apply()", app);
+        Assert.Contains("DesktopIslandController.Shared.Stop()", app);
+        Assert.Contains("OnIslandStartupRequested", File.ReadAllText(Path.Combine(root, "SettingsWindow.xaml.cs")));
     }
 }

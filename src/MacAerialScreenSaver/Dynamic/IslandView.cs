@@ -53,6 +53,8 @@ internal sealed class IslandView : Border
     private StackPanel _chips = new();
     private double? _dragFraction;
     private string _artKey = "";
+    private Border _scrim = new();
+    private TextBlock _artGlyph = new();
 
     public IslandView(IslandSettings settings, Func<MediaCommand, TimeSpan, Task> send, Action<string> choose)
     {
@@ -89,6 +91,11 @@ internal sealed class IslandView : Border
     }
 
     public string TitleText => _title.Text;
+
+    /// <summary>The artwork picture shown, or null when the source gave none (then a plain placeholder is drawn).</summary>
+    internal ImageSource? ArtSource => _art.Source;
+
+    internal bool PlaceholderShown => _artGlyph.Visibility == Visibility.Visible;
     public bool SeekEnabled => IslandControls.For(_session).Seek;
 
     /// <summary>Re-applies the settings (look, scale, shown parts) after they changed.</summary>
@@ -120,22 +127,19 @@ internal sealed class IslandView : Border
     private void Rebuild()
     {
         IslandPreset preset = IslandPresets.Find(_settings.Preset);
-        bool light = preset.Surface == IslandPreset.Light;
-        _fg = light ? new SolidColorBrush(Color.FromRgb(0x16, 0x18, 0x1D)) : Brushes.White;
-        _fgDim = light ? new SolidColorBrush(Color.FromRgb(0x5A, 0x5F, 0x6B)) : new SolidColorBrush(Color.FromRgb(0xB4, 0xB8, 0xC4));
-        byte alpha = (byte)Math.Round(255 * _settings.Opacity);
+        ResolvedIslandStyle style = IslandStyleResolver.Resolve(_settings);
+        bool light = style.Fg == Color.FromRgb(0x10, 0x12, 0x16);
+        _fg = new SolidColorBrush(style.Fg);
+        _fgDim = new SolidColorBrush(style.FgDim);
 
-        Background = preset.Surface switch
-        {
-            IslandPreset.Glass => new LinearGradientBrush(Color.FromArgb(alpha, 0x3A, 0x3F, 0x52), Color.FromArgb(alpha, 0x1E, 0x21, 0x2B), 90),
-            IslandPreset.Light => new SolidColorBrush(Color.FromArgb(alpha, 0xF4, 0xF5, 0xF8)),
-            _ => new SolidColorBrush(Color.FromArgb(alpha, 0x0B, 0x0B, 0x0D)),
-        };
-        BorderBrush = new SolidColorBrush(light ? Color.FromArgb(0x40, 0, 0, 0) : Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
-        BorderThickness = new Thickness(1);
+        (Point p0, Point p1) = IslandStyleResolver.Points(style.Angle);
+        Background = new LinearGradientBrush(Color.FromArgb(style.Alpha, style.Start.R, style.Start.G, style.Start.B), Color.FromArgb(style.Alpha, style.End.R, style.End.G, style.End.B), 0) { StartPoint = p0, EndPoint = p1 };
+        BorderBrush = new SolidColorBrush(style.BorderColor);
+        BorderThickness = style.Border ? new Thickness(1) : new Thickness(0);
         CornerRadius = new CornerRadius(_expanded && preset.Layout != IslandPreset.Bar ? Math.Min(_settings.CornerRadius, 30) : _settings.CornerRadius);
-        Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black };
+        Effect = style.Shadow ? new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black } : null;
         LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+        _scrim = new Border { CornerRadius = CornerRadius, Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * style.ScrimAlpha), style.Scrim.R, style.Scrim.G, style.Scrim.B)), IsHitTestVisible = false };
 
         _title = new TextBlock { Foreground = _fg, FontWeight = FontWeights.SemiBold, FontSize = _expanded ? 16 : 13, TextTrimming = TextTrimming.CharacterEllipsis };
         _artist = new TextBlock { Foreground = _fgDim, FontSize = _expanded ? 13 : 11, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -150,6 +154,7 @@ internal sealed class IslandView : Border
         NextButton = Glyph("", 15, "Next", () => _ = _send(MediaCommand.Next, TimeSpan.Zero));
 
         double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 44 : 34) : preset.Layout == IslandPreset.Card ? 104 : preset.Layout == IslandPreset.Bar ? 60 : 76;
+        _artGlyph = new TextBlock { Text = "\uE8D6", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = artSize / 2.5, Foreground = _fgDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _artHolder = new Border
         {
             Width = artSize, Height = artSize, CornerRadius = new CornerRadius(Math.Max(6, artSize / 5)), ClipToBounds = true,
@@ -158,7 +163,8 @@ internal sealed class IslandView : Border
             Visibility = _settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed,
         };
 
-        Child = _expanded ? BuildExpanded(preset) : BuildCompact(preset);
+        UIElement content = _expanded ? BuildExpanded(preset) : BuildCompact(preset);
+        Child = new Grid { Children = { _scrim, content } };
         if (_sessions.Count > 0 || _sample) Update(_sessions, _session, DateTime.UtcNow, _sample);
     }
 
@@ -289,7 +295,7 @@ internal sealed class IslandView : Border
     private void ShowFraction(double f) => _fill.Width = Math.Max(0, _bar.ActualWidth * f);
 
     /// <summary>Shows a session (null = nothing playing). Called about four times a second; progress moves between Windows' updates.</summary>
-    public void Update(IReadOnlyList<MediaSessionInfo> sessions, MediaSessionInfo? selected, DateTime utcNow, bool sample)
+    public void Update(IReadOnlyList<MediaSessionInfo> sessions, MediaSessionInfo? selected, DateTime utcNow, bool sample, string? note = null)
     {
         bool idsChanged = !_sessions.Select(s => s.Id).SequenceEqual(sessions.Select(s => s.Id));
         _sessions = sessions;
@@ -299,7 +305,8 @@ internal sealed class IslandView : Border
 
         _title.Text = s is null ? "Nothing playing" : s.Display;
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;
-        _source.Text = s is null ? "" : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
+        _source.Text = s is null ? "" : note is not null ? note : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
+        if (s is not null && note is not null && !_expanded) _artist.Text = note; // the compact pill has no source line
 
         IslandControls c = IslandControls.For(s);
         Apply(PlayPauseButton, c.PlayPause, IslandControls.WhyOff(s, "Play / Pause"));
@@ -317,11 +324,13 @@ internal sealed class IslandView : Border
             _remaining.Text = s is null ? "" : s.HasDuration ? MediaProgress.Format(s.Duration) : "live";
         }
 
-        string key = s is null ? "" : s.Id + "\u001f" + s.Title + "\u001f" + s.Artist + "\u001f" + (s.Art?.Length ?? 0);
+        // Artwork is decoded once per picture (the service hands out the same array while the track stays), and cached by that array.
+        string key = s is null ? "" : s.Id + "\u001f" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s.Art ?? Array.Empty<byte>());
         if (key != _artKey)
         {
             _artKey = key;
             _art.Source = Decode(s?.Art);
+            _artGlyph.Visibility = _art.Source is null ? Visibility.Visible : Visibility.Collapsed; // the placeholder shows only when there is no artwork
         }
 
         if (idsChanged || _chips.Children.Count != (_sessions.Count > 1 ? _sessions.Count : 0)) RebuildChips();
@@ -375,9 +384,19 @@ internal sealed class IslandView : Border
         }
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], BitmapSource?> DecodeCache = new();
+
     private static BitmapSource? Decode(byte[]? bytes)
     {
         if (bytes is null || bytes.Length == 0) return null;
+        if (DecodeCache.TryGetValue(bytes, out BitmapSource? cached)) return cached;
+        BitmapSource? made = DecodeNow(bytes);
+        DecodeCache.AddOrUpdate(bytes, made);
+        return made;
+    }
+
+    private static BitmapSource? DecodeNow(byte[] bytes)
+    {
         try
         {
             var image = new BitmapImage();

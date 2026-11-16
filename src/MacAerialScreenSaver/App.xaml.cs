@@ -531,6 +531,8 @@ public partial class App : Application
             _tray.OpenRequested += OpenGallery;
             _tray.StartRequested += StartSaverNow;
             _tray.PauseToggled += TogglePause;
+            _tray.DesktopIslandToggled += () => Dynamic.DesktopIslandController.Shared.SetEnabled(!Dynamic.DesktopIslandController.Shared.Settings.DesktopEnabled);
+            Dynamic.DesktopIslandController.Shared.Changed += SyncDesktopIslandTray;
             _tray.ExitRequested += ExitApp;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException)
@@ -539,11 +541,16 @@ public partial class App : Application
             _tray = null;
         }
 
+        // Desktop Mode comes back by itself when it was left on.
+        Dynamic.DesktopIslandController.Shared.Apply();
+
         if (!startHidden || _tray is null)
         {
             OpenGallery();
         }
     }
+
+    private void SyncDesktopIslandTray() => _tray?.SetDesktopIsland(Dynamic.DesktopIslandController.Shared.IsRunning);
 
     private void OpenGallery()
     {
@@ -621,6 +628,7 @@ public partial class App : Application
         }
 
         _exiting = true;
+        Dynamic.DesktopIslandController.Shared.Stop();
         try
         {
             _showSignal?.Set();

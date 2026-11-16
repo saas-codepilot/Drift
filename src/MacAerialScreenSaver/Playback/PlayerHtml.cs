@@ -390,6 +390,15 @@ for (const t of ['mousedown', 'pointerdown', 'wheel', 'keydown', 'touchstart']) 
     input(t);
   }, { passive: false, capture: true });
 }
+// ---- cursor: hidden while idle, shown while the mouse moves (this never ends the saver and posts nothing to the app) ----
+let cursorTimer = 0, cursorShown = false;
+const setCursor = (v) => { cursorShown = v; document.documentElement.style.cursor = v ? 'default' : 'none'; if (document.body) document.body.style.cursor = v ? 'default' : 'none'; };
+addEventListener('mousemove', () => {
+  if (!cursorShown) setCursor(true);
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => setCursor(false), 2500);
+}, { passive: true });
+// ---- end cursor ----
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('error', (e) => hostPost({ type: 'fatal', text: String(e.message || e) }));
 addEventListener('unhandledrejection', (e) => log('unhandled promise rejection: ' + (e.reason && e.reason.message || e.reason)));

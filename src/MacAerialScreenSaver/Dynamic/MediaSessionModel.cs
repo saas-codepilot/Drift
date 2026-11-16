@@ -3,10 +3,40 @@ using MacAerialScreenSaver.Widgets;
 namespace MacAerialScreenSaver.Dynamic;
 
 /// <summary>What one media session lets a controller do, as reported by the session itself. Nothing here is assumed.</summary>
-internal sealed record SessionCaps(bool Play, bool Pause, bool Next, bool Previous, bool Seek)
+internal sealed record SessionCaps(bool Play, bool Pause, bool Next, bool Previous, bool Seek, bool Toggle = false)
 {
     public static readonly SessionCaps None = new(false, false, false, false, false);
-    public bool CanTogglePlayPause => Play || Pause;
+    public bool CanTogglePlayPause => Play || Pause || Toggle;
+}
+
+/// <summary>Which real command a Play/Pause press becomes, decided from the session's latest playback state (never from a guess).</summary>
+internal enum PlayPauseAction { None, Play, Pause, Toggle }
+
+internal static class PlayPauseDecision
+{
+    /// <summary>Playing: pause. Anything else (paused, stopped, changing): play. When the exact command is not offered, the toggle is used if the app offers it.</summary>
+    public static PlayPauseAction Choose(MediaStatus status, SessionCaps caps)
+    {
+        if (status == MediaStatus.Playing)
+        {
+            return caps.Pause ? PlayPauseAction.Pause : caps.Toggle ? PlayPauseAction.Toggle : PlayPauseAction.None;
+        }
+
+        return caps.Play ? PlayPauseAction.Play : caps.Toggle ? PlayPauseAction.Toggle : PlayPauseAction.None;
+    }
+}
+
+/// <summary>What to tell the user about a command that did not simply work.</summary>
+internal static class CommandNotes
+{
+    public static string? For(CommandResult result, string source) => result switch
+    {
+        CommandResult.Sent => null,
+        CommandResult.NotSupported => $"{source} does not support that right now",
+        CommandResult.Refused => $"{source} did not accept the command",
+        CommandResult.SessionGone => "That source is no longer available",
+        _ => "Windows could not send the command",
+    };
 }
 
 /// <summary>One Windows media session (one app that published playback controls).</summary>

@@ -205,3 +205,12 @@ Nothing was added in this milestone: no further candidate that passed the same v
 - Mouse movement never ends the saver (removed from `ScreenSaverWindow` and from the video page). Keys (Escape included), clicks, wheel and touch still do.
 - Media/volume keys never end it. Elements marked `InputRules.KeepAlive` (WPF) or `data-keep-alive` (page) keep clicks from ending it. No such controls exist yet.
 - Verified by unit tests and CI only; not tested on a real PC.
+
+## Dynamic Studio upgrade (desktop mode, Play/Pause sync, artwork, gradients, cursor)
+
+- **Desktop Mode** (own switch, independent of Screensaver Mode, which is the old `Enabled`): the Island lives in the tray process as a borderless, topmost, non-activating tool window sized to the Island only. It has no keyboard handling, hides while the screensaver runs (named mutex) and for full-screen apps/games, and is started/stopped from Dynamic Studio or the tray menu. "Start with Windows" in Dynamic Studio is the same setting as on the Settings tab.
+- **Play/Pause**: the command is chosen from the session's *fresh* state at send time (`PlayPauseDecision`); after a command the service re-reads several times and never lets an older answer replace a newer one. Failures are shown on the Island.
+- **Artwork**: read from the session thumbnail, kept per track, retried when it arrives late, decoded once and shared; the placeholder only shows when the source has none.
+- **Gradients**: 10 presets, custom colours, direction, border/shadow, saved styles; text colour and an automatic scrim keep it readable (tested).
+- **Cursor**: shows while the mouse moves, hides after 2.5 s idle (video page and window); never ends the saver.
+- Verified by unit tests and CI only; not tested on a real PC.

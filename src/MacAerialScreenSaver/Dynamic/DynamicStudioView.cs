@@ -33,12 +33,19 @@ internal sealed class DynamicStudioView : Grid
     private bool _loading;
     private bool _usingSample;
     private string _sourceKey = "";
+    private CheckBox _desktop = new(), _startup = new(), _fullscreen = new(), _border = new(), _shadow = new();
+    private TextBox _startHex = new(), _endHex = new(), _styleName = new();
+    private Border _startSwatch = new(), _endSwatch = new();
+    private WrapPanel _savedPanel = new();
+    private TextBlock _desktopNote = new();
+    private readonly Dictionary<string, Border> _swatches = new();
+    private Slider _angle = new(), _dx = new(), _dy = new();
     private CheckBox _enabled = new(), _expanded = new(), _autoHide = new(), _hideNoMedia = new(), _art = new(), _progress = new(), _src = new();
     private Slider _scale = new(), _opacity = new(), _radius = new(), _seconds = new(), _px = new(), _py = new();
 
     public DynamicStudioView()
     {
-        _s = IslandStore.Load();
+        _s = DesktopIslandController.Shared.Settings; // shared with the running desktop Island, so edits show up there live
         _preview = new IslandView(_s, PreviewSend, ChooseSource);
         Margin = new Thickness(0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
@@ -60,16 +67,22 @@ internal sealed class DynamicStudioView : Grid
             if (IsVisible)
             {
                 _timer.Start();
+                DesktopIslandController.Shared.Changed += OnDesktopChanged;
+                OnDesktopChanged();
                 RefreshPreview();
             }
             else
             {
                 _timer.Stop();
+                DesktopIslandController.Shared.Changed -= OnDesktopChanged;
             }
         };
         Unloaded += (_, _) => _timer.Stop();
         LoadControls();
     }
+
+    /// <summary>The "Start with Windows" box was changed (it is the same setting as on the Settings tab).</summary>
+    public event Action<bool>? StartupRequested;
 
     /// <summary>Raised when the user asks to try the Island in the real screen saver.</summary>
     public event Action? TestRequested;
@@ -147,8 +160,7 @@ internal sealed class DynamicStudioView : Grid
     {
         _s.ApplyPreset(preset);
         LoadControls();
-        _preview.Restyle();
-        QueueSave();
+        Edited();
     }
 
     private void MarkSelectedPreset()
@@ -258,9 +270,32 @@ internal sealed class DynamicStudioView : Grid
         var root = new StackPanel();
         root.Children.Add(Title("Customise"));
 
-        _enabled = Check("Show the Dynamic Island in the screen saver", v => _s.Enabled = v);
+        root.Children.Add(Section("Modes"));
+        _desktop = new CheckBox { Content = "Desktop Mode: float on the Windows desktop", Margin = new Thickness(0, 3, 0, 3) };
+        _desktop.SetResourceReference(Control.ForegroundProperty, "Text");
+        void DesktopChanged(object s, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            DesktopIslandController.Shared.SetEnabled(_desktop.IsChecked == true);
+        }
+
+        _desktop.Checked += DesktopChanged;
+        _desktop.Unchecked += DesktopChanged;
+        root.Children.Add(_desktop);
+        _desktopNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
+        _desktopNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_desktopNote);
+        _startup = new CheckBox { Content = "Start AeroScape with Windows", Margin = new Thickness(18, 0, 0, 3) };
+        _startup.SetResourceReference(Control.ForegroundProperty, "Text");
+        _startup.Checked += (_, _) => { if (!_loading) StartupRequested?.Invoke(true); };
+        _startup.Unchecked += (_, _) => { if (!_loading) StartupRequested?.Invoke(false); };
+        root.Children.Add(_startup);
+        _fullscreen = Check("Step aside for full-screen apps and games", v => _s.DesktopHideInFullscreen = v);
+        _fullscreen.Margin = new Thickness(18, 0, 0, 6);
+        root.Children.Add(_fullscreen);
+        _enabled = Check("Screensaver Mode: show the Island in the screen saver", v => _s.Enabled = v);
         root.Children.Add(_enabled);
-        root.Children.Add(Muted("Off by default. It appears on the main monitor, above the video and widgets."));
+        root.Children.Add(Muted("Both are off by default and work independently. Desktop Mode also has a tray menu item."));
 
         root.Children.Add(Section("Media source"));
         _sources = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
@@ -297,9 +332,15 @@ internal sealed class DynamicStudioView : Grid
         _src = Check("Show source name and switcher", v => _s.ShowSource = v);
         root.Children.Add(_src);
 
-        root.Children.Add(Section("Position"));
+        root.Children.Add(Section("Gradient"));
+        BuildStyleControls(root);
+
+        root.Children.Add(Section("Position - screen saver"));
         _px = SliderRow(root, "Across", 0, 1, 0.01, v => _s.PositionX = v, v => (int)Math.Round(v * 100) + "%");
         _py = SliderRow(root, "Down", 0, 1, 0.01, v => _s.PositionY = v, v => (int)Math.Round(v * 100) + "%");
+        root.Children.Add(Section("Position - desktop"));
+        _dx = SliderRow(root, "Across", 0, 1, 0.01, v => _s.DesktopX = v, v => (int)Math.Round(v * 100) + "%");
+        _dy = SliderRow(root, "Down", 0, 1, 0.01, v => _s.DesktopY = v, v => (int)Math.Round(v * 100) + "%");
         _map = new Canvas { Width = 160, Height = 90, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 4) };
         var screen = new Rectangle { Width = 160, Height = 90, RadiusX = 6, RadiusY = 6, StrokeThickness = 1 };
         screen.SetResourceReference(Shape.StrokeProperty, "Line");
@@ -312,8 +353,10 @@ internal sealed class DynamicStudioView : Grid
         {
             _s.PositionX = 0.5;
             _s.PositionY = 0.04;
+            _s.DesktopX = 0.5;
+            _s.DesktopY = 0.05;
             LoadControls();
-            QueueSave();
+            Edited();
         };
         root.Children.Add(reset);
         root.Children.Add(Muted("In the screen saver you can also drag the Island, click it to expand or collapse, and press its X to hide it."));
@@ -345,8 +388,7 @@ internal sealed class DynamicStudioView : Grid
         {
             if (_loading) return;
             set(c.IsChecked == true);
-            _preview.Restyle();
-            QueueSave();
+            Edited();
         }
 
         c.Checked += Changed;
@@ -374,9 +416,8 @@ internal sealed class DynamicStudioView : Grid
             value.Text = format(e.NewValue);
             if (_loading) return;
             set(e.NewValue);
-            _preview.Restyle();
             UpdateMap();
-            QueueSave();
+            Edited();
         };
         SetColumn(name, 0);
         SetColumn(slider, 1);
@@ -406,6 +447,16 @@ internal sealed class DynamicStudioView : Grid
             _src.IsChecked = _s.ShowSource;
             _px.Value = _s.PositionX;
             _py.Value = _s.PositionY;
+            _dx.Value = _s.DesktopX;
+            _dy.Value = _s.DesktopY;
+            _desktop.IsChecked = _s.DesktopEnabled;
+            _fullscreen.IsChecked = _s.DesktopHideInFullscreen;
+            _startup.IsChecked = StartupRegistration.IsEnabled();
+            _angle.Value = _s.GradientAngle;
+            _border.IsChecked = _s.ShowBorder;
+            _shadow.IsChecked = _s.ShowShadow;
+            _startHex.Text = _s.GradientStart;
+            _endHex.Text = _s.GradientEnd;
         }
         finally
         {
@@ -413,7 +464,162 @@ internal sealed class DynamicStudioView : Grid
         }
 
         MarkSelectedPreset();
+        MarkSwatches();
+        RefreshSaved();
         UpdateMap();
+    }
+
+    private void OnDesktopChanged()
+    {
+        _loading = true;
+        try
+        {
+            _desktop.IsChecked = _s.DesktopEnabled;
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        bool running = DesktopIslandController.Shared.IsRunning;
+        bool tray = !SettingsStore.Load().CloseToTray;
+        _desktopNote.Text = (running ? "Running now. It only shows while something is playing (see \"Hide while nothing is playing\")." : "Not running.")
+            + (tray ? " Note: 'Close to tray' is off in Settings, so closing AeroScape's window also stops the desktop Island." : " Closing this window keeps AeroScape (and the Island) running in the tray.");
+    }
+
+    private void BuildStyleControls(StackPanel root)
+    {
+        var swatches = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        void AddSwatch(string key, string name, Brush fill, Action pick)
+        {
+            var b = new Border { Width = 38, Height = 26, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 6), Background = fill, BorderThickness = new Thickness(2), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = name };
+            b.SetResourceReference(Border.BorderBrushProperty, "Line");
+            b.MouseLeftButtonUp += (_, _) => pick();
+            _swatches[key] = b;
+            swatches.Children.Add(b);
+        }
+
+        AddSwatch(IslandGradients.FromPreset, "Preset surface (flat, no gradient)", new SolidColorBrush(Color.FromRgb(0x20, 0x22, 0x28)), () =>
+        {
+            _s.GradientKey = IslandGradients.FromPreset;
+            Edited();
+        });
+        foreach (IslandGradient g in IslandGradients.All)
+        {
+            IslandGradient gradient = g;
+            (Point a, Point b) = IslandStyleResolver.Points(g.Angle);
+            ColorMath.TryParse(g.Start, out Color c0);
+            ColorMath.TryParse(g.End, out Color c1);
+            AddSwatch(g.Key, g.Name, new LinearGradientBrush(c0, c1, 0) { StartPoint = a, EndPoint = b }, () =>
+            {
+                _s.ApplyGradient(gradient);
+                LoadControls();
+                Edited();
+            });
+        }
+
+        root.Children.Add(swatches);
+
+        TextBox Hex(Action<string> set, out Border swatch)
+        {
+            var box = new TextBox { Width = 84, MaxLength = 7, Margin = new Thickness(0, 0, 6, 0), VerticalContentAlignment = VerticalAlignment.Center };
+            var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 14, 0), BorderThickness = new Thickness(1) };
+            sw.SetResourceReference(Border.BorderBrushProperty, "Line");
+            swatch = sw;
+            box.TextChanged += (_, _) =>
+            {
+                bool ok = ColorMath.TryParse(box.Text, out Color c);
+                if (ok) sw.Background = new SolidColorBrush(c);
+                box.BorderBrush = ok ? null : Brushes.IndianRed;
+                if (_loading || !ok) return;
+                set(ColorMath.ToHex(c));
+                _s.GradientKey = IslandGradients.Custom;
+                Edited();
+            };
+            return box;
+        }
+
+        var colours = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        colours.Children.Add(new TextBlock { Text = "From", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = Brushes.Gray });
+        _startHex = Hex(v => _s.GradientStart = v, out _startSwatch);
+        colours.Children.Add(_startHex);
+        colours.Children.Add(_startSwatch);
+        colours.Children.Add(new TextBlock { Text = "To", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = Brushes.Gray });
+        _endHex = Hex(v => _s.GradientEnd = v, out _endSwatch);
+        colours.Children.Add(_endHex);
+        colours.Children.Add(_endSwatch);
+        root.Children.Add(colours);
+        root.Children.Add(Muted("Type a colour such as #FF7A59. Text, artwork and buttons switch between light and dark automatically so they stay readable on any gradient."));
+
+        _angle = SliderRow(root, "Direction", 0, 360, 5, v =>
+        {
+            _s.GradientAngle = v;
+            if (_s.GradientKey.Length > 0 && !string.Equals(_s.GradientKey, IslandGradients.Custom, StringComparison.OrdinalIgnoreCase) && IslandGradients.Find(_s.GradientKey) is { } g)
+            {
+                // Turning a built-in gradient keeps its colours and becomes a custom one.
+                _s.GradientStart = g.Start;
+                _s.GradientEnd = g.End;
+                _s.GradientKey = IslandGradients.Custom;
+            }
+        }, v => (int)v + "°");
+        _border = Check("Subtle border", v => _s.ShowBorder = v);
+        root.Children.Add(_border);
+        _shadow = Check("Soft shadow", v => _s.ShowShadow = v);
+        root.Children.Add(_shadow);
+
+        var save = new DockPanel { Margin = new Thickness(0, 8, 0, 4) };
+        var saveButton = new Button { Content = "Save style", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
+        DockPanel.SetDock(saveButton, Dock.Right);
+        _styleName = new TextBox { MaxLength = 24, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "A name for this style" };
+        saveButton.Click += (_, _) =>
+        {
+            string name = _styleName.Text.Trim();
+            if (name.Length == 0) return;
+            _s.SavedStyles.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            _s.SavedStyles.Add(_s.ToCustomStyle(name));
+            _styleName.Text = "";
+            RefreshSaved();
+            QueueSave();
+        };
+        save.Children.Add(saveButton);
+        save.Children.Add(_styleName);
+        root.Children.Add(save);
+        _savedPanel = new WrapPanel();
+        root.Children.Add(_savedPanel);
+    }
+
+    private void RefreshSaved()
+    {
+        _savedPanel.Children.Clear();
+        foreach (IslandCustomStyle st in _s.SavedStyles.ToList())
+        {
+            IslandCustomStyle style = st;
+            var apply = new Button { Content = style.Name, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Use this saved style" };
+            apply.Click += (_, _) =>
+            {
+                _s.ApplyCustomStyle(style);
+                LoadControls();
+                Edited();
+            };
+            var delete = new Button { Content = "×", Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 8, 4), ToolTip = "Delete this saved style" };
+            delete.Click += (_, _) =>
+            {
+                _s.SavedStyles.Remove(style);
+                RefreshSaved();
+                QueueSave();
+            };
+            _savedPanel.Children.Add(apply);
+            _savedPanel.Children.Add(delete);
+        }
+    }
+
+    private void MarkSwatches()
+    {
+        foreach ((string key, Border b) in _swatches)
+        {
+            bool on = string.Equals(key, _s.GradientKey, StringComparison.OrdinalIgnoreCase);
+            b.SetResourceReference(Border.BorderBrushProperty, on ? "Accent" : "Line");
+        }
     }
 
     private void UpdateMap()
@@ -477,6 +683,15 @@ internal sealed class DynamicStudioView : Grid
         if (selected is null) return;
         string Yes(bool b) => b ? "yes" : "no";
         _capsText.Text = $"{sessions.Count} source(s) found. {selected.Source} reports - Play/Pause: {Yes(selected.Caps.CanTogglePlayPause)}, Previous: {Yes(selected.Caps.Previous)}, Next: {Yes(selected.Caps.Next)}, Seek: {Yes(selected.Caps.Seek)}. Anything marked 'no' is disabled on the Island.";
+    }
+
+    /// <summary>A look setting changed: repaint the preview and the running desktop Island, and save shortly.</summary>
+    private void Edited()
+    {
+        _preview.Restyle();
+        DesktopIslandController.Shared.Window?.Refresh();
+        MarkSwatches();
+        QueueSave();
     }
 
     private void QueueSave()

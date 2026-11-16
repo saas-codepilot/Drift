@@ -84,6 +84,12 @@ public partial class ScreenSaverWindow : Window
         };
         // Moving the mouse never ends the saver (deliberately, no mouse-move handler exists). Clicks, the wheel and touch do,
         // unless they land on an interactive control (see InputRules.KeepAlive).
+        _cursorTimer.Tick += (_, _) =>
+        {
+            _cursorTimer.Stop();
+            Cursor = Cursors.None;
+        };
+        AddHandler(UIElement.PreviewMouseMoveEvent, new MouseEventHandler(OnCursorActivity), true);
         PreviewMouseDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
         PreviewMouseWheel += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
         PreviewTouchDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
@@ -605,6 +611,15 @@ public partial class ScreenSaverWindow : Window
     }
 
     // ---- exit on input ----
+
+    private readonly DispatcherTimer _cursorTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+
+    private void OnCursorActivity(object sender, MouseEventArgs e)
+    {
+        Cursor = Cursors.Arrow;
+        _cursorTimer.Stop();
+        _cursorTimer.Start();
+    }
 
     private bool IsArmed => _sinceCreated.Elapsed >= InputGracePeriod;
 

@@ -8,12 +8,16 @@ internal sealed class TrayManager : IDisposable
 {
     private readonly System.Windows.Forms.NotifyIcon _icon;
     private readonly System.Windows.Forms.ToolStripMenuItem _pause;
+    private readonly System.Windows.Forms.ToolStripMenuItem _island;
 
     public event Action? OpenRequested;
 
     public event Action? StartRequested;
 
     public event Action? PauseToggled;
+
+    /// <summary>The user chose "Dynamic Island on desktop" in the menu.</summary>
+    public event Action? DesktopIslandToggled;
 
     public event Action? ExitRequested;
 
@@ -23,12 +27,14 @@ internal sealed class TrayManager : IDisposable
         var open = new System.Windows.Forms.ToolStripMenuItem("Open Gallery") { Font = new System.Drawing.Font(menu.Font, System.Drawing.FontStyle.Bold) };
         var start = new System.Windows.Forms.ToolStripMenuItem("Start Screensaver");
         _pause = new System.Windows.Forms.ToolStripMenuItem(PauseText(paused));
+        _island = new System.Windows.Forms.ToolStripMenuItem("Dynamic Island on desktop");
         var exit = new System.Windows.Forms.ToolStripMenuItem("Exit");
         open.Click += (_, _) => OpenRequested?.Invoke();
         start.Click += (_, _) => StartRequested?.Invoke();
         _pause.Click += (_, _) => PauseToggled?.Invoke();
+        _island.Click += (_, _) => DesktopIslandToggled?.Invoke();
         exit.Click += (_, _) => ExitRequested?.Invoke();
-        menu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { open, start, _pause, new System.Windows.Forms.ToolStripSeparator(), exit });
+        menu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { open, start, _pause, _island, new System.Windows.Forms.ToolStripSeparator(), exit });
 
         _icon = new System.Windows.Forms.NotifyIcon
         {
@@ -39,6 +45,9 @@ internal sealed class TrayManager : IDisposable
         };
         _icon.DoubleClick += (_, _) => OpenRequested?.Invoke();
     }
+
+    /// <summary>Shows a tick next to "Dynamic Island on desktop" while it is on.</summary>
+    public void SetDesktopIsland(bool on) => _island.Checked = on;
 
     private static string PauseText(bool paused) => paused ? "Resume Screensaver" : "Pause Screensaver";
 
