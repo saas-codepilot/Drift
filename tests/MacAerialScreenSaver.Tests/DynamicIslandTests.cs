@@ -446,14 +446,15 @@ public sealed class PlayPauseSyncTests
 {
     private static SessionCaps Caps(bool play, bool pause, bool toggle = false) => new(play, pause, true, true, true, toggle);
 
+    // Stopped = 0, Playing = 1, Paused = 2 (the enums are internal, so the test passes plain values).
     [Theory]
-    [InlineData(MediaStatus.Stopped, true, false, PlayPauseAction.Play)]
-    [InlineData(MediaStatus.Paused, true, false, PlayPauseAction.Play)]
-    [InlineData(MediaStatus.Playing, false, true, PlayPauseAction.Pause)]
-    [InlineData(MediaStatus.Playing, true, true, PlayPauseAction.Pause)]
-    [InlineData(MediaStatus.Paused, true, true, PlayPauseAction.Play)]
-    public void TheCommandFollowsTheLatestState(MediaStatus status, bool play, bool pause, PlayPauseAction expected) =>
-        Assert.Equal(expected, PlayPauseDecision.Choose(status, Caps(play, pause)));
+    [InlineData("Stopped", true, false, "Play")]
+    [InlineData("Paused", true, false, "Play")]
+    [InlineData("Playing", false, true, "Pause")]
+    [InlineData("Playing", true, true, "Pause")]
+    [InlineData("Paused", true, true, "Play")]
+    public void TheCommandFollowsTheLatestState(string status, bool play, bool pause, string expected) =>
+        Assert.Equal(expected, PlayPauseDecision.Choose(Enum.Parse<MediaStatus>(status), Caps(play, pause)).ToString());
 
     [Fact]
     public void TheToggleIsUsedOnlyWhenTheExactCommandIsNotOffered()
