@@ -672,7 +672,7 @@ public sealed class IslandStyleTests
             var v = new IslandView(s, (_, _) => Task.CompletedTask, _ => { });
             var brush = Assert.IsType<System.Windows.Media.LinearGradientBrush>(v.Background);
             Assert.Equal(2, brush.GradientStops.Count);
-            Assert.Equal(128, brush.GradientStops[0].Color.A, 1);
+            Assert.Equal(128, (int)brush.GradientStops[0].Color.A);
             Assert.Equal(new System.Windows.Thickness(0), v.BorderThickness);
             Assert.Null(v.Effect);
         });
