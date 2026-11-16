@@ -157,7 +157,7 @@ internal sealed record WidgetPreset(WidgetKind Kind, ClockStyle Style, string Na
 /// <summary>The gallery: category buttons, a search box and one card per widget type. Clicking a card opens a popup with every style of that type.</summary>
 internal sealed class WidgetTray : Border
 {
-    private const double CardMinWidth = 150, CardHeight = 186, PreviewHeight = 88;
+    private const double CardMinWidth = 150, CardHeight = 208, PreviewHeight = 98;
 
     public event Action<WidgetPreset, bool>? Chosen;
 
@@ -166,7 +166,7 @@ internal sealed class WidgetTray : Border
 
     private readonly ResponsiveGrid _grid = new() { MinItemWidth = CardMinWidth, ItemHeight = CardHeight, Gap = 12 };
     private readonly WrapPanel _categoryRow = new() { Margin = new Thickness(0, 0, 0, 6) };
-    private readonly TextBox _search = new() { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Search widget types and styles, for example Flip or Glass tiles" };
+    private readonly TextBox _search = new() { Margin = new Thickness(0, 0, 0, 10), Tag = "Search widgets and styles", ToolTip = "Search widget types and styles, for example Flip or Glass tiles" };
     private readonly TextBlock _count = new() { Opacity = 0.7, Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly List<WidgetHost> _hosts = new();
     private readonly System.Windows.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -216,7 +216,8 @@ internal sealed class WidgetTray : Border
         _search.TextChanged += (_, _) => Fill();
         foreach (string name in WidgetCategories.Names)
         {
-            var button = new RadioButton { Content = name, GroupName = "widget-category", Margin = new Thickness(0, 0, 10, 2), IsChecked = name == _category, Cursor = System.Windows.Input.Cursors.Hand };
+            var button = new RadioButton { Content = name, GroupName = "widget-category", IsChecked = name == _category, Cursor = System.Windows.Input.Cursors.Hand };
+            if (TryFindResource("ChipRadio") is Style chip) button.Style = chip;
             string captured = name;
             button.Checked += (_, _) =>
             {
@@ -288,7 +289,28 @@ internal sealed class WidgetTray : Border
         card.SetResourceReference(Border.BorderBrushProperty, selected ? "Accent" : hot ? "GlassRimHover" : "GlassRim");
         card.BorderThickness = new Thickness(selected ? 2 : 1);
         card.SetResourceReference(Border.BackgroundProperty, hot || selected ? "GlassFill" : "CardGlassFill");
-        card.Effect = selected ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 0, Opacity = 0.55, Color = Color.FromRgb(0x3F, 0x8C, 0xFF) } : null;
+        card.Effect = selected
+            ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 20, ShadowDepth = 0, Opacity = 0.6, Color = Color.FromRgb(0x3F, 0x8C, 0xFF) }
+            : hot ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black } : null;
+        Lift(card, hot && !selected);
+    }
+
+    /// <summary>A small, quick scale-up while the pointer is over a card.</summary>
+    private static void Lift(Border card, bool lifted)
+    {
+        if (card.RenderTransform is not ScaleTransform scale)
+        {
+            scale = new ScaleTransform(1, 1);
+            card.RenderTransformOrigin = new Point(0.5, 0.5);
+            card.RenderTransform = scale;
+        }
+
+        var animation = new System.Windows.Media.Animation.DoubleAnimation(lifted ? 1.025 : 1.0, TimeSpan.FromMilliseconds(120))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
     }
 
     /// <summary>One card for one widget type. Every card has the same size and the same parts: preview, title, count, one description line.</summary>
@@ -298,21 +320,23 @@ internal sealed class WidgetTray : Border
         WidgetPreset shownPreset = match.Matches.Count > 0 ? match.Matches[0] : type.Representative;
         Border chip = PresetPreview.Chip(shownPreset, _theme, PreviewHeight, _hosts);
 
-        var title = new TextBlock { Text = type.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock { Text = type.Title, FontSize = 14.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
-        var count = new TextBlock { Text = type.CountText, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
-        count.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        var countText = new TextBlock { Text = type.CountText, FontSize = 11, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        countText.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        var count = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Left, Child = countText };
+        count.SetResourceReference(Border.BackgroundProperty, "InputBg");
         string note = match.Matches.Count > 0 && (_search.Text.Trim().Length > 0 || _category is WidgetCategories.Favourites or WidgetCategories.Recent)
             ? (_category == WidgetCategories.Favourites ? "Favourite: " : _category == WidgetCategories.Recent ? "Used: " : "Matches: ") + string.Join(", ", match.Matches.Take(3).Select(p => p.StyleName)) + (match.Matches.Count > 3 ? " +" + (match.Matches.Count - 3) : "")
             : type.Description;
         var desc = new TextBlock { Text = note, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 30, ToolTip = note };
         desc.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
 
-        var text = new StackPanel { Margin = new Thickness(2, 7, 2, 0), Children = { title, count, desc } };
-        var inner = new StackPanel { Margin = new Thickness(8), Children = { chip, text } };
+        var text = new StackPanel { Margin = new Thickness(2, 9, 2, 0), Children = { title, count, desc } };
+        var inner = new StackPanel { Margin = new Thickness(10), Children = { chip, text } };
         var card = new Border
         {
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(16),
             Child = inner,
             Cursor = System.Windows.Input.Cursors.Hand,
             Focusable = true,

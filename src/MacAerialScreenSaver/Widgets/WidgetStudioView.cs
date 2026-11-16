@@ -29,7 +29,7 @@ internal sealed class WidgetStudioView : UserControl
     private TextBlock? _selectedHeader;
     private Grid _root = null!;
     private ColumnDefinition _leftCol = null!, _rightCol = null!;
-    private Border? _leftPanel, _rightPanel;
+    private ContentControl? _leftPanel, _rightPanel;
     private GridSplitter? _splitLeft, _splitRight;
     private CheckBox? _showGallery, _showInspector;
     private ScrollViewer? _inspectorScroll;
@@ -192,10 +192,14 @@ internal sealed class WidgetStudioView : UserControl
         Grid.SetRow(_banner, 0);
         centre.Children.Add(_banner);
 
-        var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var previewTitle = new TextBlock { Text = "Live preview", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 18, 4) };
         _undo.Click += (_, _) => DoUndo();
         _redo.Click += (_, _) => DoRedo();
-        var test = new Button { Content = "Test on screen saver", ToolTip = "Saves everything and starts the real screen saver with your widgets over the video. Move the mouse to stop it." };
+        _undo.Content = "\u21B6  Undo";
+        _redo.Content = "\u21B7  Redo";
+        var test = new Button { Content = "\u25B6  Test on screen saver", ToolTip = "Saves everything and starts the real screen saver with your widgets over the video. Move the mouse to stop it." };
+        if (TryFindResource("PrimaryButton") is Style primary) test.Style = primary;
         test.Click += (_, _) =>
         {
             Flush();
@@ -203,18 +207,25 @@ internal sealed class WidgetStudioView : UserControl
         };
         _showGallery = new CheckBox { Content = "Gallery", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Show or hide the gallery panel" };
         _showInspector = new CheckBox { Content = "Inspector", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Show or hide the settings panel" };
+        if (TryFindResource("ChipCheck") is Style chipCheck)
+        {
+            _showGallery.Style = chipCheck;
+            _showInspector.Style = chipCheck;
+        }
+
         _showGallery.Click += (_, _) => { _leftShown = _showGallery.IsChecked == true; ApplyPanels(); };
         _showInspector.Click += (_, _) => { _rightShown = _showInspector.IsChecked == true; ApplyPanels(); };
+        toolbar.Children.Add(previewTitle);
         foreach (UIElement e in new UIElement[] { _undo, _redo, test, _showGallery, _showInspector })
         {
-            if (e is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 10, 4);
+            if (e is FrameworkElement fe) fe.Margin = e == test ? new Thickness(6, 0, 14, 4) : new Thickness(0, 0, 8, 4);
             toolbar.Children.Add(e);
         }
 
         Grid.SetRow(toolbar, 1);
         centre.Children.Add(toolbar);
 
-        _stage.Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x2A, 0x4A), Color.FromRgb(0x2B, 0x6E, 0x7F), 60);
+        _stage.Background = Brushes.Transparent;
         _stage.Children.Add(_host);
         _overlay.Children.Add(_selection);
         for (int i = 0; i < _handles.Length; i++)
@@ -231,7 +242,18 @@ internal sealed class WidgetStudioView : UserControl
         _stage.MouseLeftButtonUp += OnStageUp;
         _stage.KeyDown += OnStageKey;
 
-        var frame = new Border { BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)), BorderThickness = new Thickness(1), Child = _stage, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        // The sample backdrop is on the rounded frame (a Border does not round-clip its child), so the preview has soft corners, a rim and a shadow.
+        var frame = new Border
+        {
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 255, 255, 255)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Background = new LinearGradientBrush(Color.FromRgb(0x12, 0x2A, 0x4A), Color.FromRgb(0x2B, 0x6E, 0x7F), 60),
+            Child = _stage,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 6, Opacity = 0.5, Color = Colors.Black },
+        };
         _stageArea.Children.Add(frame);
         _stageArea.SizeChanged += (_, _) => FitStage();
         IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(new Action(FitStage), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -261,7 +283,7 @@ internal sealed class WidgetStudioView : UserControl
         _root.Children.Add(_splitRight);
 
         // ---- right: the inspector of the selected widget ----
-        _inspectorTitle.FontSize = 15;
+        _inspectorTitle.FontSize = 17;
         _inspectorTitle.FontWeight = FontWeights.SemiBold;
         _inspectorTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         _inspectorSub.FontSize = 11.5;
@@ -289,11 +311,11 @@ internal sealed class WidgetStudioView : UserControl
         ApplyPanels();
     }
 
-    private static Border SidePanel(UIElement content)
+    private ContentControl SidePanel(UIElement content)
     {
-        var panel = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10), Child = content };
-        panel.SetResourceReference(Border.BackgroundProperty, "CardGlassFill");
-        panel.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
+        // The same glass surface as the rest of the app (plain padding when no theme is loaded, as in unit tests).
+        var panel = new ContentControl { Padding = new Thickness(14, 12, 14, 12), Content = content, VerticalAlignment = VerticalAlignment.Stretch };
+        if (TryFindResource("GlassPanel") is Style glass) panel.Style = glass;
         return panel;
     }
 
@@ -526,9 +548,15 @@ internal sealed class WidgetStudioView : UserControl
 
     private void Header(string text, Func<WidgetConfig, bool>? visible = null)
     {
-        var t = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 16, 0, 6) };
+        var t = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(0, 22, 0, 6) };
         if (text == "Selected widget") _selectedHeader = t;
         if (visible is not null) _headers.Add((t, visible));
+        // A short accent bar before the title, drawn with the text so hiding the header hides both.
+        t.Inlines.Clear();
+        var bar = new System.Windows.Documents.Run("\u258C ");
+        bar.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+        t.Inlines.Add(bar);
+        t.Inlines.Add(new System.Windows.Documents.Run(text));
         _props.Children.Add(t);
     }
 
@@ -783,7 +811,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddSlider(string label, double min, double max, Func<WidgetConfig, double> get, Action<WidgetConfig, double> set, string format, string unit, Func<WidgetConfig, bool>? enabled = null)
     {
         var slider = new Slider { Minimum = min, Maximum = max, SmallChange = (max - min) / 200, LargeChange = (max - min) / 20 };
-        var value = new TextBlock { Width = 62, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var value = new TextBlock { Width = 62, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Medium, Margin = new Thickness(8, 0, 0, 0) };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -75,4 +75,29 @@ public sealed class ResourceUsageTests
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
+
+    [Fact]
+    public void EveryResourceKeyUsedInXaml_Exists()
+    {
+        var known = new HashSet<string>(Files("*.xaml").SelectMany(f => Key.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)));
+        var use = new Regex("\\{(?:StaticResource|DynamicResource)\\s+(\\w+)\\}", RegexOptions.Compiled);
+        var problems = new List<string>();
+        foreach (string file in Files("*.xaml"))
+        {
+            foreach (Match m in use.Matches(File.ReadAllText(file)))
+            {
+                if (!known.Contains(m.Groups[1].Value)) problems.Add($"{Path.GetFileName(file)} uses the resource '{m.Groups[1].Value}', which does not exist");
+            }
+        }
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void TheStudioAndPlaybackStyles_Exist()
+    {
+        string styles = File.ReadAllText(Path.Combine(AppFolder(), "Themes", "Styles.xaml"));
+        foreach (string key in new[] { "ChipRadio", "ChipCheck", "ValuePill", "CardTitle", "GlassPanel", "PrimaryButton" })
+            Assert.Contains($"x:Key=\"{key}\"", styles);
+    }
 }
