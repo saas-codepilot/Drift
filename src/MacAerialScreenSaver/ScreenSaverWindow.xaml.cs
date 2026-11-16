@@ -25,7 +25,6 @@ public partial class ScreenSaverWindow : Window
 {
     // Ignore tiny mouse jitter, and ignore everything right after launch
     // (a key or click that started the saver must not immediately close it).
-    private const double MouseMoveThresholdDips = 8;
     private static readonly TimeSpan InputGracePeriod = TimeSpan.FromMilliseconds(600);
 
     // If nothing is playing after this long, tell the user instead of showing a silent black screen.
@@ -42,7 +41,6 @@ public partial class ScreenSaverWindow : Window
     private readonly Stopwatch _sinceCreated = Stopwatch.StartNew();
     private readonly Dictionary<string, string> _hostByFolder = new(StringComparer.OrdinalIgnoreCase);
 
-    private Point? _mouseBaseline;
     private DispatcherTimer? _openTimer;
     private WebView2? _web;
     private bool _usingFallback;
@@ -82,12 +80,13 @@ public partial class ScreenSaverWindow : Window
         // Media keys (play/pause, next, previous, volume) go to the app that is playing music and must not end the saver.
         PreviewKeyDown += (_, e) =>
         {
-            if (!InputRules.IsMediaKey(e.Key == Key.System ? e.SystemKey : e.Key)) ExitIfArmed();
+            if (InputRules.KeyEndsSaver(e.Key == Key.System ? e.SystemKey : e.Key)) ExitIfArmed();
         };
-        PreviewMouseDown += (_, _) => ExitIfArmed();
-        PreviewMouseWheel += (_, _) => ExitIfArmed();
-        PreviewTouchDown += (_, _) => ExitIfArmed();
-        PreviewMouseMove += OnPreviewMouseMove;
+        // Moving the mouse never ends the saver (there is deliberately no PreviewMouseMove handler). Clicks, the wheel and touch do,
+        // unless they land on an interactive control (see InputRules.KeepAlive).
+        PreviewMouseDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
+        PreviewMouseWheel += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
+        PreviewTouchDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
 
         Player.MediaOpened += OnMediaOpened;
         Player.MediaEnded += OnMediaEnded;
@@ -241,7 +240,7 @@ public partial class ScreenSaverWindow : Window
             core.SetVirtualHostNameToFolderMapping(HostFor(folder), folder, CoreWebView2HostResourceAccessKind.Allow);
         }
 
-        string config = JsonSerializer.Serialize(PlaybackConfig.ForPage(_settings, _playAudio, MouseMoveThresholdDips));
+        string config = JsonSerializer.Serialize(PlaybackConfig.ForPage(_settings, _playAudio, 0));
 
         AppLog.Info($"[{_label}] Starting the cinematic player (WebView2 {SafeVersion()}), {_playlist!.Count} video(s), " +
                     $"transition {TransitionStyles.NameOf(_settings.TransitionStyle)} {_settings.FadeSeconds:0.0}s, order {_settings.PlayOrder}, " +
@@ -376,8 +375,8 @@ public partial class ScreenSaverWindow : Window
                 break;
             }
 
-            case InputMessage:
-                ExitIfArmed();
+            case InputMessage input:
+                if (InputRules.PageInputEndsSaver(input.Kind)) ExitIfArmed();
                 break;
 
             case LogMessage log:
@@ -609,26 +608,6 @@ public partial class ScreenSaverWindow : Window
 
     private bool IsArmed => _sinceCreated.Elapsed >= InputGracePeriod;
 
-    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
-    {
-        Point position = e.GetPosition(this);
-
-        if (_mouseBaseline is null)
-        {
-            _mouseBaseline = position;
-            return;
-        }
-
-        bool movedFarEnough =
-            Math.Abs(position.X - _mouseBaseline.Value.X) > MouseMoveThresholdDips ||
-            Math.Abs(position.Y - _mouseBaseline.Value.Y) > MouseMoveThresholdDips;
-
-        if (movedFarEnough && IsArmed)
-        {
-            RequestExit();
-        }
-    }
-
     private void ExitIfArmed()
     {
         if (IsArmed)
@@ -661,6 +640,41 @@ public partial class ScreenSaverWindow : Window
 /// <summary>Which keys do not count as "the user came back" for the screen saver.</summary>
 internal static class InputRules
 {
+    /// <summary>Set to true on any element (for example a player-control button) that must stay usable without ending the saver.</summary>
+    public static readonly DependencyProperty KeepAliveProperty =
+        DependencyProperty.RegisterAttached("KeepAlive", typeof(bool), typeof(InputRules), new PropertyMetadata(false));
+
+    public static void SetKeepAlive(DependencyObject o, bool value) => o.SetValue(KeepAliveProperty, value);
+    public static bool GetKeepAlive(DependencyObject o) => (bool)o.GetValue(KeepAliveProperty);
+
+    /// <summary>True when the element, or any parent of it, is marked KeepAlive.</summary>
+    public static bool IsOverKeepAlive(DependencyObject? source)
+    {
+        for (DependencyObject? o = source; o is not null; o = o is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(o) : LogicalTreeHelper.GetParent(o))
+        {
+            if (GetKeepAlive(o)) return true;
+        }
+
+        return false;
+    }
+
     public static bool IsMediaKey(Key key) => key is Key.MediaPlayPause or Key.MediaNextTrack or Key.MediaPreviousTrack or Key.MediaStop
         or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute;
+
+    /// <summary>Every key ends the saver (Escape included) except the media and volume keys.</summary>
+    public static bool KeyEndsSaver(Key key) => !IsMediaKey(key);
+
+    /// <summary>Input relayed from the video page: "kind" or "keydown:KeyName". Mouse movement never ends the saver; media keys do not either.</summary>
+    public static bool PageInputEndsSaver(string kind)
+    {
+        if (string.Equals(kind, "mouse-move", StringComparison.OrdinalIgnoreCase) || string.Equals(kind, "mousemove", StringComparison.OrdinalIgnoreCase)) return false;
+        const string prefix = "keydown:";
+        if (kind.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            string name = kind[prefix.Length..];
+            if (name.StartsWith("Media", StringComparison.OrdinalIgnoreCase) || name.StartsWith("AudioVolume", StringComparison.OrdinalIgnoreCase)) return false;
+        }
+
+        return true;
+    }
 }

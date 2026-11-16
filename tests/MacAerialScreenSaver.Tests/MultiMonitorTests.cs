@@ -533,3 +533,77 @@ public sealed class InputRulesTests
     [InlineData(System.Windows.Input.Key.LeftCtrl)]
     public void EveryOtherKey_StillEndsIt(System.Windows.Input.Key key) => Assert.False(InputRules.IsMediaKey(key));
 }
+
+public sealed class SaverInputPolicyTests
+{
+    [Theory]
+    [InlineData("mouse-move")]
+    [InlineData("mousemove")]
+    [InlineData("keydown:MediaPlayPause")]
+    [InlineData("keydown:MediaTrackNext")]
+    [InlineData("keydown:MediaTrackPrevious")]
+    [InlineData("keydown:AudioVolumeUp")]
+    public void PageInput_ThatMustNotEndTheSaver(string kind) => Assert.False(InputRules.PageInputEndsSaver(kind));
+
+    [Theory]
+    [InlineData("keydown:a")]
+    [InlineData("keydown:Escape")]
+    [InlineData("keydown: ")]
+    [InlineData("mousedown")]
+    [InlineData("wheel")]
+    [InlineData("touchstart")]
+    public void PageInput_ThatEndsTheSaver(string kind) => Assert.True(InputRules.PageInputEndsSaver(kind));
+
+    [Theory]
+    [InlineData(System.Windows.Input.Key.Escape)]
+    [InlineData(System.Windows.Input.Key.A)]
+    [InlineData(System.Windows.Input.Key.Space)]
+    public void NormalKeysAndEscape_End(System.Windows.Input.Key key) => Assert.True(InputRules.KeyEndsSaver(key));
+
+    [Fact]
+    public void MediaKeys_DoNotEnd() => Assert.False(InputRules.KeyEndsSaver(System.Windows.Input.Key.MediaNextTrack));
+
+    [Fact]
+    public void ControlsMarkedKeepAlive_AndTheirChildren_DoNotEnd()
+    {
+        bool? result = null;
+        var t = new System.Threading.Thread(() =>
+        {
+            var panel = new System.Windows.Controls.StackPanel();
+            var button = new System.Windows.Controls.Button();
+            panel.Children.Add(button);
+            Assert.False(InputRules.IsOverKeepAlive(button));
+            InputRules.SetKeepAlive(panel, true);
+            result = InputRules.IsOverKeepAlive(button);
+        });
+        t.SetApartmentState(System.Threading.ApartmentState.STA);
+        t.Start();
+        t.Join();
+        Assert.True(result);
+    }
+
+    private static string Source(params string[] parts)
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "MacAerialScreenSaver"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(new[] { dir!, "src", "MacAerialScreenSaver" }.Concat(parts).ToArray()));
+    }
+
+    [Fact]
+    public void TheSaverWindowHasNoMouseMoveExit()
+    {
+        string code = Source("ScreenSaverWindow.xaml.cs");
+        Assert.DoesNotContain("PreviewMouseMove", code);
+        Assert.DoesNotContain("MouseMove +=", code);
+    }
+
+    [Fact]
+    public void TheVideoPageDoesNotRelayMouseMovement()
+    {
+        string page = Source("Playback", "PlayerHtml.cs");
+        Assert.DoesNotContain("'mousemove'", page);
+        Assert.DoesNotContain("mouse-move", page);
+        Assert.Contains("data-keep-alive", page);
+    }
+}

@@ -375,14 +375,20 @@ setInterval(() => {
 }, 40);
 
 // ---- exit on input: the app decides about the grace period ----
-let base = null;
 const input = (kind) => hostPost({ type: 'input', kind });
-addEventListener('mousemove', (e) => {
-  if (!base) { base = [e.clientX, e.clientY]; return; }
-  if (Math.abs(e.clientX - base[0]) > cfg.threshold || Math.abs(e.clientY - base[1]) > cfg.threshold) input('mouse-move');
-});
+// Mouse movement is deliberately NOT relayed: it never ends the saver. Clicks, wheel, touch and keys do, except media keys
+// and anything inside an element marked data-keep-alive (interactive controls).
 for (const t of ['mousedown', 'pointerdown', 'wheel', 'keydown', 'touchstart']) {
-  addEventListener(t, (e) => { if (t === 'keydown') e.preventDefault(); input(t); }, { passive: true, capture: true });
+  addEventListener(t, (e) => {
+    if (e.target && e.target.closest && e.target.closest('[data-keep-alive]')) return;
+    if (t === 'keydown') {
+      if (/^(Media|AudioVolume)/.test(e.key || '')) return;   // media keys stay available to Windows and the player
+      e.preventDefault();
+      input('keydown:' + (e.key || ''));
+      return;
+    }
+    input(t);
+  }, { passive: false, capture: true });
 }
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('error', (e) => hostPost({ type: 'fatal', text: String(e.message || e) }));

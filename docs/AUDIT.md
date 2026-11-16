@@ -199,3 +199,9 @@ Nothing was added in this milestone: no further candidate that passed the same v
 
 ## UI pass: Playback tab and Widget Studio (base 3efe50f)
 **Playback.** Two balanced columns of full-width glass cards (no per-card widths, no empty right half); one shared label column per card, sliders that stretch, a value pill for each slider, a framed transition preview with a primary "Play preview" button, and the video list as rounded rows. Controls, names and handlers are unchanged. **Widget Studio.** Pill filter chips and toggles (new `ChipRadio` / `ChipCheck` styles), a search box with a placeholder, taller gallery cards with an accent count pill and a hover lift, glass panels, a primary "Test on screen saver" button, a rounded shadowed preview frame, accent-bar section headers in the inspector. `ResourceUsageTests` now also checks every resource key used in XAML exists. **Not verified:** how any of this looks on a real screen (spacing, DPI, Light theme); I cannot see the rendered window.
+
+## Screen saver input policy (mouse movement)
+
+- Mouse movement never ends the saver (removed from `ScreenSaverWindow` and from the video page). Keys (Escape included), clicks, wheel and touch still do.
+- Media/volume keys never end it. Elements marked `InputRules.KeepAlive` (WPF) or `data-keep-alive` (page) keep clicks from ending it. No such controls exist yet.
+- Verified by unit tests and CI only; not tested on a real PC.
