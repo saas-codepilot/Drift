@@ -80,7 +80,8 @@ internal sealed class DynamicStudioView : Grid
 
     private void Panel(int column, UIElement content)
     {
-        var panel = new Border { Margin = new Thickness(column == 0 ? 0 : 8, 0, column == 2 ? 0 : 0, 0), Padding = new Thickness(14), CornerRadius = new CornerRadius(14), Child = content };
+        // GlassPanel is a ContentControl style (the same surface as the Widget Studio panels).
+        var panel = new ContentControl { Margin = new Thickness(column == 0 ? 0 : 8, 0, 0, 0), Padding = new Thickness(14), Content = content };
         if (TryFindResource("GlassPanel") is Style glass) panel.Style = glass;
         SetColumn(panel, column);
         Children.Add(panel);

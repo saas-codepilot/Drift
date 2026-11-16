@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
                 var dynamic = new Dynamic.DynamicStudioView();
                 dynamic.TestRequested += () => OnSaveAndTestClick(this, new RoutedEventArgs());
                 DynamicTab.Content = dynamic;
+                DynamicStudio = dynamic;
             }
             catch (Exception ex)
             {
@@ -128,6 +129,9 @@ public partial class SettingsWindow : Window
     internal IReadOnlyList<TabItem> Tabs => MainTabs.Items.OfType<TabItem>().ToList();
 
     internal Widgets.WidgetStudioView? Studio => _studio;
+
+    /// <summary>Null when the Dynamic Studio could not be built (the /tabtest run reports that as a failure).</summary>
+    internal Dynamic.DynamicStudioView? DynamicStudio { get; private set; }
 
     internal void SelectTab(TabItem tab) => MainTabs.SelectedItem = tab;
 

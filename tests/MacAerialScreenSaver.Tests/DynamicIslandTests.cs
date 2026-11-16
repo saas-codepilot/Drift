@@ -323,6 +323,18 @@ public sealed class IslandBehaviourTests
 
 public sealed class IslandViewTests
 {
+    [Fact]
+    public void TheDynamicStudioTab_CanBeBuilt_WithItsPresetGallery()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var studio = new DynamicStudioView();
+            Assert.Equal(IslandPresets.All.Count, studio.PresetCardCount);
+            studio.Measure(new Size(1400, 900));
+            Assert.True(studio.DesiredSize.Width > 600);
+        });
+    }
+
     private static IslandView Make(IslandSettings s, List<MediaCommand> log) => new(s, (c, _) => { log.Add(c); return Task.CompletedTask; }, _ => { });
 
     [Fact]

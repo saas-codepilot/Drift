@@ -146,6 +146,12 @@ public partial class App : Application
                     if (!shown || !clean) ok = false;
                 }
             }
+
+            if (window.DynamicStudio is null)
+            {
+                report.AppendLine("FAIL: the Dynamic Studio tab has no content (it could not be built).");
+                ok = false;
+            }
         }
         catch (Exception ex)
         {
