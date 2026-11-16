@@ -42,6 +42,16 @@ public partial class SettingsWindow : Window
             _studio = new Widgets.WidgetStudioView();
             _studio.TestRequested += () => OnSaveAndTestClick(this, new RoutedEventArgs());
             WidgetsTab.Content = _studio;
+            try
+            {
+                var dynamic = new Dynamic.DynamicStudioView();
+                dynamic.TestRequested += () => OnSaveAndTestClick(this, new RoutedEventArgs());
+                DynamicTab.Content = dynamic;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Dynamic Studio could not be built", ex);
+            }
         }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         ThemeManager.Attach(this);
 
@@ -127,7 +137,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void OnMainTabChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, MainTabs) || !ReferenceEquals(MainTabs.SelectedItem, WidgetsTab) || _widenedForWidgets) return;
+        if (!ReferenceEquals(e.OriginalSource, MainTabs) || !(ReferenceEquals(MainTabs.SelectedItem, WidgetsTab) || ReferenceEquals(MainTabs.SelectedItem, DynamicTab)) || _widenedForWidgets) return;
         _widenedForWidgets = true;
         try
         {

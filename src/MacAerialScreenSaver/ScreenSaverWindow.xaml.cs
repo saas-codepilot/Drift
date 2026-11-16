@@ -617,7 +617,7 @@ public partial class ScreenSaverWindow : Window
     }
 
     /// <summary>Ends the whole application (all monitors). Safe to call repeatedly.</summary>
-    private static void RequestExit()
+    internal static void RequestExit()
     {
         if (s_exitRequested)
         {

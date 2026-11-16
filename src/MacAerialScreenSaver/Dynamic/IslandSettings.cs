@@ -1,0 +1,161 @@
+using System.IO;
+using System.Text.Json;
+
+namespace MacAerialScreenSaver.Dynamic;
+
+/// <summary>A look for the Island: which layout and surface it uses. Presets only set looks; behaviour settings are never touched by choosing one.</summary>
+internal sealed record IslandPreset(string Key, string Name, string Description, string Layout, string Surface, double CornerRadius, bool ShowArtwork, bool ShowProgress, bool ShowSource)
+{
+    public const string Pill = "pill", Card = "card", Bar = "bar";
+    public const string Black = "black", Glass = "glass", Light = "light";
+}
+
+internal static class IslandPresets
+{
+    public static readonly IReadOnlyList<IslandPreset> All = new[]
+    {
+        new IslandPreset("classic", "Classic Island", "Black pill, artwork on the left. Expands into a full player.", IslandPreset.Pill, IslandPreset.Black, 26, true, true, true),
+        new IslandPreset("glass", "Glass", "Frosted glass pill that lets the video show through.", IslandPreset.Pill, IslandPreset.Glass, 26, true, true, true),
+        new IslandPreset("artwork", "Artwork Card", "A rounded card that leads with large artwork.", IslandPreset.Card, IslandPreset.Glass, 22, true, true, true),
+        new IslandPreset("minimal", "Minimal", "Just the title and the play button.", IslandPreset.Pill, IslandPreset.Black, 20, false, false, false),
+        new IslandPreset("bar", "Slim Bar", "A wide, low bar with progress along the bottom edge.", IslandPreset.Bar, IslandPreset.Black, 14, true, true, false),
+        new IslandPreset("light", "Light", "Bright surface with dark text.", IslandPreset.Pill, IslandPreset.Light, 26, true, true, true),
+    };
+
+    public const string DefaultKey = "classic";
+
+    public static IslandPreset Find(string? key) =>
+        All.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)) ?? All[0];
+}
+
+/// <summary>
+/// The Dynamic Island's own settings, kept in dynamic-island.json next to settings.json and widgets.json,
+/// so nothing about the existing settings or widgets changes. It is off until the user switches it on.
+/// </summary>
+internal sealed class IslandSettings
+{
+    public bool Enabled { get; set; }
+
+    public string Preset { get; set; } = IslandPresets.DefaultKey;
+
+    /// <summary>Id of the chosen media source; empty means "automatic" (the one that is playing).</summary>
+    public string PreferredSourceId { get; set; } = "";
+
+    public bool StartExpanded { get; set; }
+
+    /// <summary>Where the top centre of the Island sits, as a fraction of the monitor (0 to 1).</summary>
+    public double PositionX { get; set; } = 0.5;
+
+    public double PositionY { get; set; } = 0.04;
+
+    public double Scale { get; set; } = 1.0;
+
+    public double Opacity { get; set; } = 0.92;
+
+    public double CornerRadius { get; set; } = 26;
+
+    public bool ShowArtwork { get; set; } = true;
+
+    public bool ShowProgress { get; set; } = true;
+
+    public bool ShowSource { get; set; } = true;
+
+    public bool AutoHide { get; set; }
+
+    public int AutoHideSeconds { get; set; } = 8;
+
+    /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
+    public bool HideWhenNoMedia { get; set; } = true;
+
+    public const double MinScale = 0.7, MaxScale = 1.6;
+
+    public void Normalize()
+    {
+        IslandPreset p = IslandPresets.Find(Preset);
+        Preset = p.Key;
+        PreferredSourceId ??= "";
+        PositionX = Clamp(PositionX, 0, 1, 0.5);
+        PositionY = Clamp(PositionY, 0, 1, 0.04);
+        Scale = Clamp(Scale, MinScale, MaxScale, 1.0);
+        Opacity = Clamp(Opacity, 0.4, 1.0, 0.92);
+        CornerRadius = Clamp(CornerRadius, 6, 40, 26);
+        AutoHideSeconds = Math.Clamp(AutoHideSeconds, 3, 120);
+    }
+
+    private static double Clamp(double v, double lo, double hi, double fallback) => double.IsNaN(v) || double.IsInfinity(v) ? fallback : Math.Clamp(v, lo, hi);
+
+    /// <summary>Applies a preset's look. Source, position, auto-hide and the other behaviour settings stay as they are.</summary>
+    public void ApplyPreset(IslandPreset p)
+    {
+        Preset = p.Key;
+        CornerRadius = p.CornerRadius;
+        ShowArtwork = p.ShowArtwork;
+        ShowProgress = p.ShowProgress;
+        ShowSource = p.ShowSource;
+        Normalize();
+    }
+
+    public IslandSettings Clone() => JsonSerializer.Deserialize<IslandSettings>(JsonSerializer.Serialize(this)) ?? new IslandSettings();
+}
+
+/// <summary>Reads and writes dynamic-island.json. Loading never throws; a damaged file is kept as a .bad copy and defaults are used.</summary>
+internal static class IslandStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    internal static string? FolderOverride { get; set; }
+
+    private static string Folder => FolderOverride ?? SettingsStore.FolderPath;
+
+    public static string FilePath => Path.Combine(Folder, "dynamic-island.json");
+
+    public static IslandSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath))
+            {
+                var fresh = new IslandSettings();
+                fresh.Normalize();
+                return fresh;
+            }
+
+            IslandSettings? s = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(FilePath), JsonOptions);
+            if (s is null) throw new JsonException("The file is empty.");
+            s.Normalize();
+            return s;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            AppLog.Error("Could not read dynamic-island.json; using the defaults", ex);
+            try
+            {
+                File.Move(FilePath, FilePath + ".bad", overwrite: true);
+            }
+            catch
+            {
+                // Best effort: the damaged copy is only for support.
+            }
+
+            return new IslandSettings();
+        }
+    }
+
+    public static bool Save(IslandSettings settings)
+    {
+        try
+        {
+            settings.Normalize();
+            Directory.CreateDirectory(Folder);
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(settings, JsonOptions));
+            File.Move(temp, FilePath, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error("Could not save dynamic-island.json", ex);
+            return false;
+        }
+    }
+}

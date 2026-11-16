@@ -656,6 +656,7 @@
             <!-- ============ Widget Studio (content is created in code after the window opens) ============ -->
             <TabItem Header="Monitors" x:Name="MonitorsTab" />
             <TabItem Header="Widgets" x:Name="WidgetsTab" />
+            <TabItem Header="Dynamic Studio" x:Name="DynamicTab" />
 
             <TabItem Header="Windows screen saver">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -20,6 +20,7 @@ internal sealed class MonitorSession
     private readonly SharedPlayback? _shared;
     private readonly Dictionary<string, (ScreenSaverWindow Window, Rect Bounds)> _windows = new(StringComparer.OrdinalIgnoreCase);
     private List<WidgetOverlayWindow> _overlays = new();
+    private MacAerialScreenSaver.Dynamic.IslandWindow? _island;
     private string _lastPlanText = "";
 
     public MonitorSession(SaverSettings settings, PlaylistResult playlist, string? noVideoMessage, PlayHistory history, bool safeMode)
@@ -149,7 +150,18 @@ internal sealed class MonitorSession
         }
 
         _overlays = WidgetOverlays.Show(WidgetStore.Load(), monitors).ToList();
-        if (_overlays.Count == 0) return;
+
+        try
+        {
+            _island?.Close();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Monitors: could not close the Dynamic Island", ex);
+        }
+
+        _island = MacAerialScreenSaver.Dynamic.IslandHost.Show(monitors);
+        if (_overlays.Count == 0 && _island is null) return;
 
         // Activating a video window can bring it above the overlays, so put them back on top shortly after (re)start.
         var raise = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -157,10 +169,12 @@ internal sealed class MonitorSession
         raise.Tick += (_, _) =>
         {
             foreach (WidgetOverlayWindow o in _overlays) o.RaiseToTop();
+            _island?.RaiseToTop();
             if (++raises >= 5) raise.Stop();
         };
         raise.Start();
         foreach (WidgetOverlayWindow o in _overlays) o.RaiseToTop();
+        _island?.RaiseToTop();
     }
 
     /// <summary>Lets keyboard input reach one of the windows (the one with sound, otherwise any).</summary>
