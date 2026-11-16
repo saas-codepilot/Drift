@@ -389,7 +389,7 @@ internal sealed class IslandView : Border
             image.Freeze();
             return image;
         }
-        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or System.IO.IOException or FileFormatException)
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or System.IO.IOException or System.IO.FileFormatException)
         {
             return null; // unreadable artwork: the plain tile stays
         }
