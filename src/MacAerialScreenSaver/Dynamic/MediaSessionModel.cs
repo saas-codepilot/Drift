@@ -42,7 +42,7 @@ internal static class CommandNotes
 /// <summary>One Windows media session (one app that published playback controls).</summary>
 internal sealed record MediaSessionInfo(
     string Id, string Source, string Title, string Artist, string Album, MediaStatus Status,
-    TimeSpan Position, TimeSpan Duration, DateTime PositionAtUtc, SessionCaps Caps, byte[]? Art, bool IsWindowsCurrent)
+    TimeSpan Position, TimeSpan Duration, DateTime PositionAtUtc, SessionCaps Caps, byte[]? Art, bool IsWindowsCurrent, double? Volume = null)
 {
     public bool HasDuration => Duration > TimeSpan.Zero;
     public string Display => Title.Length > 0 ? Title : "Unknown title";
@@ -53,7 +53,8 @@ internal sealed record MediaSessionInfo(
     public double FractionNow(DateTime utcNow) => MediaProgress.Fraction(AsSnapshot(), utcNow);
 }
 
-internal enum MediaCommand { PlayPause, Previous, Next, Seek }
+/// <summary>Skip moves relative to the current position (the argument is the signed amount); Seek goes to an absolute position; Volume sets the app's own volume.</summary>
+internal enum MediaCommand { PlayPause, Previous, Next, Seek, Skip, Volume }
 
 /// <summary>The result of asking a session to do something. "Refused" means Windows delivered it but the app said no.</summary>
 internal enum CommandResult { Sent, NotSupported, Refused, SessionGone, Failed }
@@ -103,12 +104,15 @@ internal static class SourceChooser
 }
 
 /// <summary>Which Island buttons are enabled for a session. An unsupported control is disabled, never faked.</summary>
-internal sealed record IslandControls(bool PlayPause, bool Previous, bool Next, bool Seek)
+internal sealed record IslandControls(bool PlayPause, bool Previous, bool Next, bool Seek, bool Volume = false)
 {
     public static readonly IslandControls Off = new(false, false, false, false);
 
+    /// <summary>The 10-second jumps are seeks, so they need exactly what seeking needs.</summary>
+    public bool Skip => Seek;
+
     public static IslandControls For(MediaSessionInfo? s) =>
-        s is null ? Off : new IslandControls(s.Caps.CanTogglePlayPause, s.Caps.Previous, s.Caps.Next, s.Caps.Seek && s.HasDuration);
+        s is null ? Off : new IslandControls(s.Caps.CanTogglePlayPause, s.Caps.Previous, s.Caps.Next, s.Caps.Seek && s.HasDuration, s.Volume is not null);
 
     /// <summary>Why a control is off, for its tooltip.</summary>
     public static string WhyOff(MediaSessionInfo? s, string what) =>
@@ -117,6 +121,16 @@ internal sealed record IslandControls(bool PlayPause, bool Previous, bool Next, 
 
 internal static class SeekMath
 {
+    public static readonly TimeSpan SkipStep = TimeSpan.FromSeconds(10);
+
+    /// <summary>The position after jumping by <paramref name="delta"/>, kept inside the track.</summary>
+    public static TimeSpan Skip(TimeSpan position, TimeSpan delta, TimeSpan duration)
+    {
+        if (duration <= TimeSpan.Zero) return TimeSpan.Zero;
+        TimeSpan t = position + delta;
+        return t < TimeSpan.Zero ? TimeSpan.Zero : t > duration ? duration : t;
+    }
+
     /// <summary>The position for a click at this fraction of the bar, kept inside the track.</summary>
     public static TimeSpan Target(double fraction, TimeSpan duration) =>
         duration <= TimeSpan.Zero ? TimeSpan.Zero : TimeSpan.FromTicks((long)(Math.Clamp(fraction, 0, 1) * duration.Ticks));

@@ -46,7 +46,7 @@ internal sealed class DynamicStudioView : Grid
     public DynamicStudioView()
     {
         _s = DesktopIslandController.Shared.Settings; // shared with the running desktop Island, so edits show up there live
-        _preview = new IslandView(_s, PreviewSend, ChooseSource);
+        _preview = new IslandView(_s, PreviewSend, ChooseSource) { SendVolume = PreviewVolume };
         Margin = new Thickness(0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 380 });
@@ -129,6 +129,7 @@ internal sealed class DynamicStudioView : Grid
         foreach (IslandPreset preset in IslandPresets.All)
         {
             var mini = _s.Clone();
+            mini.GradientChosenByUser = false; // the gallery shows each preset's own look
             mini.ApplyPreset(preset);
             mini.Scale = 0.72;
             mini.Opacity = 0.95;
@@ -214,7 +215,7 @@ internal sealed class DynamicStudioView : Grid
             {
                 new GradientStop(Color.FromRgb(0x1B, 0x2A, 0x4A), 0), new GradientStop(Color.FromRgb(0x3A, 0x24, 0x5E), 0.55), new GradientStop(Color.FromRgb(0x0F, 0x3B, 0x45), 1),
             }, 35),
-            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.UpOnly, MaxWidth = 760, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Child = _preview, Margin = new Thickness(30) },
+            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Child = _preview, Margin = new Thickness(30) },
             MinHeight = 320,
         };
         root.Children.Add(_stage);
@@ -226,6 +227,13 @@ internal sealed class DynamicStudioView : Grid
         if (_usingSample) return Task.CompletedTask; // sample data: there is no real app to command
         MediaSessionInfo? s = SourceChooser.Pick(_service.Poll(DateTime.UtcNow), _s.PreferredSourceId);
         return _service.SendAsync(s, command, position);
+    }
+
+    private Task PreviewVolume(double level)
+    {
+        if (_usingSample) return Task.CompletedTask;
+        MediaSessionInfo? s = SourceChooser.Pick(_service.Poll(DateTime.UtcNow), _s.PreferredSourceId);
+        return _service.SendAsync(s, MediaCommand.Volume, default, level);
     }
 
     private void ChooseSource(string id)
@@ -502,6 +510,7 @@ internal sealed class DynamicStudioView : Grid
         AddSwatch(IslandGradients.FromPreset, "Preset surface (flat, no gradient)", new SolidColorBrush(Color.FromRgb(0x20, 0x22, 0x28)), () =>
         {
             _s.GradientKey = IslandGradients.FromPreset;
+            _s.GradientChosenByUser = true;
             Edited();
         });
         foreach (IslandGradient g in IslandGradients.All)
@@ -512,7 +521,7 @@ internal sealed class DynamicStudioView : Grid
             ColorMath.TryParse(g.End, out Color c1);
             AddSwatch(g.Key, g.Name, new LinearGradientBrush(c0, c1, 0) { StartPoint = a, EndPoint = b }, () =>
             {
-                _s.ApplyGradient(gradient);
+                _s.ApplyGradient(gradient, byUser: true);
                 LoadControls();
                 Edited();
             });
@@ -534,6 +543,7 @@ internal sealed class DynamicStudioView : Grid
                 if (_loading || !ok) return;
                 set(ColorMath.ToHex(c));
                 _s.GradientKey = IslandGradients.Custom;
+                _s.GradientChosenByUser = true;
                 Edited();
             };
             return box;
@@ -561,6 +571,8 @@ internal sealed class DynamicStudioView : Grid
                 _s.GradientEnd = g.End;
                 _s.GradientKey = IslandGradients.Custom;
             }
+
+            _s.GradientChosenByUser = true;
         }, v => (int)v + "°");
         _border = Check("Subtle border", v => _s.ShowBorder = v);
         root.Children.Add(_border);

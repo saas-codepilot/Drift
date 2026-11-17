@@ -214,3 +214,14 @@ Nothing was added in this milestone: no further candidate that passed the same v
 - **Gradients**: 10 presets, custom colours, direction, border/shadow, saved styles; text colour and an automatic scrim keep it readable (tested).
 - **Cursor**: shows while the mouse moves, hides after 2.5 s idle (video page and window); never ends the saver.
 - Verified by unit tests and CI only; not tested on a real PC.
+
+## Dynamic Island correction milestone
+
+Root causes found by reading the code:
+- **Screensaver Mode showed nothing by default**: the Island start-up refused to run while the widgets' *Clean Mode* was on, and Clean Mode is on by default. The Island no longer depends on it.
+- **Play/Pause**: commands were sent to "the first session with this app name" (two sessions of one app share a name) and the state used was the last one drawn. Every session now has its own id, commands go to the listed session object, and Play/Pause is decided from the session's state at the moment of the press.
+- **Artwork**: the placeholder glyph was never part of the visual tree, artwork that arrived late was retried only a few times; both fixed (retry schedule, one decode per picture).
+- **Desktop window**: the window had a transparent margin for the shadow that could catch clicks; the desktop window is now exactly the Island's size with no outer shadow, never activates (also on click), and has no keyboard handling.
+- **Resizing**: one scale transform on the whole Island (everything inside scales); a corner grip and Ctrl+wheel resize it live; bars use proportional columns, not measured pixels.
+- **Cursor**: the app now also watches the pointer itself and tells the video page, instead of depending on the page receiving mouse events.
+- New: 10-second back/forward, seek, per-app volume (Windows audio sessions), `/mediatest` support probe.

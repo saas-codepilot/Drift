@@ -78,6 +78,9 @@ internal sealed class IslandSettings
 
     public bool ShowShadow { get; set; } = true;
 
+    /// <summary>True once the user picked a gradient or a saved style themselves; then choosing a layout preset no longer replaces it.</summary>
+    public bool GradientChosenByUser { get; set; }
+
     public List<IslandCustomStyle> SavedStyles { get; set; } = new();
 
     // ---- operating modes: Enabled above is Screensaver Mode ----
@@ -97,7 +100,7 @@ internal sealed class IslandSettings
     /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
     public bool HideWhenNoMedia { get; set; } = true;
 
-    public const double MinScale = 0.7, MaxScale = 1.6;
+    public const double MinScale = 0.6, MaxScale = 2.0;
 
     public void Normalize()
     {
@@ -129,8 +132,9 @@ internal sealed class IslandSettings
     }
 
     /// <summary>Picks a built-in gradient; its colours are copied so editing them afterwards starts from there.</summary>
-    public void ApplyGradient(IslandGradient g)
+    public void ApplyGradient(IslandGradient g, bool byUser = false)
     {
+        if (byUser) GradientChosenByUser = true;
         GradientKey = g.Key;
         GradientStart = g.Start;
         GradientEnd = g.End;
@@ -139,6 +143,7 @@ internal sealed class IslandSettings
 
     public void ApplyCustomStyle(IslandCustomStyle st)
     {
+        GradientChosenByUser = true;
         GradientKey = IslandGradients.Custom;
         GradientStart = st.Start;
         GradientEnd = st.End;
@@ -181,7 +186,7 @@ internal sealed class IslandSettings
         ShowArtwork = p.ShowArtwork;
         ShowProgress = p.ShowProgress;
         ShowSource = p.ShowSource;
-        if (IslandGradients.Find(p.Gradient) is { } g) ApplyGradient(g);
+        if (!GradientChosenByUser && IslandGradients.Find(p.Gradient) is { } g) ApplyGradient(g); // a gradient the user picked is theirs to keep
         Normalize();
     }
 

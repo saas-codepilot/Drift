@@ -285,6 +285,23 @@ jobs:
           if (Test-Path $out) { $tail = if (Test-Path $log) { (Get-Content $log -Tail 40) -join "`n" } else { "no app.log" }; (Get-Content $out -Raw) + "`n--- app.log (tail) ---`n" + $tail | Set-Content $out }
           if ($proc.ExitCode -ne 0) { exit 1 }
 
+      - name: Media sessions - the /mediatest probe runs (CI has no media apps, so it reports 0 sessions)
+        id: mediatest
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
+          $out = Join-Path $env:MAS_LIVE_DIR "6-mediatest.txt"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = (Join-Path $PWD "dist/AeroScape.scr")
+          $psi.Arguments = "/mediatest `"$out`""
+          $psi.UseShellExecute = $false
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          if (-not $proc.WaitForExit(60000)) { $proc.Kill(); "media test timed out" | Set-Content $out; exit 1 }
+          if ($proc.ExitCode -ne 0) { exit 1 }
+
       - name: Show live reports
         if: always()
         shell: pwsh

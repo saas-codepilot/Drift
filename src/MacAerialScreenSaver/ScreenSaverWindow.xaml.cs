@@ -90,6 +90,13 @@ public partial class ScreenSaverWindow : Window
             Cursor = Cursors.None;
         };
         AddHandler(UIElement.PreviewMouseMoveEvent, new MouseEventHandler(OnCursorActivity), true);
+        _cursorPoll.Tick += (_, _) => PollPointer();
+        _cursorPoll.Start();
+        Closed += (_, _) =>
+        {
+            _cursorPoll.Stop();
+            _cursorTimer.Stop();
+        };
         PreviewMouseDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
         PreviewMouseWheel += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
         PreviewTouchDown += (_, e) => { if (!InputRules.IsOverKeepAlive(e.OriginalSource as DependencyObject)) ExitIfArmed(); };
@@ -612,14 +619,34 @@ public partial class ScreenSaverWindow : Window
 
     // ---- exit on input ----
 
-    private readonly DispatcherTimer _cursorTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly DispatcherTimer _cursorTimer = new() { Interval = CursorPolicy.HideAfter };
+    private readonly DispatcherTimer _cursorPoll = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private (int X, int Y) _lastPointer = (int.MinValue, int.MinValue);
 
-    private void OnCursorActivity(object sender, MouseEventArgs e)
+    private void OnCursorActivity(object sender, MouseEventArgs e) => WakeCursor();
+
+    /// <summary>Shows the pointer for a moment. The video page may not be handed the mouse events, so the app also watches the pointer itself and tells the page.</summary>
+    private void WakeCursor()
     {
         Cursor = Cursors.Arrow;
         _cursorTimer.Stop();
         _cursorTimer.Start();
+        if (_web?.CoreWebView2 is { } core) _ = core.ExecuteScriptAsync("window.__aeroCursor && window.__aeroCursor()");
     }
+
+    private void PollPointer()
+    {
+        if (!GetCursorPos(out PointNative p)) return;
+        bool moved = CursorPolicy.Moved(_lastPointer, (p.X, p.Y));
+        _lastPointer = (p.X, p.Y);
+        if (moved) WakeCursor();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointNative { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out PointNative p);
 
     private bool IsArmed => _sinceCreated.Elapsed >= InputGracePeriod;
 
@@ -692,4 +719,14 @@ internal static class InputRules
 
         return true;
     }
+}
+
+/// <summary>When the pointer shows and hides in the saver. Moving it never ends the saver; it only makes the pointer visible.</summary>
+internal static class CursorPolicy
+{
+    public static readonly TimeSpan HideAfter = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>True when the pointer is somewhere new. The very first reading only records a position (the saver starting is not the user moving the mouse).</summary>
+    public static bool Moved((int X, int Y) last, (int X, int Y) now) =>
+        last.X != int.MinValue && (last.X != now.X || last.Y != now.Y);
 }

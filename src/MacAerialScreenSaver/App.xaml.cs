@@ -83,6 +83,10 @@ public partial class App : Application
                 _ = RunTabTestAsync(options.Extra);
                 break;
 
+            case LaunchMode.MediaTest:
+                _ = Dynamic.MediaTestRunner.RunAsync(options.Extra, Environment.GetCommandLineArgs());
+                break;
+
             case LaunchMode.Diagnose:
                 _ = RunDiagnoseAsync(options.Extra);
                 break;

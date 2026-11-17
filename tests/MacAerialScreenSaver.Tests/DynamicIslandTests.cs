@@ -41,8 +41,11 @@ internal sealed class FakeBackend : IMediaSessionBackend
     public Task<IReadOnlyList<MediaSessionInfo>> ListAsync() =>
         ThrowOnList ? throw new InvalidOperationException("boom") : Task.FromResult<IReadOnlyList<MediaSessionInfo>>(Sessions.ToList());
 
-    public Task<CommandResult> SendAsync(string sessionId, MediaCommand command, TimeSpan position)
+    public double LastLevel { get; private set; }
+
+    public Task<CommandResult> SendAsync(string sessionId, MediaCommand command, TimeSpan position, double level = 0)
     {
+        LastLevel = level;
         if (ThrowOnSend) throw new InvalidOperationException("boom");
         Sent.Add((sessionId, command, position));
         OnSend?.Invoke(command);
@@ -852,5 +855,512 @@ public sealed class DesktopModeTests : IDisposable
         Assert.Contains("DesktopIslandController.Shared.Apply()", app);
         Assert.Contains("DesktopIslandController.Shared.Stop()", app);
         Assert.Contains("OnIslandStartupRequested", File.ReadAllText(Path.Combine(root, "SettingsWindow.xaml.cs")));
+    }
+}
+
+internal sealed class FakeHandle : ISessionHandle
+{
+    public MediaStatus Status { get; set; } = MediaStatus.Stopped;
+    public bool Accept { get; set; } = true;
+    public bool SupportsNext { get; set; } = true;
+    public bool SupportsSeek { get; set; } = true;
+    public TimeSpan Position { get; set; }
+    public TimeSpan Duration { get; set; } = TimeSpan.FromSeconds(200);
+    public List<string> Calls { get; } = new();
+
+    // Like a real app: Play is offered when it is not playing, Pause when it is.
+    public SessionCaps Caps => new(Status != MediaStatus.Playing, Status == MediaStatus.Playing, SupportsNext, true, SupportsSeek);
+
+    public Task<bool> PlayAsync() => Do("play", MediaStatus.Playing);
+    public Task<bool> PauseAsync() => Do("pause", MediaStatus.Paused);
+    public Task<bool> ToggleAsync() => Do("toggle", Status == MediaStatus.Playing ? MediaStatus.Paused : MediaStatus.Playing);
+    public Task<bool> NextAsync() => Do("next", Status);
+    public Task<bool> PreviousAsync() => Do("previous", Status);
+
+    public Task<bool> SeekAsync(TimeSpan position)
+    {
+        Calls.Add("seek " + position.TotalSeconds);
+        return Task.FromResult(Accept);
+    }
+
+    private Task<bool> Do(string name, MediaStatus after)
+    {
+        Calls.Add(name);
+        if (Accept) Status = after;
+        return Task.FromResult(Accept);
+    }
+}
+
+public sealed class CommandDispatcherTests
+{
+    [Fact]
+    public async Task PauseWorksAfterPlay_TheReportedBug()
+    {
+        var h = new FakeHandle { Status = MediaStatus.Stopped };
+        Assert.Equal(CommandResult.Sent, await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default));
+        Assert.Equal(MediaStatus.Playing, h.Status);
+        Assert.Equal(CommandResult.Sent, await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default));
+        Assert.Equal(MediaStatus.Paused, h.Status);
+        Assert.Equal(CommandResult.Sent, await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default));
+        Assert.Equal(new[] { "play", "pause", "play" }, h.Calls);
+    }
+
+    [Fact]
+    public async Task PlayWorksFromStoppedAndPaused()
+    {
+        foreach (MediaStatus start in new[] { MediaStatus.Stopped, MediaStatus.Paused })
+        {
+            var h = new FakeHandle { Status = start };
+            await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default);
+            Assert.Equal(new[] { "play" }, h.Calls);
+        }
+    }
+
+    [Fact]
+    public async Task TheStateIsReadWhenTheButtonIsPressed_NotWhenItWasDrawn()
+    {
+        var h = new FakeHandle { Status = MediaStatus.Paused };
+        // The app starts playing by itself after the Island last looked; the press must then pause, not "play" again.
+        h.Status = MediaStatus.Playing;
+        await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default);
+        Assert.Equal(new[] { "pause" }, h.Calls);
+    }
+
+    [Fact]
+    public async Task AnAppThatDeclines_IsReportedAsRefused_NotAsDone()
+    {
+        var h = new FakeHandle { Status = MediaStatus.Playing, Accept = false };
+        Assert.Equal(CommandResult.Refused, await CommandDispatcher.ExecuteAsync(h, MediaCommand.PlayPause, default));
+        Assert.Equal(MediaStatus.Playing, h.Status); // nothing changed, and nothing claims it did
+    }
+
+    [Fact]
+    public async Task UnsupportedCommands_AreNeverSent()
+    {
+        var h = new FakeHandle { SupportsNext = false, SupportsSeek = false };
+        Assert.Equal(CommandResult.NotSupported, await CommandDispatcher.ExecuteAsync(h, MediaCommand.Next, default));
+        Assert.Equal(CommandResult.NotSupported, await CommandDispatcher.ExecuteAsync(h, MediaCommand.Seek, TimeSpan.FromSeconds(5)));
+        Assert.Equal(CommandResult.NotSupported, await CommandDispatcher.ExecuteAsync(h, MediaCommand.Skip, TimeSpan.FromSeconds(10)));
+        Assert.Empty(h.Calls);
+    }
+
+    [Theory]
+    [InlineData(100, 10, 110)]
+    [InlineData(100, -10, 90)]
+    [InlineData(195, 10, 200)]
+    [InlineData(5, -10, 0)]
+    public async Task TenSecondJumps_StartFromTheCurrentPosition_AndStayInsideTheTrack(double from, double delta, double expected)
+    {
+        var h = new FakeHandle { Status = MediaStatus.Playing, Position = TimeSpan.FromSeconds(from) };
+        Assert.Equal(CommandResult.Sent, await CommandDispatcher.ExecuteAsync(h, MediaCommand.Skip, TimeSpan.FromSeconds(delta)));
+        Assert.Equal("seek " + expected, Assert.Single(h.Calls));
+    }
+
+    [Fact]
+    public async Task SeekingWithoutALength_IsNotSupported()
+    {
+        var h = new FakeHandle { Duration = TimeSpan.Zero };
+        Assert.Equal(CommandResult.NotSupported, await CommandDispatcher.ExecuteAsync(h, MediaCommand.Seek, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public async Task AnAbsoluteSeek_GoesWhereTheBarWasClicked()
+    {
+        var h = new FakeHandle { Status = MediaStatus.Playing };
+        await CommandDispatcher.ExecuteAsync(h, MediaCommand.Seek, TimeSpan.FromSeconds(50));
+        Assert.Equal("seek 50", Assert.Single(h.Calls));
+    }
+
+    [Fact]
+    public void TwoSessionsOfOneApp_GetTheirOwnIds_SoACommandCannotReachTheWrongOne()
+    {
+        Assert.Equal(new[] { "chrome.exe", "chrome.exe#2", "Spotify.exe" }, SessionIds.Make(new[] { "chrome.exe", "chrome.exe", "Spotify.exe" }));
+        Assert.Equal(new[] { "a", "b" }, SessionIds.Make(new[] { "a", "b" }));
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"));
+        Assert.DoesNotContain("SourceAppUserModelId, sessionId", code); // commands go to the listed session object, not to "whichever has this app name"
+        Assert.Contains("_live", code);
+    }
+
+    [Theory]
+    [InlineData(0, false, 2)]
+    [InlineData(3, false, 5)]
+    [InlineData(8, false, 15)]
+    [InlineData(2, true, 30)]
+    public void ArtworkRetries_FollowTheSchedule(int tries, bool hasArt, double expected) => Assert.Equal(expected, ArtPolicy.DelaySeconds(tries, hasArt));
+
+    [Fact]
+    public void ArtworkRetries_EventuallyStop() => Assert.Null(ArtPolicy.DelaySeconds(16, false));
+
+    [Theory]
+    [InlineData("Spotify.exe", "spotify")]
+    [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "spotify")]
+    [InlineData("chrome.exe", "chrome")]
+    [InlineData("MSEdge", "msedge")]
+    [InlineData("foobar2000.exe", "foobar2000")]
+    [InlineData("Some.Vendor.PlayerApp_abc123!App", "app")]
+    public void VolumeFindsTheAppsProcess(string id, string expected) => Assert.Equal(expected, Assert.Single(AppProcessNames.For(id)));
+
+    [Fact]
+    public void NoProcessNameMeansNoVolumeControl() => Assert.Empty(AppProcessNames.For(""));
+}
+
+public sealed class TransportAndVolumeTests
+{
+    [Fact]
+    public async Task SkipAndVolume_AreGatedByWhatTheSessionOffers()
+    {
+        var backend = new FakeBackend();
+        var service = new MediaSessionService(backend);
+        MediaSessionInfo noSeekNoVolume = DynamicFixtures.Session(seek: false);
+        Assert.Equal(CommandResult.NotSupported, await service.SendAsync(noSeekNoVolume, MediaCommand.Skip, TimeSpan.FromSeconds(10)));
+        Assert.Equal(CommandResult.NotSupported, await service.SendAsync(noSeekNoVolume, MediaCommand.Volume, default, 0.5));
+        Assert.Empty(backend.Sent);
+
+        MediaSessionInfo full = DynamicFixtures.Session() with { Volume = 0.4 };
+        Assert.Equal(CommandResult.Sent, await service.SendAsync(full, MediaCommand.Skip, -TimeSpan.FromSeconds(10)));
+        Assert.Equal(CommandResult.Sent, await service.SendAsync(full, MediaCommand.Volume, default, 0.75));
+        Assert.Equal(0.75, backend.LastLevel);
+        Assert.Equal(MediaCommand.Skip, backend.Sent[0].Command);
+    }
+
+    [Fact]
+    public void ControlsReportSkipAndVolume()
+    {
+        IslandControls c = IslandControls.For(DynamicFixtures.Session() with { Volume = 0.5 });
+        Assert.True(c.Skip && c.Volume);
+        IslandControls none = IslandControls.For(DynamicFixtures.Session(seek: false));
+        Assert.False(none.Skip);
+        Assert.False(none.Volume);
+    }
+
+    [Fact]
+    public void TheView_HasBackForwardAndVolume_DisabledWhenUnsupported()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var log = new List<(MediaCommand, double)>();
+            var v = new IslandView(new IslandSettings(), (c, p) => { log.Add((c, p.TotalSeconds)); return Task.CompletedTask; }, _ => { }) { Expanded = true };
+            MediaSessionInfo s = DynamicFixtures.Session() with { Volume = 0.3 };
+            v.Update(new[] { s }, s, DateTime.UtcNow, false);
+            Assert.True(v.BackButton.IsEnabled && v.ForwardButton.IsEnabled);
+            Assert.True(v.VolumeEnabled);
+            Assert.True(v.VolumeBar.Interactive);
+            Assert.Equal(0.3, v.VolumeBar.Fraction, 3);
+            v.BackButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            v.ForwardButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Equal(new[] { (MediaCommand.Skip, -10.0), (MediaCommand.Skip, 10.0) }, log);
+
+            MediaSessionInfo limited = DynamicFixtures.Session("vlc.exe", seek: false);
+            v.Update(new[] { limited }, limited, DateTime.UtcNow, false);
+            Assert.False(v.BackButton.IsEnabled || v.ForwardButton.IsEnabled);
+            Assert.False(v.VolumeBar.Interactive);
+            Assert.False(v.SeekBar.Interactive);
+            Assert.Contains("VLC", v.BackButton.ToolTip as string);
+        });
+    }
+
+    [Fact]
+    public void TheSliders_SendOnlyWhenTheyAreInteractive()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            double? volume = null;
+            var v = new IslandView(new IslandSettings(), (_, _) => Task.CompletedTask, _ => { }) { Expanded = true, SendVolume = l => { volume = l; return Task.CompletedTask; } };
+            MediaSessionInfo s = DynamicFixtures.Session() with { Volume = 0.2 };
+            v.Update(new[] { s }, s, DateTime.UtcNow, false);
+            v.VolumeBar.SimulateCommit(0.8);
+            Assert.Equal(0.8, volume);
+            v.VolumeBar.Show(0.25);
+            Assert.Equal(0.25, v.VolumeBar.Fraction, 3);
+        });
+    }
+}
+
+public sealed class IslandLayoutTests
+{
+    private static readonly string LongTitle = "An extremely long track title that certainly cannot fit on one line of the Island";
+
+    private static IslandView Build(IslandPreset preset, bool expanded, double scale)
+    {
+        var s = new IslandSettings { Scale = scale };
+        s.ApplyPreset(preset);
+        s.Scale = scale;
+        var v = new IslandView(s, (_, _) => Task.CompletedTask, _ => { }) { Expanded = expanded };
+        MediaSessionInfo a = DynamicFixtures.Session("Spotify.exe", LongTitle) with { Volume = 0.5 };
+        var list = new[] { a, DynamicFixtures.Session("chrome.exe"), DynamicFixtures.Session("msedge.exe") };
+        v.Update(list, a, DateTime.UtcNow, false);
+        v.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        v.Arrange(new Rect(new Point(0, 0), v.DesiredSize));
+        v.UpdateLayout();
+        return v;
+    }
+
+    private static Rect Bounds(FrameworkElement part, FrameworkElement ancestor) =>
+        part.TransformToAncestor(ancestor).TransformBounds(new Rect(0, 0, part.ActualWidth, part.ActualHeight));
+
+    [Fact]
+    public void NothingIsClippedOrOverlapping_InAnyPresetModeOrSize()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            foreach (IslandPreset p in IslandPresets.All)
+            {
+                foreach (bool expanded in new[] { false, true })
+                {
+                    foreach (double scale in new[] { 0.6, 1.0, 2.0 })
+                    {
+                        IslandView v = Build(p, expanded, scale);
+                        var host = (FrameworkElement)v.Child;
+                        var inside = new Rect(-0.6, -0.6, host.ActualWidth + 1.2, host.ActualHeight + 1.2);
+                        var parts = v.Parts().Where(kv => kv.Value.IsDescendantOf(host)).Select(kv => (kv.Key, Rect: Bounds(kv.Value, host))).Where(x => x.Rect.Width > 0 && x.Rect.Height > 0).ToList();
+                        string where = $"{p.Key} expanded={expanded} scale={scale}";
+                        Assert.True(parts.Count >= 4, where);
+                        foreach ((string key, Rect r) in parts) Assert.True(inside.Contains(r), $"{key} sticks out ({where}): {r} not in {host.ActualWidth}x{host.ActualHeight}");
+                        for (int i = 0; i < parts.Count; i++)
+                        {
+                            for (int j = i + 1; j < parts.Count; j++)
+                            {
+                                Rect overlap = Rect.Intersect(parts[i].Rect, parts[j].Rect);
+                                Assert.True(overlap.IsEmpty || overlap.Width * overlap.Height < 1, $"{parts[i].Key} overlaps {parts[j].Key} ({where})");
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public void ResizingScalesEverythingTogether()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            foreach (bool expanded in new[] { false, true })
+            {
+                IslandPreset p = IslandPresets.All[0];
+                Size one = Build(p, expanded, 1.0).DesiredSize;
+                foreach (double scale in new[] { 0.6, 1.5, 2.0 })
+                {
+                    Size sized = Build(p, expanded, scale).DesiredSize;
+                    Assert.True(Math.Abs(one.Width * scale - sized.Width) <= 1.5, $"width at {scale}");
+                    Assert.True(Math.Abs(one.Height * scale - sized.Height) <= 1.5, $"height at {scale}");
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public void ChangingTheScaleInPlace_ResizesTheSameView()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var s = new IslandSettings { Scale = 1.0 };
+            var v = new IslandView(s, (_, _) => Task.CompletedTask, _ => { }) { Expanded = true };
+            v.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Size before = v.DesiredSize;
+            s.Scale = 1.5;
+            v.ApplyScale();
+            v.InvalidateMeasure();
+            v.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(Math.Abs(before.Width * 1.5 - v.DesiredSize.Width) <= 1.5);
+            Assert.NotNull(v.ResizeGrip);
+        });
+    }
+
+    [Theory]
+    [InlineData(1.0, 400, 800, 2.0)]
+    [InlineData(1.0, 400, 100, 0.6)]
+    [InlineData(1.0, 400, 600, 1.5)]
+    [InlineData(1.0, 0, 600, 1.0)]
+    [InlineData(1.9, 400, 800, 2.0)]
+    public void DraggingTheGrip_ScalesProportionally_WithinTheLimits(double start, double w0, double w1, double expected) =>
+        Assert.Equal(expected, IslandResize.ScaleFor(start, w0, w1), 3);
+
+    [Fact]
+    public void TheMouseWheel_StepsTheSizeSmoothly()
+    {
+        Assert.Equal(1.06, IslandResize.Wheel(1.0, 120), 3);
+        Assert.True(IslandResize.Wheel(1.0, -120) < 1.0);
+        Assert.Equal(IslandSettings.MaxScale, IslandResize.Wheel(1.99, 1200), 3);
+        Assert.Equal(IslandSettings.MinScale, IslandResize.Wheel(0.61, -1200), 3);
+    }
+
+    [Fact]
+    public void TheSizeRange_IsWide_AndNormalized()
+    {
+        Assert.Equal(0.6, IslandSettings.MinScale);
+        Assert.Equal(2.0, IslandSettings.MaxScale);
+        var s = new IslandSettings { Scale = 99 };
+        s.Normalize();
+        Assert.Equal(2.0, s.Scale);
+    }
+}
+
+[Collection("IslandStore")]
+public sealed class IslandPositionAndWindowTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "island-pos-" + Guid.NewGuid().ToString("N"));
+
+    public IslandPositionAndWindowTests() => IslandStore.FolderOverride = _folder;
+
+    public void Dispose()
+    {
+        IslandStore.FolderOverride = null;
+        try { Directory.Delete(_folder, true); } catch (IOException) { }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct Rc { public int L, T, R, B; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out Rc rect);
+
+    [Theory]
+    [InlineData(0, 0, 1920, 1080, 300, 80)]
+    [InlineData(0, 0, 2560, 1440, 560, 120)]
+    [InlineData(1920, 0, 1920, 1080, 700, 200)]
+    [InlineData(-1920, 0, 1920, 1080, 270, 60)]
+    [InlineData(0, 0, 3840, 2160, 1000, 400)]
+    public void TheDefaultPosition_IsCentredAtTheTop_OnAnyMonitor(double mx, double my, double mw, double mh, double w, double h)
+    {
+        var s = new IslandSettings();
+        (double x, double y) = IslandVisibility.Place(new Rect(mx, my, mw, mh), s.PositionX, s.PositionY, w, h);
+        Assert.Equal(mx + mw / 2, x + w / 2, 1);
+        Assert.InRange(y - my, 0, mh * 0.1);
+        (x, y) = IslandVisibility.Place(new Rect(mx, my, mw, mh), s.DesktopX, s.DesktopY, w, h);
+        Assert.Equal(mx + mw / 2, x + w / 2, 1);
+        Assert.InRange(y - my, 0, mh * 0.1);
+    }
+
+    [Fact]
+    public void FreshSettings_AndResets_AreCentredAtTheTop()
+    {
+        var s = new IslandSettings();
+        Assert.Equal(0.5, s.PositionX);
+        Assert.Equal(0.5, s.DesktopX);
+        Assert.InRange(s.PositionY, 0, 0.1);
+        Assert.InRange(s.DesktopY, 0, 0.1);
+        Assert.Equal(0.5, IslandStore.Load().PositionX); // no file yet: the defaults
+    }
+
+    private static Rc RealRect(IslandWindow w, bool desktop)
+    {
+        w.Show();
+        w.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+        IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        Assert.True(GetWindowRect(hwnd, out Rc r));
+        Assert.True(r.R > r.L && r.B > r.T, desktop ? "desktop window has a size" : "saver window has a size");
+        return r;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheRealWindow_SitsCentredAtTheTop_OfItsMonitor(bool desktop)
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var monitor = new Rect(0, 0, 1920, 1080);
+            var w = new IslandWindow(monitor, new IslandSettings(), new MediaSessionService(new FakeBackend()), desktop);
+            try
+            {
+                Rc r = RealRect(w, desktop);
+                double centre = (r.L + r.R) / 2.0;
+                Assert.InRange(centre, 960 - 3, 960 + 3);
+                Assert.InRange(r.T, 0, 1080 * 0.1);
+            }
+            finally
+            {
+                w.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void TheDesktopWindow_IsExactlyTheIslandSized_WithNoShadowRoomAroundIt()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var desktop = new IslandWindow(new Rect(0, 0, 1920, 1080), new IslandSettings(), new MediaSessionService(new FakeBackend()), true);
+            var saver = new IslandWindow(new Rect(0, 0, 1920, 1080), new IslandSettings(), new MediaSessionService(new FakeBackend()), false);
+            try
+            {
+                Assert.Equal(new Thickness(0), desktop.View.Margin);
+                Assert.Null(desktop.View.Effect);
+                Assert.False(desktop.ShowActivated);
+                Assert.True(saver.View.Margin.Left > 0);
+            }
+            finally
+            {
+                desktop.Close();
+                saver.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void AClickNeverActivatesTheIsland()
+    {
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "IslandWindow.cs"));
+        Assert.Contains("WmMouseActivate", code);
+        Assert.Contains("MaNoActivate", code);
+        Assert.Contains("AddHook(WndProc)", code);
+    }
+
+    [Fact]
+    public void ScreensaverMode_DoesNotDependOnWidgetCleanMode_NorOnDesktopMode()
+    {
+        Assert.True(IslandHost.ShouldShow(new IslandSettings { Enabled = true, DesktopEnabled = false }));
+        Assert.True(IslandHost.ShouldShow(new IslandSettings { Enabled = true, DesktopEnabled = true }));
+        Assert.False(IslandHost.ShouldShow(new IslandSettings { Enabled = false, DesktopEnabled = true }));
+        foreach (string f in Directory.GetFiles(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic"), "*.cs"))
+        {
+            Assert.DoesNotContain("CleanMode", File.ReadAllText(f).Replace("Clean Mode", ""));
+        }
+    }
+
+    [Fact]
+    public void TheDesktopIslandIsOnlySuppressedByTheSaverProcess_NotByTheTrayProcess()
+    {
+        string app = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "App.xaml.cs"));
+        const string name = @"Local\MacAerialScreenSaver.Run";
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(app, System.Text.RegularExpressions.Regex.Escape(name)).Count);
+        int run = app.IndexOf("private void RunSaver(", StringComparison.Ordinal);
+        Assert.True(app.IndexOf(name, StringComparison.Ordinal) > run); // created only inside the saver run
+        Assert.Equal(name, DesktopContext.SaverMutexName);
+    }
+
+    [Fact]
+    public void BothModesCanRunTogether_EachWithItsOwnPosition()
+    {
+        var s = new IslandSettings { Enabled = true, DesktopEnabled = true };
+        s.PositionX = 0.2;
+        s.DesktopX = 0.8;
+        Assert.True(IslandStore.Save(s));
+        IslandSettings back = IslandStore.Load();
+        Assert.True(back.Enabled && back.DesktopEnabled);
+        Assert.Equal(0.2, back.PositionX);
+        Assert.Equal(0.8, back.DesktopX);
+    }
+
+    [Fact]
+    public void AGradientTheUserPicked_SurvivesChoosingAnotherLayout()
+    {
+        var s = new IslandSettings();
+        s.ApplyGradient(IslandGradients.Find("lava")!, byUser: true);
+        s.ApplyPreset(IslandPresets.Find("artwork"));
+        Assert.Equal("lava", s.GradientKey);
+        Assert.Equal("artwork", s.Preset);
+
+        var untouched = new IslandSettings();
+        untouched.ApplyPreset(IslandPresets.Find("artwork"));
+        Assert.Equal("ocean", untouched.GradientKey); // not customised yet: the preset brings its own look
+    }
+
+    [Fact]
+    public void TheMediaTestProbe_IsWiredUp()
+    {
+        Assert.Equal(LaunchMode.MediaTest, LaunchOptions.Parse(new[] { "/mediatest", "out.txt" }).Mode);
+        Assert.Equal("out.txt", LaunchOptions.Parse(new[] { "/mediatest", "out.txt" }).Extra);
     }
 }

@@ -393,11 +393,14 @@ for (const t of ['mousedown', 'pointerdown', 'wheel', 'keydown', 'touchstart']) 
 // ---- cursor: hidden while idle, shown while the mouse moves (this never ends the saver and posts nothing to the app) ----
 let cursorTimer = 0, cursorShown = false;
 const setCursor = (v) => { cursorShown = v; document.documentElement.style.cursor = v ? 'default' : 'none'; if (document.body) document.body.style.cursor = v ? 'default' : 'none'; };
-addEventListener('mousemove', () => {
+const wakeCursor = () => {
   if (!cursorShown) setCursor(true);
   clearTimeout(cursorTimer);
   cursorTimer = setTimeout(() => setCursor(false), 2500);
-}, { passive: true });
+};
+addEventListener('mousemove', wakeCursor, { passive: true });
+// The app also calls this when it sees the pointer move, in case the page is not given the mouse events.
+window.__aeroCursor = wakeCursor;
 // ---- end cursor ----
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('error', (e) => hostPost({ type: 'fatal', text: String(e.message || e) }));

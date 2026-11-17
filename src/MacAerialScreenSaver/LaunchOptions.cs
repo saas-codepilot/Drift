@@ -26,6 +26,9 @@ internal enum LaunchMode
     /// <summary>/tabtest [file] - open the real settings window, show every tab in turn and report any error or hidden window. For CI and support. Not a Windows argument.</summary>
     TabTest,
 
+    /// <summary>/mediatest [file] [play|pause|toggle|next|prev|back|fwd|volume=0.5] - list the Windows media sessions with what each supports, optionally send one command and report the state afterwards. For support.</summary>
+    MediaTest,
+
     /// <summary>/tray - start hidden in the notification area (used by "Start with Windows").</summary>
     Tray,
 }
@@ -74,12 +77,13 @@ internal sealed record LaunchOptions(LaunchMode Mode, IntPtr ParentWindow, bool 
             "/selftest" or "-selftest" => LaunchMode.SelfTest,
             "/codecs" or "-codecs" => LaunchMode.Codecs,
             "/tabtest" or "-tabtest" => LaunchMode.TabTest,
+            "/mediatest" or "-mediatest" => LaunchMode.MediaTest,
             "/tray" or "-tray" => LaunchMode.Tray,
             _ => LaunchMode.Configure, // "/c", "-c", or anything unknown
         };
 
         bool manualTest = mode == LaunchMode.Run && args.Skip(1).Any(a => string.Equals(a?.Trim(), "/test", StringComparison.OrdinalIgnoreCase));
-        string? extra = mode is LaunchMode.Diagnose or LaunchMode.SelfTest or LaunchMode.Codecs or LaunchMode.TabTest && args.Length > 1 ? args[1] : null;
+        string? extra = mode is LaunchMode.Diagnose or LaunchMode.SelfTest or LaunchMode.Codecs or LaunchMode.TabTest or LaunchMode.MediaTest && args.Length > 1 ? args[1] : null;
         return new LaunchOptions(mode, handle, manualTest, extra);
     }
 }

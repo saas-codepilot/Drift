@@ -590,17 +590,46 @@ public sealed class SaverInputPolicyTests
         return File.ReadAllText(Path.Combine(new[] { dir!, "src", "MacAerialScreenSaver" }.Concat(parts).ToArray()));
     }
 
+    private static string Method(string code, string signature)
+    {
+        int start = code.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start > 0, signature);
+        int end = code.IndexOf("\n    }", start, StringComparison.Ordinal);
+        int arrow = code.IndexOf("=>", start, StringComparison.Ordinal);
+        int semi = code.IndexOf(';', start);
+        return arrow > 0 && arrow < code.IndexOf('{', start) ? code[start..(semi + 1)] : code[start..end];
+    }
+
     [Fact]
     public void TheSaverWindow_MouseMoveOnlyChangesTheCursor_NeverEndsTheSaver()
     {
         string code = Source("ScreenSaverWindow.xaml.cs");
         Assert.DoesNotContain("MouseMove +=", code);
-        int start = code.IndexOf("private void OnCursorActivity", StringComparison.Ordinal);
-        Assert.True(start > 0);
-        string body = code[start..code.IndexOf("\n    }", start, StringComparison.Ordinal)];
-        Assert.DoesNotContain("Exit", body);
-        Assert.Contains("Cursors.Arrow", body);
-        Assert.Contains("Cursors.None", code); // hidden again after a pause
+        foreach (string signature in new[] { "private void OnCursorActivity", "private void WakeCursor", "private void PollPointer" })
+        {
+            Assert.DoesNotContain("Exit", Method(code, signature));
+        }
+
+        string wake = Method(code, "private void WakeCursor");
+        Assert.Contains("Cursors.Arrow", wake);
+        Assert.Contains("__aeroCursor", wake);       // the page is told too, in case it is not given the mouse events
+        Assert.Contains("Cursors.None", code);       // hidden again after a pause
+        Assert.Contains("_cursorPoll.Start()", code); // the app watches the pointer itself
+    }
+
+    [Theory]
+    [InlineData(int.MinValue, int.MinValue, 10, 10, false)] // the first reading is only a starting point
+    [InlineData(10, 10, 10, 10, false)]
+    [InlineData(10, 10, 11, 10, true)]
+    [InlineData(10, 10, 10, 400, true)]
+    public void ThePointerCountsAsMoved_OnlyWhenItIsSomewhereNew(int x0, int y0, int x1, int y1, bool expected) =>
+        Assert.Equal(expected, CursorPolicy.Moved((x0, y0), (x1, y1)));
+
+    [Fact]
+    public void ThePointerHidesAfterTheSameTime_InTheWindowAndInThePage()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(2.5), CursorPolicy.HideAfter);
+        Assert.Contains("2500", Source("Playback", "PlayerHtml.cs"));
     }
 
     [Fact]

@@ -15,9 +15,10 @@ internal static class IslandVisibility
     /// <param name="hiddenByUser">The user pressed Hide; it comes back on a new track or when the mouse moves.</param>
     /// <param name="suppressed">Desktop Mode only: the screensaver or a full-screen app is in front.</param>
     /// <param name="idleSeconds">Seconds since the last interaction, track change or mouse movement.</param>
-    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds, bool suppressed = false)
+    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds, bool suppressed = false, bool grace = false)
     {
         if (suppressed || hiddenByUser) return false;
+        if (grace) return true; // just switched on: show it for a moment even with nothing playing
         if (s.HideWhenNoMedia && !hasMedia) return false;
         if (s.AutoHide && idleSeconds >= s.AutoHideSeconds) return false;
         return true;
@@ -53,6 +54,7 @@ internal sealed class IslandWindow : Window
     private Rect _lastRectPx;
     private DateTime _nextSystemCheckUtc;
     private bool _suppressed;
+    private DateTime _graceUntilUtc, _nextRaiseUtc;
     private readonly IslandSettings _settings;
     private readonly MediaSessionService _service;
     private readonly IslandView _view;
@@ -88,7 +90,11 @@ internal sealed class IslandWindow : Window
         Top = 0;
         Cursor = Cursors.Arrow;
 
-        _view = new IslandView(settings, SendAsync, Choose) { Margin = new Thickness(16), Expanded = settings.StartExpanded };
+        // The saver window keeps a little transparent room for the outer shadow. On the desktop the window is exactly the Island's size and has no
+        // outer shadow, so no part of it outside the visible shape can catch a click that was meant for the desktop.
+        _view = new IslandView(settings, SendAsync, Choose) { Margin = desktopMode ? new Thickness(0) : new Thickness(16), AllowOuterShadow = !desktopMode, SendVolume = SendVolume };
+        _view.Restyle();
+        _view.Expanded = settings.StartExpanded;
         _view.Interacted += Touch;
         _view.HideRequested += () => _hiddenByUser = true;
         _view.ExpandedChanged += _ => Dispatcher.BeginInvoke(new Action(Reposition));
@@ -98,6 +104,10 @@ internal sealed class IslandWindow : Window
         _view.MouseLeftButtonDown += OnDown;
         _view.MouseMove += OnDragMove;
         _view.MouseLeftButtonUp += OnUp;
+        _view.MouseWheel += OnWheel;
+        _view.PreviewMouseLeftButtonDown += OnGripDown;
+        _view.PreviewMouseMove += OnGripMove;
+        _view.PreviewMouseLeftButtonUp += OnGripUp;
 
         // A key can only arrive here if the window was activated anyway: it ends the saver like on any other window.
         // On the desktop there is no keyboard handling at all.
@@ -117,10 +127,27 @@ internal sealed class IslandWindow : Window
             Reposition();
             _timer.Start();
         };
-        Closed += (_, _) => _timer.Stop();
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            IslandStore.Save(_settings);
+        };
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _saveTimer.Stop();
+        };
     }
 
     public IslandView View => _view;
+
+    /// <summary>Keeps the Island visible for a few seconds regardless of media or auto-hide, so switching Desktop Mode on shows something right away.</summary>
+    public void ShowFor(TimeSpan time)
+    {
+        _graceUntilUtc = DateTime.UtcNow + time;
+        _hiddenByUser = false;
+        Touch();
+    }
 
     // The desktop and the screensaver keep separate positions.
     private double FX { get => _desktop ? _settings.DesktopX : _settings.PositionX; set { if (_desktop) _settings.DesktopX = value; else _settings.PositionX = value; } }
@@ -142,7 +169,17 @@ internal sealed class IslandWindow : Window
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         int style = GetWindowLong(hwnd, GwlExStyle);
         SetWindowLong(hwnd, GwlExStyle, style | WsExToolWindow | WsExNoActivate); // deliberately NOT WS_EX_TRANSPARENT: it takes clicks
+        HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
         Reposition();
+    }
+
+    /// <summary>A click on the Island must never activate it (that would take the keyboard focus from the app being used).</summary>
+    private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmMouseActivate = 0x0021, MaNoActivate = 3;
+        if (msg != WmMouseActivate) return IntPtr.Zero;
+        handled = true;
+        return new IntPtr(MaNoActivate);
     }
 
     public void RaiseToTop()
@@ -156,6 +193,67 @@ internal sealed class IslandWindow : Window
         Touch();
         MediaSessionInfo? s = Selected(_service.Poll(DateTime.UtcNow));
         return _service.SendAsync(s, command, position);
+    }
+
+    private Task SendVolume(double level)
+    {
+        Touch();
+        MediaSessionInfo? s = Selected(_service.Poll(DateTime.UtcNow));
+        return _service.SendAsync(s, MediaCommand.Volume, default, level);
+    }
+
+    // ---- resizing: everything inside scales with the Island (it is one scale transform on the whole view) ----
+
+    private bool _resizing;
+    private POINT _resizeStart;
+    private double _resizeStartScale, _resizeStartWidthPx;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+
+    private bool OverGrip(MouseEventArgs e) => _view.ResizeGrip is { } g && g.IsMouseOver;
+
+    private void OnGripDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!OverGrip(e) || !GetCursorPos(out _resizeStart)) return;
+        e.Handled = true;
+        _resizing = true;
+        _resizeStartScale = _settings.Scale;
+        _resizeStartWidthPx = Math.Max(1, ActualWidth * Scale());
+        Touch();
+        _view.CaptureMouse();
+    }
+
+    private void OnGripMove(object sender, MouseEventArgs e)
+    {
+        if (!_resizing || !GetCursorPos(out POINT now)) return;
+        // The Island stays centred on its anchor, so its right edge moves half as far as it grows: twice the drag keeps the grip under the pointer.
+        double width = _resizeStartWidthPx + 2.0 * (now.X - _resizeStart.X);
+        SetScale(IslandResize.ScaleFor(_resizeStartScale, _resizeStartWidthPx, width));
+    }
+
+    private void OnGripUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_resizing) return;
+        e.Handled = true;
+        _resizing = false;
+        _view.ReleaseMouseCapture();
+        IslandStore.Save(_settings);
+    }
+
+    private void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        e.Handled = true;
+        SetScale(IslandResize.Wheel(_settings.Scale, e.Delta));
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SetScale(double scale)
+    {
+        Touch();
+        _settings.Scale = Math.Clamp(scale, IslandSettings.MinScale, IslandSettings.MaxScale);
+        _view.ApplyScale();
+        Dispatcher.BeginInvoke(new Action(Reposition)); // SizeChanged also repositions, once WPF has laid it out again
     }
 
     private void Choose(string id)
@@ -203,8 +301,12 @@ internal sealed class IslandWindow : Window
             }
 
             _view.Update(sessions, selected, now, sample: false, _service.CurrentNote(now));
-            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed);
-            if (_desktop && visible) RaiseToTop();
+            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed, now < _graceUntilUtc);
+            if (visible && now >= _nextRaiseUtc)
+            {
+                _nextRaiseUtc = now.AddSeconds(2); // other topmost windows (the saver window, other apps) can slip above it
+                RaiseToTop();
+            }
             SetShown(visible);
         }
         catch (Exception ex)
@@ -236,8 +338,22 @@ internal sealed class IslandWindow : Window
         double s = Scale();
         double w = ActualWidth * s, h = ActualHeight * s;
         (double x, double y) = IslandVisibility.Place(_monitorPx, FX, FY, w, h);
-        _lastRectPx = new Rect(x, y, Math.Ceiling(w), Math.Ceiling(h));
         SetWindowPos(hwnd, HwndTopmost, (int)x, (int)y, (int)Math.Ceiling(w), (int)Math.Ceiling(h), SwpNoActivate | (_shown ? SwpShowWindow : 0));
+
+        // Windows may have given the window a slightly different size (mixed DPI): centre again on the size it really has.
+        if (GetWindowRect(hwnd, out RECT real))
+        {
+            double rw = real.Right - real.Left, rh = real.Bottom - real.Top;
+            if (rw > 0 && rh > 0 && (Math.Abs(rw - w) > 1 || Math.Abs(rh - h) > 1))
+            {
+                (x, y) = IslandVisibility.Place(_monitorPx, FX, FY, rw, rh);
+                w = rw;
+                h = rh;
+                SetWindowPos(hwnd, HwndTopmost, (int)x, (int)y, 0, 0, SwpNoActivate | 0x0001 | (_shown ? SwpShowWindow : 0));
+            }
+        }
+
+        _lastRectPx = new Rect(x, y, Math.Ceiling(w), Math.Ceiling(h));
     }
 
     private void OnDown(object sender, MouseButtonEventArgs e)
@@ -275,6 +391,12 @@ internal sealed class IslandWindow : Window
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT p);
 
@@ -291,13 +413,15 @@ internal sealed class IslandWindow : Window
 /// <summary>Creates the Island for a screen saver run: on the main monitor, only when the user switched it on. Failures are logged; the saver carries on.</summary>
 internal static class IslandHost
 {
+    /// <summary>Screensaver Mode is its own switch. It does not depend on the widgets' Clean Mode (which is on by default and hides widgets only).</summary>
+    public static bool ShouldShow(IslandSettings settings) => settings.Enabled;
+
     public static IslandWindow? Show(IReadOnlyList<MonitorInfo> monitors)
     {
         try
         {
             IslandSettings settings = IslandStore.Load();
-            if (!settings.Enabled || monitors.Count == 0) return null;
-            if (WidgetStore.Load().CleanMode) return null; // Clean Mode means nothing on top of the video
+            if (!ShouldShow(settings) || monitors.Count == 0) return null;
             MonitorInfo monitor = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
             var window = new IslandWindow(monitor.Bounds, settings, MediaSessionService.Shared);
             window.Show();
@@ -372,13 +496,13 @@ internal sealed class DesktopIslandController
     public event Action? Changed;
 
     /// <summary>Makes the running state match <see cref="IslandSettings.DesktopEnabled"/>.</summary>
-    public void Apply()
+    public void Apply(bool userAction = false)
     {
         try
         {
             if (Settings.DesktopEnabled && _window is null)
             {
-                Start();
+                Start(userAction);
             }
             else if (!Settings.DesktopEnabled && _window is not null)
             {
@@ -402,14 +526,15 @@ internal sealed class DesktopIslandController
     {
         Settings.DesktopEnabled = on;
         IslandStore.Save(Settings);
-        Apply();
+        Apply(userAction: true);
     }
 
-    private void Start()
+    private void Start(bool userAction = false)
     {
         Rect area = WorkAreaPx();
         _window = new IslandWindow(area, Settings, MediaSessionService.Shared, desktopMode: true);
         _window.Show();
+        if (userAction) _window.ShowFor(TimeSpan.FromSeconds(8));
         if (!_subscribed)
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -458,4 +583,16 @@ internal sealed class DesktopIslandController
         System.Drawing.Rectangle r = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1280, 720);
         return new Rect(r.X, r.Y, r.Width, r.Height);
     }
+}
+
+/// <summary>Resize arithmetic for the Island: one uniform scale, so every part grows and shrinks together.</summary>
+internal static class IslandResize
+{
+    /// <summary>The scale that makes a window that was <paramref name="startWidthPx"/> wide at <paramref name="startScale"/> come out <paramref name="newWidthPx"/> wide.</summary>
+    public static double ScaleFor(double startScale, double startWidthPx, double newWidthPx) =>
+        startWidthPx <= 0 ? startScale : Math.Clamp(startScale * newWidthPx / startWidthPx, IslandSettings.MinScale, IslandSettings.MaxScale);
+
+    /// <summary>One mouse-wheel notch (120) is a 6% change.</summary>
+    public static double Wheel(double scale, int delta) =>
+        Math.Clamp(scale * Math.Pow(1.06, delta / 120.0), IslandSettings.MinScale, IslandSettings.MaxScale);
 }

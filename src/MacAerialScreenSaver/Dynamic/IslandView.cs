@@ -13,7 +13,7 @@ namespace MacAerialScreenSaver.Dynamic;
 internal static class IslandSample
 {
     public static MediaSessionInfo Create(DateTime utcNow) => new("sample", "Sample", "Midnight Drive", "Sample Artist", "Sample Album", MediaStatus.Playing,
-        TimeSpan.FromSeconds(72), TimeSpan.FromSeconds(225), utcNow, new SessionCaps(true, true, true, true, true), null, true);
+        TimeSpan.FromSeconds(72), TimeSpan.FromSeconds(225), utcNow, new SessionCaps(true, true, true, true, true), null, true, 0.6);
 }
 
 /// <summary>
@@ -48,10 +48,9 @@ internal sealed class IslandView : Border
     private TextBlock _title = new(), _artist = new(), _source = new(), _elapsed = new(), _remaining = new();
     private Image _art = new();
     private Border _artHolder = new();
-    private Grid _bar = new();
-    private Border _fill = new();
+    private IslandSlider _bar = new(Brushes.White);
+    private IslandSlider _volume = new(Brushes.White);
     private StackPanel _chips = new();
-    private double? _dragFraction;
     private string _artKey = "";
     private Border _scrim = new();
     private TextBlock _artGlyph = new();
@@ -75,7 +74,44 @@ internal sealed class IslandView : Border
     public Button PlayPauseButton { get; private set; } = new();
     public Button PreviousButton { get; private set; } = new();
     public Button NextButton { get; private set; } = new();
-    public Grid SeekBar => _bar;
+    public IslandSlider SeekBar => _bar;
+    public IslandSlider VolumeBar => _volume;
+    public Button BackButton { get; private set; } = new();
+    public Button ForwardButton { get; private set; } = new();
+    public Button CollapseButton { get; private set; } = new();
+    public Button HideButton { get; private set; } = new();
+
+    /// <summary>The corner handle that resizes the whole Island (expanded view). Null when the view has none.</summary>
+    public Border? ResizeGrip { get; private set; }
+
+    /// <summary>Sends a new volume (0 to 1) to the source. Set by the host; null means the volume bar does nothing.</summary>
+    public Func<double, Task>? SendVolume { get; set; }
+
+    /// <summary>The outer shadow needs transparent room around the Island, which would catch clicks meant for the desktop, so the desktop window turns it off.</summary>
+    public bool AllowOuterShadow { get; set; } = true;
+
+    /// <summary>Changes only the size (everything inside scales with it), without rebuilding. Used while the user drags the grip or turns the wheel.</summary>
+    public void ApplyScale() => LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+
+    /// <summary>The named pieces on screen, for layout checks.</summary>
+    internal IReadOnlyDictionary<string, FrameworkElement> Parts()
+    {
+        var d = new Dictionary<string, FrameworkElement>
+        {
+            ["title"] = _title, ["artist"] = _artist, ["play"] = PlayPauseButton, ["next"] = NextButton,
+        };
+        if (_settings.ShowArtwork) d["art"] = _artHolder;
+        if (_expanded)
+        {
+            d["prev"] = PreviousButton; d["back"] = BackButton; d["fwd"] = ForwardButton; d["collapse"] = CollapseButton; d["hide"] = HideButton;
+            d["volume"] = _volume;
+            if (_settings.ShowSource) d["source"] = _source;
+            if (_settings.ShowProgress) { d["seek"] = _bar; d["elapsed"] = _elapsed; d["remaining"] = _remaining; }
+            if (ResizeGrip is not null) d["grip"] = ResizeGrip;
+        }
+
+        return d;
+    }
     public IReadOnlyList<Button> SourceChips => _chips.Children.OfType<Button>().ToList();
 
     public bool Expanded
@@ -97,6 +133,7 @@ internal sealed class IslandView : Border
 
     internal bool PlaceholderShown => _artGlyph.Visibility == Visibility.Visible;
     public bool SeekEnabled => IslandControls.For(_session).Seek;
+    public bool VolumeEnabled => IslandControls.For(_session).Volume;
 
     /// <summary>Re-applies the settings (look, scale, shown parts) after they changed.</summary>
     public void Restyle() => Rebuild();
@@ -137,21 +174,38 @@ internal sealed class IslandView : Border
         BorderBrush = new SolidColorBrush(style.BorderColor);
         BorderThickness = style.Border ? new Thickness(1) : new Thickness(0);
         CornerRadius = new CornerRadius(_expanded && preset.Layout != IslandPreset.Bar ? Math.Min(_settings.CornerRadius, 30) : _settings.CornerRadius);
-        Effect = style.Shadow ? new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black } : null;
-        LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+        Effect = style.Shadow && AllowOuterShadow ? new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black } : null;
+        ApplyScale();
         _scrim = new Border { CornerRadius = CornerRadius, Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * style.ScrimAlpha), style.Scrim.R, style.Scrim.G, style.Scrim.B)), IsHitTestVisible = false };
 
         _title = new TextBlock { Foreground = _fg, FontWeight = FontWeights.SemiBold, FontSize = _expanded ? 16 : 13, TextTrimming = TextTrimming.CharacterEllipsis };
         _artist = new TextBlock { Foreground = _fgDim, FontSize = _expanded ? 13 : 11, TextTrimming = TextTrimming.CharacterEllipsis };
         _source = new TextBlock { Foreground = _fgDim, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-        _elapsed = new TextBlock { Foreground = _fgDim, FontSize = 11 };
+        _elapsed = new TextBlock { Foreground = _fgDim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Left };
         _remaining = new TextBlock { Foreground = _fgDim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
         _art = new Image { Stretch = Stretch.UniformToFill };
         _artKey = "";
 
-        PreviousButton = Glyph("", 15, "Previous", () => _ = _send(MediaCommand.Previous, TimeSpan.Zero));
-        PlayPauseButton = Glyph("", 18, "Play / Pause", () => _ = _send(MediaCommand.PlayPause, TimeSpan.Zero));
-        NextButton = Glyph("", 15, "Next", () => _ = _send(MediaCommand.Next, TimeSpan.Zero));
+        PreviousButton = Glyph("\uE892", 15, "Previous", () => _ = _send(MediaCommand.Previous, TimeSpan.Zero));
+        PlayPauseButton = Glyph("\uE768", 18, "Play / Pause", () => _ = _send(MediaCommand.PlayPause, TimeSpan.Zero));
+        NextButton = Glyph("\uE893", 15, "Next", () => _ = _send(MediaCommand.Next, TimeSpan.Zero));
+        BackButton = Skip("\uE7A7", "Back 10 seconds", -SeekMath.SkipStep);
+        ForwardButton = Skip("\uE7A6", "Forward 10 seconds", SeekMath.SkipStep);
+        CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false);
+        HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke());
+        ResizeGrip = null;
+        _bar = new IslandSlider(_fg);
+        _bar.Committed += f =>
+        {
+            Interacted?.Invoke();
+            if (_session is { } s) _ = _send(MediaCommand.Seek, SeekMath.Target(f, s.Duration));
+        };
+        _volume = new IslandSlider(_fg);
+        _volume.Committed += f =>
+        {
+            Interacted?.Invoke();
+            if (SendVolume is { } send) _ = send(f);
+        };
 
         double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 44 : 34) : preset.Layout == IslandPreset.Card ? 104 : preset.Layout == IslandPreset.Bar ? 60 : 76;
         _artGlyph = new TextBlock { Text = "\uE8D6", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = artSize / 2.5, Foreground = _fgDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -159,12 +213,19 @@ internal sealed class IslandView : Border
         {
             Width = artSize, Height = artSize, CornerRadius = new CornerRadius(Math.Max(6, artSize / 5)), ClipToBounds = true,
             Background = new SolidColorBrush(light ? Color.FromRgb(0xDD, 0xE0, 0xE8) : Color.FromRgb(0x2A, 0x2D, 0x38)),
-            Child = new Grid { Children = { new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = artSize / 2.5, Foreground = _fgDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, _art } },
+            Child = new Grid { Children = { _artGlyph, _art } },
             Visibility = _settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed,
         };
 
         UIElement content = _expanded ? BuildExpanded(preset) : BuildCompact(preset);
-        Child = new Grid { Children = { _scrim, content } };
+        var host = new Grid { Children = { _scrim, content } };
+        if (_expanded)
+        {
+            ResizeGrip = MakeGrip();
+            host.Children.Add(ResizeGrip);
+        }
+
+        Child = host;
         if (_sessions.Count > 0 || _sample) Update(_sessions, _session, DateTime.UtcNow, _sample);
     }
 
@@ -193,19 +254,17 @@ internal sealed class IslandView : Border
         {
             var outer = new StackPanel();
             outer.Children.Add(grid);
-            _bar = MakeBar();
             _bar.Margin = new Thickness(14, 0, 14, 8);
             outer.Children.Add(_bar);
             return outer;
         }
 
-        _bar = MakeBar();
         return grid;
     }
 
     private UIElement BuildExpanded(IslandPreset preset)
     {
-        var root = new StackPanel { Width = preset.Layout == IslandPreset.Card ? 340 : 360, Margin = new Thickness(14) };
+        var root = new StackPanel { Width = preset.Layout == IslandPreset.Card ? 340 : 360, Margin = new Thickness(14, 14, 14, 24) }; // the bottom edge leaves room for the resize grip
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -234,7 +293,6 @@ internal sealed class IslandView : Border
 
         if (_settings.ShowProgress)
         {
-            _bar = MakeBar();
             _bar.Margin = new Thickness(0, 12, 0, 2);
             root.Children.Add(_bar);
             var times = new Grid();
@@ -242,57 +300,58 @@ internal sealed class IslandView : Border
             times.Children.Add(_remaining);
             root.Children.Add(times);
         }
-        else
-        {
-            _bar = MakeBar();
-        }
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         transport.Children.Add(PreviousButton);
+        transport.Children.Add(BackButton);
         transport.Children.Add(PlayPauseButton);
+        transport.Children.Add(ForwardButton);
         transport.Children.Add(NextButton);
         root.Children.Add(transport);
+
+        var volumeRow = new Grid { Margin = new Thickness(6, 4, 6, 0) };
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var speaker = new TextBlock { Text = "\uE767", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        SetColumn(speaker, 0);
+        SetColumn(_volume, 1);
+        volumeRow.Children.Add(speaker);
+        volumeRow.Children.Add(_volume);
+        root.Children.Add(volumeRow);
         return root;
     }
 
-    private Grid MakeBar()
-    {
-        var bar = new Grid { Height = 18, Background = Brushes.Transparent, Cursor = Cursors.Hand };
-        var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Color.FromArgb(0x44, 0x80, 0x80, 0x80)) };
-        _fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = _fg };
-        bar.Children.Add(track);
-        bar.Children.Add(_fill);
+    private static void SetColumn(UIElement e, int c) => Grid.SetColumn(e, c);
 
-        bar.MouseLeftButtonDown += (_, e) =>
+    /// <summary>A 10-second jump button: an arrow with the number on it.</summary>
+    private Button Skip(string arrow, string tip, TimeSpan delta)
+    {
+        Button b = Glyph(arrow, 17, tip, () => _ = _send(MediaCommand.Skip, delta));
+        b.Content = new Grid
         {
-            e.Handled = true;
-            if (!SeekEnabled) return;
-            bar.CaptureMouse();
-            _dragFraction = FractionAt(bar, e);
-            ShowFraction(_dragFraction.Value);
+            Children =
+            {
+                new TextBlock { Text = arrow, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 19, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = "10", FontSize = 7, FontWeight = FontWeights.Bold, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            },
         };
-        bar.MouseMove += (_, e) =>
-        {
-            if (_dragFraction is null) return;
-            _dragFraction = FractionAt(bar, e);
-            ShowFraction(_dragFraction.Value);
-        };
-        bar.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            if (_dragFraction is null) return;
-            double f = FractionAt(bar, e);
-            _dragFraction = null;
-            bar.ReleaseMouseCapture();
-            Interacted?.Invoke();
-            if (_session is { } s) _ = _send(MediaCommand.Seek, SeekMath.Target(f, s.Duration));
-        };
-        return bar;
+        return b;
     }
 
-    private static double FractionAt(FrameworkElement bar, MouseEventArgs e) => bar.ActualWidth <= 0 ? 0 : Math.Clamp(e.GetPosition(bar).X / bar.ActualWidth, 0, 1);
-
-    private void ShowFraction(double f) => _fill.Width = Math.Max(0, _bar.ActualWidth * f);
+    private Border MakeGrip()
+    {
+        var lines = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M11,3 L3,11 M11,7 L7,11"),
+            Stroke = _fgDim, StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        return new Border
+        {
+            Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 4), Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = lines, ToolTip = "Drag to resize (Ctrl + mouse wheel also works)",
+        };
+    }
 
     /// <summary>Shows a session (null = nothing playing). Called about four times a second; progress moves between Windows' updates.</summary>
     public void Update(IReadOnlyList<MediaSessionInfo> sessions, MediaSessionInfo? selected, DateTime utcNow, bool sample, string? note = null)
@@ -313,13 +372,19 @@ internal sealed class IslandView : Border
         Apply(PreviousButton, c.Previous, IslandControls.WhyOff(s, "Previous"));
         Apply(NextButton, c.Next, IslandControls.WhyOff(s, "Next"));
         ((TextBlock)PlayPauseButton.Content).Text = s?.Status == MediaStatus.Playing ? "" : "";
-        _bar.IsEnabled = true;
+        Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
+        Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
+        _bar.Interactive = c.Seek;
         _bar.Opacity = c.Seek ? 1 : 0.45;
         _bar.ToolTip = c.Seek ? "Click or drag to seek" : s is null ? null : $"{s.Source} does not support seeking here";
+        _volume.Interactive = c.Volume;
+        _volume.Opacity = c.Volume ? 1 : 0.45;
+        _volume.ToolTip = c.Volume ? "App volume (the same one as in the Windows volume mixer)" : s is null ? null : $"{s.Source} has no volume control Windows can reach right now (it appears while the app is making sound)";
+        _volume.Show(s?.Volume ?? 0);
 
-        if (_dragFraction is null)
+        if (!_bar.IsDragging)
         {
-            ShowFraction(s?.FractionNow(utcNow) ?? 0);
+            _bar.Show(s?.FractionNow(utcNow) ?? 0);
             _elapsed.Text = s is null ? "" : MediaProgress.Format(s.PositionNow(utcNow));
             _remaining.Text = s is null ? "" : s.HasDuration ? MediaProgress.Format(s.Duration) : "live";
         }
