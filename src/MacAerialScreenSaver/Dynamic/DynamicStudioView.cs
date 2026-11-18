@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -40,6 +41,10 @@ internal sealed class DynamicStudioView : Grid
     private TextBlock _desktopNote = new();
     private readonly Dictionary<string, Border> _swatches = new();
     private Slider _angle = new(), _dx = new(), _dy = new();
+    private CheckBox _lyricsCheck = new(), _shortcutOn = new();
+    private Button _shortcutButton = new();
+    private TextBlock _shortcutNote = new();
+    private bool _recording;
     private CheckBox _enabled = new(), _expanded = new(), _autoHide = new(), _hideNoMedia = new(), _art = new(), _progress = new(), _src = new();
     private Slider _scale = new(), _opacity = new(), _radius = new(), _seconds = new(), _px = new(), _py = new();
 
@@ -47,6 +52,8 @@ internal sealed class DynamicStudioView : Grid
     {
         _s = DesktopIslandController.Shared.Settings; // shared with the running desktop Island, so edits show up there live
         _preview = new IslandView(_s, PreviewSend, ChooseSource) { SendVolume = PreviewVolume };
+        _preview.LyricsSource = track => LyricsService.Shared.Request(track, _s.ShowLyrics, DateTime.UtcNow);
+        _preview.SettingsEdited += () => { LoadControls(); QueueSave(); };
         Margin = new Thickness(0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 380 });
@@ -132,6 +139,7 @@ internal sealed class DynamicStudioView : Grid
             mini.GradientChosenByUser = false; // the gallery shows each preset's own look
             mini.ApplyPreset(preset);
             mini.Scale = 0.72;
+            mini.ShowLyrics = false;
             mini.Opacity = 0.95;
             var view = new IslandView(mini, (_, _) => Task.CompletedTask, _ => { }) { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center };
             view.Update(new[] { IslandSample.Create(DateTime.UtcNow) }, IslandSample.Create(DateTime.UtcNow), DateTime.UtcNow, true);
@@ -340,6 +348,38 @@ internal sealed class DynamicStudioView : Grid
         _src = Check("Show source name and switcher", v => _s.ShowSource = v);
         root.Children.Add(_src);
 
+        root.Children.Add(Section("Lyrics"));
+        _lyricsCheck = Check("Show lyrics in the expanded Island", v => _s.ShowLyrics = v);
+        root.Children.Add(_lyricsCheck);
+        root.Children.Add(Muted("Lyrics come from lrclib.net, a free open lyrics database that needs no account or key. When the expanded Island is open, the song's title, artist, album and length are sent to it to find a match. Lyrics are shown only when title and artist both match; they scroll in time when the source has timestamps and the recording length matches, and otherwise show as plain text. Many songs have no entry."));
+
+        root.Children.Add(Section("Show / hide shortcut"));
+        _shortcutOn = new CheckBox { Content = "Use a global shortcut to show and hide the Island", Margin = new Thickness(0, 3, 0, 3) };
+        _shortcutOn.SetResourceReference(Control.ForegroundProperty, "Text");
+        void ShortcutOnChanged(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            ShowShortcutResult(IslandShortcut.SetEnabled(_s, _shortcutOn.IsChecked == true));
+        }
+
+        _shortcutOn.Checked += ShortcutOnChanged;
+        _shortcutOn.Unchecked += ShortcutOnChanged;
+        root.Children.Add(_shortcutOn);
+        var shortcutRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        _shortcutButton = new Button { MinWidth = 150, Padding = new Thickness(12, 4, 12, 4), ToolTip = "Click, then press the new shortcut. Esc cancels." };
+        _shortcutButton.Click += (_, _) => BeginRecording();
+        _shortcutButton.PreviewKeyDown += OnShortcutKey;
+        _shortcutButton.LostKeyboardFocus += (_, _) => EndRecording();
+        var shortcutReset = new Button { Content = "Reset", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(8, 0, 0, 0) };
+        shortcutReset.Click += (_, _) => ShowShortcutResult(IslandShortcut.Change(_s, ShortcutSpec.Default), true);
+        shortcutRow.Children.Add(_shortcutButton);
+        shortcutRow.Children.Add(shortcutReset);
+        root.Children.Add(shortcutRow);
+        _shortcutNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 4) };
+        _shortcutNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_shortcutNote);
+        root.Children.Add(Muted("Works while AeroScape runs in the tray (Desktop Mode on or off) and during the screen saver. It only shows or hides the Island; it never stops the saver or the music. It needs Ctrl, Alt or the Windows key in it."));
+
         root.Children.Add(Section("Gradient"));
         BuildStyleControls(root);
 
@@ -437,6 +477,57 @@ internal sealed class DynamicStudioView : Grid
         return slider;
     }
 
+    private void BeginRecording()
+    {
+        _recording = true;
+        _shortcutButton.Content = "Press the new shortcut...";
+        _shortcutButton.Focus();
+    }
+
+    private void EndRecording()
+    {
+        if (!_recording) return;
+        _recording = false;
+        _shortcutButton.Content = _s.ToggleShortcut;
+    }
+
+    private void OnShortcutKey(object sender, KeyEventArgs e)
+    {
+        if (!_recording) return;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        e.Handled = true;
+        if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            EndRecording();
+            return;
+        }
+
+        ShortcutSpec? spec = ShortcutSpec.FromKey(key, Keyboard.Modifiers);
+        if (spec is null) return; // only modifier keys so far
+        _recording = false;
+        ShowShortcutResult(IslandShortcut.Change(_s, spec), true);
+        _shortcutButton.Content = _s.ToggleShortcut;
+    }
+
+    private void ShowShortcutResult(ShortcutResult result, bool showReset = false)
+    {
+        _shortcutNote.Text = result.Message;
+        _shortcutNote.Foreground = result.Ok ? (Brush)TryFindResource("Muted") ?? Brushes.Gray : Brushes.OrangeRed;
+        if (showReset) _shortcutButton.Content = _s.ToggleShortcut;
+    }
+
+    /// <summary>Test hook: the same path a key press in the recorder takes.</summary>
+    internal ShortcutResult ApplyShortcutForTest(ShortcutSpec spec)
+    {
+        ShortcutResult result = IslandShortcut.Change(_s, spec);
+        ShowShortcutResult(result, true);
+        return result;
+    }
+
+    internal string ShortcutText => _shortcutButton.Content as string ?? "";
+
+    internal string ShortcutNote => _shortcutNote.Text;
+
     private void LoadControls()
     {
         _loading = true;
@@ -453,6 +544,9 @@ internal sealed class DynamicStudioView : Grid
             _art.IsChecked = _s.ShowArtwork;
             _progress.IsChecked = _s.ShowProgress;
             _src.IsChecked = _s.ShowSource;
+            _lyricsCheck.IsChecked = _s.ShowLyrics;
+            _shortcutOn.IsChecked = _s.ToggleShortcutEnabled;
+            _shortcutButton.Content = _s.ToggleShortcut;
             _px.Value = _s.PositionX;
             _py.Value = _s.PositionY;
             _dx.Value = _s.DesktopX;

@@ -3,8 +3,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using MacAerialScreenSaver.Widgets;
 
 namespace MacAerialScreenSaver.Dynamic;
@@ -23,14 +25,20 @@ internal static class IslandSample
 /// </summary>
 internal sealed class IslandView : Border
 {
+    // Round buttons: a hover glow and a small press-in, no square Windows chrome. The same template makes the pill-shaped chips.
     private const string ButtonTemplate = """
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
-          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="16" Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
+          <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+            <Border Background="{TemplateBinding Background}" CornerRadius="100"/>
+            <Border x:Name="glow" Background="#808080" CornerRadius="100" Opacity="0" IsHitTestVisible="False"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#33808080"/></Trigger>
-            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.3"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="glow" Property="Opacity" Value="0.3"/></Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="root" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.9" ScaleY="0.9"/></Setter.Value></Setter>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="root" Property="Opacity" Value="0.3"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
         """;
@@ -42,18 +50,26 @@ internal sealed class IslandView : Border
     private readonly Action<string> _choose;
     private bool _expanded;
     private bool _sample;
+    private bool _animateNext;
     private MediaSessionInfo? _session;
     private IReadOnlyList<MediaSessionInfo> _sessions = Array.Empty<MediaSessionInfo>();
     private Brush _fg = Brushes.White, _fgDim = Brushes.Gray;
+    private Color _onFg = Colors.Black;
     private TextBlock _title = new(), _artist = new(), _source = new(), _elapsed = new(), _remaining = new();
     private Image _art = new();
     private Border _artHolder = new();
     private IslandSlider _bar = new(Brushes.White);
     private IslandSlider _volume = new(Brushes.White);
     private StackPanel _chips = new();
+    private ScrollViewer _chipScroll = new();
     private string _artKey = "";
     private Border _scrim = new();
     private TextBlock _artGlyph = new();
+    private Ellipse _dot = new();
+    private Panel _equalizer = new StackPanel();
+    private readonly List<(ScaleTransform Scale, double Seconds)> _eqBars = new();
+    private bool _eqOn;
+    private LyricsPanel? _lyrics;
 
     public IslandView(IslandSettings settings, Func<MediaCommand, TimeSpan, Task> send, Action<string> choose)
     {
@@ -61,6 +77,7 @@ internal sealed class IslandView : Border
         _send = send;
         _choose = choose;
         InputRules.SetKeepAlive(this, true);
+        System.Windows.Documents.TextElement.SetFontFamily(this, new FontFamily("Segoe UI Variable Display, Segoe UI"));
         Rebuild();
     }
 
@@ -71,6 +88,9 @@ internal sealed class IslandView : Border
 
     public event Action<bool>? ExpandedChanged;
 
+    /// <summary>Raised when the user changed a setting from the Island itself (the lyrics switch), so the host can save it.</summary>
+    public event Action? SettingsEdited;
+
     public Button PlayPauseButton { get; private set; } = new();
     public Button PreviousButton { get; private set; } = new();
     public Button NextButton { get; private set; } = new();
@@ -80,6 +100,13 @@ internal sealed class IslandView : Border
     public Button ForwardButton { get; private set; } = new();
     public Button CollapseButton { get; private set; } = new();
     public Button HideButton { get; private set; } = new();
+    public Button LyricsButton { get; private set; } = new();
+
+    /// <summary>The lyrics area (expanded view with lyrics switched on), or null.</summary>
+    internal LyricsPanel? Lyrics => _lyrics;
+
+    /// <summary>Asks for the lyrics of a session. Set by the host; null means this Island has no lyrics source.</summary>
+    public Func<MediaSessionInfo, LyricsState>? LyricsSource { get; set; }
 
     /// <summary>The corner handle that resizes the whole Island (expanded view). Null when the view has none.</summary>
     public Border? ResizeGrip { get; private set; }
@@ -105,6 +132,8 @@ internal sealed class IslandView : Border
         {
             d["prev"] = PreviousButton; d["back"] = BackButton; d["fwd"] = ForwardButton; d["collapse"] = CollapseButton; d["hide"] = HideButton;
             d["volume"] = _volume;
+            d["lyricsToggle"] = LyricsButton;
+            if (_lyrics is not null) d["lyrics"] = _lyrics;
             if (_settings.ShowSource) d["source"] = _source;
             if (_settings.ShowProgress) { d["seek"] = _bar; d["elapsed"] = _elapsed; d["remaining"] = _remaining; }
             if (ResizeGrip is not null) d["grip"] = ResizeGrip;
@@ -121,6 +150,7 @@ internal sealed class IslandView : Border
         {
             if (_expanded == value) return;
             _expanded = value;
+            _animateNext = IsLoaded; // a change the user can see eases in; the first build does not
             Rebuild();
             ExpandedChanged?.Invoke(value);
         }
@@ -140,14 +170,17 @@ internal sealed class IslandView : Border
 
     private static ControlTemplate Template() => s_template ??= (ControlTemplate)XamlReader.Parse(ButtonTemplate);
 
-    private Button Glyph(string glyph, double size, string tip, Action onClick)
+    /// <summary>A round glyph button of a fixed size. <paramref name="filled"/> makes the bright primary button (Play / Pause).</summary>
+    private Button Glyph(string glyph, double size, string tip, Action onClick, double box = 34, bool filled = false)
     {
         var b = new Button
         {
-            Content = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Foreground = _fg },
+            Content = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Foreground = filled ? new SolidColorBrush(_onFg) : _fg },
             Template = Template(),
-            Background = Brushes.Transparent,
-            Padding = new Thickness(9),
+            Background = filled ? _fg : Brushes.Transparent,
+            Width = box,
+            Height = box,
+            Padding = new Thickness(0),
             Cursor = Cursors.Hand,
             Focusable = false,
             ToolTip = tip,
@@ -163,36 +196,44 @@ internal sealed class IslandView : Border
 
     private void Rebuild()
     {
+        SetEqualizer(false); // stop the old bars' animations before they are replaced
         IslandPreset preset = IslandPresets.Find(_settings.Preset);
         ResolvedIslandStyle style = IslandStyleResolver.Resolve(_settings);
         bool light = style.Fg == Color.FromRgb(0x10, 0x12, 0x16);
         _fg = new SolidColorBrush(style.Fg);
         _fgDim = new SolidColorBrush(style.FgDim);
+        _onFg = light ? Colors.White : Color.FromRgb(0x10, 0x12, 0x16); // the glyph on the bright Play button
 
         (Point p0, Point p1) = IslandStyleResolver.Points(style.Angle);
         Background = new LinearGradientBrush(Color.FromArgb(style.Alpha, style.Start.R, style.Start.G, style.Start.B), Color.FromArgb(style.Alpha, style.End.R, style.End.G, style.End.B), 0) { StartPoint = p0, EndPoint = p1 };
         BorderBrush = new SolidColorBrush(style.BorderColor);
         BorderThickness = style.Border ? new Thickness(1) : new Thickness(0);
-        CornerRadius = new CornerRadius(_expanded && preset.Layout != IslandPreset.Bar ? Math.Min(_settings.CornerRadius, 30) : _settings.CornerRadius);
-        Effect = style.Shadow && AllowOuterShadow ? new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45, Color = Colors.Black } : null;
+        bool pill = !_expanded && preset.Layout == IslandPreset.Pill;
+        // The compact pill is fully round at the ends; the expanded player and the card have generous but not round corners.
+        CornerRadius = new CornerRadius(pill ? Math.Max(_settings.CornerRadius, 23) : _expanded ? Math.Clamp(_settings.CornerRadius, 24, 34) : _settings.CornerRadius);
+        Effect = style.Shadow && AllowOuterShadow ? new DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Opacity = 0.45, Color = Colors.Black } : null;
         ApplyScale();
         _scrim = new Border { CornerRadius = CornerRadius, Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * style.ScrimAlpha), style.Scrim.R, style.Scrim.G, style.Scrim.B)), IsHitTestVisible = false };
+        // A soft sheen along the top edge makes the gradient read as a lit surface instead of a flat fill.
+        var gloss = new Border { CornerRadius = CornerRadius, IsHitTestVisible = false, Background = new LinearGradientBrush(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90) };
 
-        _title = new TextBlock { Foreground = _fg, FontWeight = FontWeights.SemiBold, FontSize = _expanded ? 16 : 13, TextTrimming = TextTrimming.CharacterEllipsis };
-        _artist = new TextBlock { Foreground = _fgDim, FontSize = _expanded ? 13 : 11, TextTrimming = TextTrimming.CharacterEllipsis };
-        _source = new TextBlock { Foreground = _fgDim, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-        _elapsed = new TextBlock { Foreground = _fgDim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Left };
-        _remaining = new TextBlock { Foreground = _fgDim, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
+        _title = new TextBlock { Foreground = _fg, FontWeight = FontWeights.SemiBold, FontSize = _expanded ? 18 : 13, TextTrimming = TextTrimming.CharacterEllipsis };
+        _artist = new TextBlock { Foreground = _fgDim, FontSize = _expanded ? 13.5 : 11, TextTrimming = TextTrimming.CharacterEllipsis };
+        _source = new TextBlock { Foreground = _fgDim, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        _dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 6, 0), Fill = _fgDim, VerticalAlignment = VerticalAlignment.Center };
+        _elapsed = new TextBlock { Foreground = _fgDim, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Left };
+        _remaining = new TextBlock { Foreground = _fgDim, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
         _art = new Image { Stretch = Stretch.UniformToFill };
         _artKey = "";
 
-        PreviousButton = Glyph("\uE892", 15, "Previous", () => _ = _send(MediaCommand.Previous, TimeSpan.Zero));
-        PlayPauseButton = Glyph("\uE768", 18, "Play / Pause", () => _ = _send(MediaCommand.PlayPause, TimeSpan.Zero));
-        NextButton = Glyph("\uE893", 15, "Next", () => _ = _send(MediaCommand.Next, TimeSpan.Zero));
+        double side = _expanded ? 38 : 30; // Previous / Next
+        PreviousButton = Glyph("\uE892", 15, "Previous", () => _ = _send(MediaCommand.Previous, TimeSpan.Zero), side);
+        PlayPauseButton = Glyph("\uE768", _expanded ? 22 : 15, "Play / Pause", () => _ = _send(MediaCommand.PlayPause, TimeSpan.Zero), _expanded ? 56 : 34, filled: true);
+        NextButton = Glyph("\uE893", _expanded ? 15 : 12, "Next", () => _ = _send(MediaCommand.Next, TimeSpan.Zero), side);
         BackButton = Skip("\uE7A7", "Back 10 seconds", -SeekMath.SkipStep);
         ForwardButton = Skip("\uE7A6", "Forward 10 seconds", SeekMath.SkipStep);
-        CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false);
-        HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke());
+        CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false, 28);
+        HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke(), 28);
         ResizeGrip = null;
         _bar = new IslandSlider(_fg);
         _bar.Committed += f =>
@@ -206,19 +247,40 @@ internal sealed class IslandView : Border
             Interacted?.Invoke();
             if (SendVolume is { } send) _ = send(f);
         };
+        LyricsButton = new Button
+        {
+            Content = new TextBlock { Text = "Lyrics", FontSize = 11, FontWeight = _settings.ShowLyrics ? FontWeights.SemiBold : FontWeights.Normal, Foreground = _fg },
+            Template = Template(),
+            Background = _settings.ShowLyrics ? new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80)) : Brushes.Transparent,
+            Padding = new Thickness(11, 4, 11, 4),
+            Cursor = Cursors.Hand,
+            Focusable = false,
+            ToolTip = _settings.ShowLyrics ? "Hide the lyrics" : "Show the lyrics",
+            Tag = "Lyrics",
+        };
+        LyricsButton.Click += (_, _) =>
+        {
+            Interacted?.Invoke();
+            _settings.ShowLyrics = !_settings.ShowLyrics;
+            SettingsEdited?.Invoke();
+            Rebuild();
+        };
 
-        double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 44 : 34) : preset.Layout == IslandPreset.Card ? 104 : preset.Layout == IslandPreset.Bar ? 60 : 76;
+        double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 46 : preset.Layout == IslandPreset.Bar ? 36 : 32) : preset.Layout == IslandPreset.Card ? 108 : preset.Layout == IslandPreset.Bar ? 68 : 84;
+        double artRadius = !_expanded && preset.Layout == IslandPreset.Pill ? artSize / 2 : Math.Max(8, artSize / 5);
         _artGlyph = new TextBlock { Text = "\uE8D6", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = artSize / 2.5, Foreground = _fgDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _artHolder = new Border
         {
-            Width = artSize, Height = artSize, CornerRadius = new CornerRadius(Math.Max(6, artSize / 5)), ClipToBounds = true,
+            Width = artSize, Height = artSize, CornerRadius = new CornerRadius(artRadius), ClipToBounds = true,
             Background = new SolidColorBrush(light ? Color.FromRgb(0xDD, 0xE0, 0xE8) : Color.FromRgb(0x2A, 0x2D, 0x38)),
             Child = new Grid { Children = { _artGlyph, _art } },
             Visibility = _settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed,
+            Effect = _expanded ? new DropShadowEffect { BlurRadius = 16, ShadowDepth = 4, Opacity = 0.35, Color = Colors.Black } : null,
         };
+        _lyrics = null;
 
         UIElement content = _expanded ? BuildExpanded(preset) : BuildCompact(preset);
-        var host = new Grid { Children = { _scrim, content } };
+        var host = new Grid { Children = { _scrim, gloss, content } };
         if (_expanded)
         {
             ResizeGrip = MakeGrip();
@@ -226,15 +288,35 @@ internal sealed class IslandView : Border
         }
 
         Child = host;
+        if (_animateNext)
+        {
+            _animateNext = false;
+            EaseIn(host);
+        }
+
         if (_sessions.Count > 0 || _sample) Update(_sessions, _session, DateTime.UtcNow, _sample);
+    }
+
+    /// <summary>Expanding or collapsing: the new content grows out of the top centre with a slight spring, and fades in. It changes no layout, only how it is drawn.</summary>
+    private static void EaseIn(FrameworkElement host)
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var scale = new ScaleTransform(1, 1);
+        host.RenderTransformOrigin = new Point(0.5, 0);
+        host.RenderTransform = scale;
+        var spring = new DoubleAnimation(0.88, 1, TimeSpan.FromMilliseconds(380)) { EasingFunction = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, spring);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, spring);
+        host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { FillBehavior = FillBehavior.Stop });
     }
 
     private UIElement BuildCompact(IslandPreset preset)
     {
-        double width = preset.Layout == IslandPreset.Bar ? 380 : preset.Layout == IslandPreset.Card ? 300 : 270;
-        var grid = new Grid { Width = width, Margin = new Thickness(10, 8, 8, 8) };
+        double width = preset.Layout == IslandPreset.Bar ? 360 : preset.Layout == IslandPreset.Card ? 300 : 262;
+        var grid = new Grid { Width = width, Margin = preset.Layout == IslandPreset.Pill ? new Thickness(8, 7, 10, 7) : new Thickness(10, 8, 10, 8) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _artHolder.Margin = new Thickness(0, 0, 10, 0);
@@ -245,16 +327,20 @@ internal sealed class IslandView : Border
         if (_settings.ShowSource || preset.Layout != IslandPreset.Pill) text.Children.Add(_artist);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
-        Grid.SetColumn(PlayPauseButton, 2);
+
+        _equalizer = MakeEqualizer();
+        Grid.SetColumn(_equalizer, 2);
+        grid.Children.Add(_equalizer);
+        Grid.SetColumn(PlayPauseButton, 3);
         grid.Children.Add(PlayPauseButton);
-        Grid.SetColumn(NextButton, 3);
+        Grid.SetColumn(NextButton, 4);
         grid.Children.Add(NextButton);
 
         if (_settings.ShowProgress && preset.Layout == IslandPreset.Bar)
         {
             var outer = new StackPanel();
             outer.Children.Add(grid);
-            _bar.Margin = new Thickness(14, 0, 14, 8);
+            _bar.Margin = new Thickness(16, 0, 16, 8);
             outer.Children.Add(_bar);
             return outer;
         }
@@ -264,7 +350,7 @@ internal sealed class IslandView : Border
 
     private UIElement BuildExpanded(IslandPreset preset)
     {
-        var root = new StackPanel { Width = preset.Layout == IslandPreset.Card ? 340 : 360, Margin = new Thickness(14, 14, 14, 24) }; // the bottom edge leaves room for the resize grip
+        var root = new StackPanel { Width = preset.Layout == IslandPreset.Card ? 352 : 376, Margin = new Thickness(18, 16, 18, 26) }; // the bottom edge leaves room for the resize grip
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -277,23 +363,34 @@ internal sealed class IslandView : Border
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(_title);
         text.Children.Add(_artist);
-        if (_settings.ShowSource) text.Children.Add(_source);
+        if (_settings.ShowSource)
+        {
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 9, 2), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+                Background = new SolidColorBrush(Color.FromArgb(0x2A, 0x80, 0x80, 0x80)),
+                Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _source } },
+            };
+            text.Children.Add(chip);
+        }
+
         Grid.SetColumn(text, 1);
         top.Children.Add(text);
 
         var corner = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-        corner.Children.Add(Glyph("", 11, "Collapse", () => Expanded = false));
-        corner.Children.Add(Glyph("", 11, "Hide the Island", () => HideRequested?.Invoke()));
+        corner.Children.Add(CollapseButton);
+        corner.Children.Add(HideButton);
         Grid.SetColumn(corner, 2);
         top.Children.Add(corner);
         root.Children.Add(top);
 
-        _chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        root.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _chips, Focusable = false });
+        _chips = new StackPanel { Orientation = Orientation.Horizontal };
+        _chipScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _chips, Focusable = false, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        root.Children.Add(_chipScroll);
 
         if (_settings.ShowProgress)
         {
-            _bar.Margin = new Thickness(0, 12, 0, 2);
+            _bar.Margin = new Thickness(0, 14, 0, 2);
             root.Children.Add(_bar);
             var times = new Grid();
             times.Children.Add(_elapsed);
@@ -302,37 +399,88 @@ internal sealed class IslandView : Border
         }
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-        transport.Children.Add(PreviousButton);
-        transport.Children.Add(BackButton);
-        transport.Children.Add(PlayPauseButton);
-        transport.Children.Add(ForwardButton);
-        transport.Children.Add(NextButton);
+        foreach (Button b in new[] { PreviousButton, BackButton, PlayPauseButton, ForwardButton, NextButton })
+        {
+            b.Margin = new Thickness(4, 0, 4, 0);
+            transport.Children.Add(b);
+        }
+
         root.Children.Add(transport);
 
-        var volumeRow = new Grid { Margin = new Thickness(6, 4, 6, 0) };
+        var volumeRow = new Grid { Margin = new Thickness(2, 8, 0, 0) };
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var speaker = new TextBlock { Text = "\uE767", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         SetColumn(speaker, 0);
         SetColumn(_volume, 1);
+        _volume.Margin = new Thickness(0, 0, 12, 0);
+        SetColumn(LyricsButton, 2);
         volumeRow.Children.Add(speaker);
         volumeRow.Children.Add(_volume);
+        volumeRow.Children.Add(LyricsButton);
         root.Children.Add(volumeRow);
+
+        if (_settings.ShowLyrics)
+        {
+            _lyrics = new LyricsPanel(_fg, _fgDim) { Margin = new Thickness(0, 10, 0, 0) };
+            root.Children.Add(_lyrics);
+        }
+
         return root;
     }
 
     private static void SetColumn(UIElement e, int c) => Grid.SetColumn(e, c);
 
+    /// <summary>The three little bars that move while something is playing.</summary>
+    private Panel MakeEqualizer()
+    {
+        _eqBars.Clear();
+        _eqOn = false;
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed };
+        double[] seconds = { 0.55, 0.8, 0.65 };
+        for (int i = 0; i < seconds.Length; i++)
+        {
+            var scale = new ScaleTransform(1, 0.5);
+            panel.Children.Add(new Border
+            {
+                Width = 3, Height = 14, Margin = new Thickness(i == 0 ? 0 : 2, 0, 0, 0), CornerRadius = new CornerRadius(1.5), Background = _fg,
+                RenderTransformOrigin = new Point(0.5, 1), RenderTransform = scale,
+            });
+            _eqBars.Add((scale, seconds[i]));
+        }
+
+        return panel;
+    }
+
+    private void SetEqualizer(bool on)
+    {
+        if (on == _eqOn) return;
+        _eqOn = on;
+        _equalizer.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        foreach ((ScaleTransform scale, double seconds) in _eqBars)
+        {
+            if (on && SystemParameters.ClientAreaAnimation)
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromSeconds(seconds)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() });
+            }
+            else
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            }
+        }
+    }
+
     /// <summary>A 10-second jump button: an arrow with the number on it.</summary>
     private Button Skip(string arrow, string tip, TimeSpan delta)
     {
-        Button b = Glyph(arrow, 17, tip, () => _ = _send(MediaCommand.Skip, delta));
+        Button b = Glyph(arrow, 17, tip, () => _ = _send(MediaCommand.Skip, delta), 42);
         b.Content = new Grid
         {
             Children =
             {
-                new TextBlock { Text = arrow, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 19, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = "10", FontSize = 7, FontWeight = FontWeights.Bold, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = arrow, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 21, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = "10", FontSize = 7.5, FontWeight = FontWeights.Bold, Foreground = _fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             },
         };
         return b;
@@ -348,7 +496,7 @@ internal sealed class IslandView : Border
         };
         return new Border
         {
-            Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 4), Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE,
+            Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 5), Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = lines, ToolTip = "Drag to resize (Ctrl + mouse wheel also works)",
         };
     }
@@ -371,7 +519,11 @@ internal sealed class IslandView : Border
         Apply(PlayPauseButton, c.PlayPause, IslandControls.WhyOff(s, "Play / Pause"));
         Apply(PreviousButton, c.Previous, IslandControls.WhyOff(s, "Previous"));
         Apply(NextButton, c.Next, IslandControls.WhyOff(s, "Next"));
-        ((TextBlock)PlayPauseButton.Content).Text = s?.Status == MediaStatus.Playing ? "" : "";
+        ((TextBlock)PlayPauseButton.Content).Text = s?.Status == MediaStatus.Playing ? "\uE769" : "\uE768";
+        SetEqualizer(s?.Status == MediaStatus.Playing);
+        _dot.Fill = s?.Status == MediaStatus.Playing ? PlayingGreen : _fgDim;
+        _chipScroll.Visibility = _sessions.Count > 1 && _settings.ShowSource ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLyrics(s, utcNow);
         Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         _bar.Interactive = c.Seek;
@@ -400,6 +552,24 @@ internal sealed class IslandView : Border
 
         if (idsChanged || _chips.Children.Count != (_sessions.Count > 1 ? _sessions.Count : 0)) RebuildChips();
         else MarkChips();
+    }
+
+    private static readonly Brush PlayingGreen = MakeFrozen(Color.FromRgb(0x3D, 0xD6, 0x8C));
+
+    private static Brush MakeFrozen(Color c)
+    {
+        var brush = new SolidColorBrush(c);
+        brush.Freeze();
+        return brush;
+    }
+
+    private void UpdateLyrics(MediaSessionInfo? s, DateTime utcNow)
+    {
+        if (_lyrics is null) return;
+        if (s is null) _lyrics.ShowMessage("Nothing playing");
+        else if (_sample) _lyrics.ShowMessage("Sample track - lyrics are looked up for real songs");
+        else if (LyricsSource is null) _lyrics.ShowMessage("Lyrics are not available here");
+        else _lyrics.Show(LyricsSource(s), LyricsService.KeyFor(s), s.PositionNow(utcNow));
     }
 
     private static void Apply(Button b, bool enabled, string whyOff)

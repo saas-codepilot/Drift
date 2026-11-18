@@ -703,8 +703,35 @@ internal static class InputRules
     public static bool IsMediaKey(Key key) => key is Key.MediaPlayPause or Key.MediaNextTrack or Key.MediaPreviousTrack or Key.MediaStop
         or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute;
 
-    /// <summary>Every key ends the saver (Escape included) except the media and volume keys.</summary>
-    public static bool KeyEndsSaver(Key key) => !IsMediaKey(key);
+    private static Dynamic.ShortcutMods s_shortcutMods;
+
+    /// <summary>
+    /// The Island's global shortcut (Ctrl+Alt+Space by default) is made of keys that normally end the saver. While the shortcut is on, its modifier keys
+    /// alone do not; the main key is taken by Windows itself when the whole combination is pressed, and pressed alone it still ends the saver.
+    /// Pass <see cref="Dynamic.ShortcutMods.None"/> to switch this off.
+    /// </summary>
+    public static void ExemptShortcutModifiers(Dynamic.ShortcutMods mods) => s_shortcutMods = mods;
+
+    private static bool IsExemptModifier(Key key) => key switch
+    {
+        Key.LeftCtrl or Key.RightCtrl => (s_shortcutMods & Dynamic.ShortcutMods.Ctrl) != 0,
+        Key.LeftAlt or Key.RightAlt => (s_shortcutMods & Dynamic.ShortcutMods.Alt) != 0,
+        Key.LeftShift or Key.RightShift => (s_shortcutMods & Dynamic.ShortcutMods.Shift) != 0,
+        Key.LWin or Key.RWin => (s_shortcutMods & Dynamic.ShortcutMods.Win) != 0,
+        _ => false,
+    };
+
+    private static bool IsExemptModifierName(string name) => name switch
+    {
+        "Control" => (s_shortcutMods & Dynamic.ShortcutMods.Ctrl) != 0,
+        "Alt" => (s_shortcutMods & Dynamic.ShortcutMods.Alt) != 0,
+        "Shift" => (s_shortcutMods & Dynamic.ShortcutMods.Shift) != 0,
+        "Meta" or "OS" => (s_shortcutMods & Dynamic.ShortcutMods.Win) != 0,
+        _ => false,
+    };
+
+    /// <summary>Every key ends the saver (Escape included) except the media and volume keys, and the modifier keys of the Island's shortcut.</summary>
+    public static bool KeyEndsSaver(Key key) => !IsMediaKey(key) && !IsExemptModifier(key);
 
     /// <summary>Input relayed from the video page: "kind" or "keydown:KeyName". Mouse movement never ends the saver; media keys do not either.</summary>
     public static bool PageInputEndsSaver(string kind)
@@ -715,6 +742,7 @@ internal static class InputRules
         {
             string name = kind[prefix.Length..];
             if (name.StartsWith("Media", StringComparison.OrdinalIgnoreCase) || name.StartsWith("AudioVolume", StringComparison.OrdinalIgnoreCase)) return false;
+            if (IsExemptModifierName(name)) return false;
         }
 
         return true;

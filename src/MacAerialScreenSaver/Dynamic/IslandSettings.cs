@@ -95,6 +95,14 @@ internal sealed class IslandSettings
     /// <summary>Keep the desktop Island out of the way of full-screen apps and games.</summary>
     public bool DesktopHideInFullscreen { get; set; } = true;
 
+    /// <summary>Show lyrics in the expanded Island. Only then does the Island ask a lyrics service (with the track's title, artist, album and length).</summary>
+    public bool ShowLyrics { get; set; } = true;
+
+    /// <summary>The global show / hide shortcut, saved as text such as "Ctrl+Alt+Space".</summary>
+    public string ToggleShortcut { get; set; } = ShortcutSpec.DefaultText;
+
+    public bool ToggleShortcutEnabled { get; set; } = true;
+
     public int AutoHideSeconds { get; set; } = 8;
 
     /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
@@ -115,6 +123,8 @@ internal sealed class IslandSettings
         AutoHideSeconds = Math.Clamp(AutoHideSeconds, 3, 120);
         DesktopX = Clamp(DesktopX, 0, 1, 0.5);
         DesktopY = Clamp(DesktopY, 0, 1, 0.05);
+        ShortcutSpec? shortcut = ShortcutSpec.Parse(ToggleShortcut);
+        ToggleShortcut = shortcut is not null && shortcut.Validate() is null ? shortcut.ToString() : ShortcutSpec.DefaultText;
         GradientKey = (GradientKey ?? "").Trim();
         if (GradientKey.Length > 0 && IslandGradients.Find(GradientKey) is null) GradientKey = IslandGradients.Custom;
         GradientStart = ColorMath.Normalize(GradientStart, "#4F7CFF");

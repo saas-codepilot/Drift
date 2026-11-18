@@ -547,6 +547,7 @@ public partial class App : Application
 
         // Desktop Mode comes back by itself when it was left on.
         Dynamic.DesktopIslandController.Shared.Apply();
+        Dynamic.IslandShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global show / hide shortcut
 
         if (!startHidden || _tray is null)
         {
@@ -554,7 +555,7 @@ public partial class App : Application
         }
     }
 
-    private void SyncDesktopIslandTray() => _tray?.SetDesktopIsland(Dynamic.DesktopIslandController.Shared.IsRunning);
+    private void SyncDesktopIslandTray() => _tray?.SetDesktopIsland(Dynamic.DesktopIslandController.Shared.IsRunning && Dynamic.DesktopIslandController.Shared.Settings.DesktopEnabled);
 
     private void OpenGallery()
     {
@@ -633,6 +634,7 @@ public partial class App : Application
 
         _exiting = true;
         Dynamic.DesktopIslandController.Shared.Stop();
+        Dynamic.IslandShortcut.StopTray();
         try
         {
             _showSignal?.Set();

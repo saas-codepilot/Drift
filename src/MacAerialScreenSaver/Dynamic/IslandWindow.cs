@@ -9,15 +9,21 @@ using MacAerialScreenSaver.Widgets;
 
 namespace MacAerialScreenSaver.Dynamic;
 
+/// <summary>The keyboard shortcut's say over visibility: none, "keep it shown" or "keep it hidden" until the shortcut is pressed again.</summary>
+internal enum IslandForce { None, Shown, Hidden }
+
 /// <summary>When the Island is shown, given what the user did and what is playing. Pure, so it is tested without a window.</summary>
 internal static class IslandVisibility
 {
     /// <param name="hiddenByUser">The user pressed Hide; it comes back on a new track or when the mouse moves.</param>
     /// <param name="suppressed">Desktop Mode only: the screensaver or a full-screen app is in front.</param>
     /// <param name="idleSeconds">Seconds since the last interaction, track change or mouse movement.</param>
-    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds, bool suppressed = false, bool grace = false)
+    /// <param name="forced">The keyboard shortcut: Hidden always hides; Shown shows even with nothing playing or after auto-hide (but not behind a running screensaver).</param>
+    public static bool Visible(IslandSettings s, bool hasMedia, bool hiddenByUser, double idleSeconds, bool suppressed = false, bool grace = false, IslandForce forced = IslandForce.None)
     {
-        if (suppressed || hiddenByUser) return false;
+        if (forced == IslandForce.Hidden || suppressed) return false;
+        if (forced == IslandForce.Shown) return true;
+        if (hiddenByUser) return false;
         if (grace) return true; // just switched on: show it for a moment even with nothing playing
         if (s.HideWhenNoMedia && !hasMedia) return false;
         if (s.AutoHide && idleSeconds >= s.AutoHideSeconds) return false;
@@ -67,6 +73,7 @@ internal sealed class IslandWindow : Window
     private POINT _dragStart;
     private double _startFx, _startFy;
     private bool _shown = true;
+    private IslandForce _forced;
 
     public IslandWindow(Rect monitorBoundsInPixels, IslandSettings settings, MediaSessionService service, bool desktopMode = false)
     {
@@ -97,6 +104,8 @@ internal sealed class IslandWindow : Window
         _view.Expanded = settings.StartExpanded;
         _view.Interacted += Touch;
         _view.HideRequested += () => _hiddenByUser = true;
+        _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
+        _view.SettingsEdited += () => IslandStore.Save(_settings);
         _view.ExpandedChanged += _ => Dispatcher.BeginInvoke(new Action(Reposition));
         Content = _view;
 
@@ -104,7 +113,7 @@ internal sealed class IslandWindow : Window
         _view.MouseLeftButtonDown += OnDown;
         _view.MouseMove += OnDragMove;
         _view.MouseLeftButtonUp += OnUp;
-        _view.MouseWheel += OnWheel;
+        _view.PreviewMouseWheel += OnWheel; // preview: the lyrics panel scrolls with the plain wheel, but Ctrl + wheel always resizes
         _view.PreviewMouseLeftButtonDown += OnGripDown;
         _view.PreviewMouseMove += OnGripMove;
         _view.PreviewMouseLeftButtonUp += OnGripUp;
@@ -145,6 +154,26 @@ internal sealed class IslandWindow : Window
     public void ShowFor(TimeSpan time)
     {
         _graceUntilUtc = DateTime.UtcNow + time;
+        _hiddenByUser = false;
+        Touch();
+    }
+
+    /// <summary>True while the Island is on screen.</summary>
+    public bool IsShown => _shown;
+
+    /// <summary>The keyboard shortcut: shows the Island if it is hidden, hides it if it is shown, and keeps it that way until pressed again.</summary>
+    public void ToggleForced()
+    {
+        _forced = _shown ? IslandForce.Hidden : IslandForce.Shown;
+        if (_forced == IslandForce.Shown) _hiddenByUser = false;
+        Touch();
+        Tick();
+    }
+
+    /// <summary>Starts out shown by the shortcut (used when the shortcut creates a temporary desktop Island).</summary>
+    public void ForceShown()
+    {
+        _forced = IslandForce.Shown;
         _hiddenByUser = false;
         Touch();
     }
@@ -297,11 +326,12 @@ internal sealed class IslandWindow : Window
             if (_desktop && now >= _nextSystemCheckUtc)
             {
                 _nextSystemCheckUtc = now.AddSeconds(2);
-                _suppressed = DesktopContext.ScreensaverRunning() || (_settings.DesktopHideInFullscreen && DesktopContext.FullScreenAppInFront());
+                // A screensaver always wins; a full-screen app only does when the user has not just asked for the Island with the shortcut.
+                _suppressed = DesktopContext.ScreensaverRunning() || (_settings.DesktopHideInFullscreen && _forced != IslandForce.Shown && DesktopContext.FullScreenAppInFront());
             }
 
             _view.Update(sessions, selected, now, sample: false, _service.CurrentNote(now));
-            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed, now < _graceUntilUtc);
+            bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed, now < _graceUntilUtc, _forced);
             if (visible && now >= _nextRaiseUtc)
             {
                 _nextRaiseUtc = now.AddSeconds(2); // other topmost windows (the saver window, other apps) can slip above it
@@ -425,6 +455,7 @@ internal static class IslandHost
             MonitorInfo monitor = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
             var window = new IslandWindow(monitor.Bounds, settings, MediaSessionService.Shared);
             window.Show();
+            IslandShortcut.StartInSaver(settings, window);
             AppLog.Info($"Dynamic Island: shown on {monitor.Describe()} (preset '{settings.Preset}').");
             return window;
         }
@@ -483,6 +514,7 @@ internal sealed class DesktopIslandController
     private IslandSettings? _settings;
     private IslandWindow? _window;
     private bool _subscribed;
+    private bool _transient; // started by the shortcut while Desktop Mode is off: it goes away when hidden again, and the saved setting is untouched
 
     public static DesktopIslandController Shared { get; } = new();
 
@@ -504,18 +536,48 @@ internal sealed class DesktopIslandController
             {
                 Start(userAction);
             }
-            else if (!Settings.DesktopEnabled && _window is not null)
+            else if (!Settings.DesktopEnabled && _window is not null && !_transient)
             {
                 Stop();
             }
             else
             {
+                if (Settings.DesktopEnabled) _transient = false; // Desktop Mode was switched on meanwhile: the window is now the real one
                 _window?.Refresh();
             }
         }
         catch (Exception ex)
         {
             AppLog.Error("Desktop Island: could not apply the settings", ex);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The global shortcut in the tray: shows the Island, or hides it again. With Desktop Mode off this uses a temporary window and changes no setting.</summary>
+    public void ToggleFromHotkey()
+    {
+        try
+        {
+            if (_window is null)
+            {
+                _transient = true;
+                Start();
+                _window?.ForceShown();
+            }
+            else
+            {
+                _window.ToggleForced();
+                if (_transient && !_window.IsShown)
+                {
+                    _transient = false;
+                    Stop();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Desktop Island: the shortcut could not toggle it", ex);
         }
 
         Changed?.Invoke();
