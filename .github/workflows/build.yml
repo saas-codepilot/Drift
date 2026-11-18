@@ -59,8 +59,16 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          Get-ChildItem -Path tests -Recurse -Filter *.png -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*island-previews*' } | ForEach-Object {
-            Write-Output ("PNGB64 " + $_.Name + " " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+          $files = Get-ChildItem -Path tests -Recurse -Filter *.png -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*island-previews*' }
+          Write-Output ("PNGCOUNT " + @($files).Count)
+          foreach ($f in $files) {
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            $i = 0
+            for ($o = 0; $o -lt $b64.Length; $o += 3000) {
+              $len = [Math]::Min(3000, $b64.Length - $o)
+              Write-Output ("PNGCHUNK " + $f.Name + " " + $i + " " + $b64.Substring($o, $len))
+              $i++
+            }
           }
 
       # Real network test on Windows: resolves the whole catalogue against Wikimedia, downloads two real clips
