@@ -631,7 +631,7 @@ public partial class ScreenSaverWindow : Window
         Cursor = Cursors.Arrow;
         _cursorTimer.Stop();
         _cursorTimer.Start();
-        if (_web?.CoreWebView2 is { } core) _ = core.ExecuteScriptAsync("window.__aeroCursor && window.__aeroCursor()");
+        if (_web?.CoreWebView2 is { } core) _ = core.ExecuteScriptAsync("window.aeroCursor && window.aeroCursor()");
     }
 
     private void PollPointer()

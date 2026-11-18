@@ -400,7 +400,7 @@ const wakeCursor = () => {
 };
 addEventListener('mousemove', wakeCursor, { passive: true });
 // The app also calls this when it sees the pointer move, in case the page is not given the mouse events.
-window.__aeroCursor = wakeCursor;
+window.aeroCursor = wakeCursor;
 // ---- end cursor ----
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('error', (e) => hostPost({ type: 'fatal', text: String(e.message || e) }));

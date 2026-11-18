@@ -612,7 +612,7 @@ public sealed class SaverInputPolicyTests
 
         string wake = Method(code, "private void WakeCursor");
         Assert.Contains("Cursors.Arrow", wake);
-        Assert.Contains("__aeroCursor", wake);       // the page is told too, in case it is not given the mouse events
+        Assert.Contains("aeroCursor", wake);       // the page is told too, in case it is not given the mouse events
         Assert.Contains("Cursors.None", code);       // hidden again after a pause
         Assert.Contains("_cursorPoll.Start()", code); // the app watches the pointer itself
     }

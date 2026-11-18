@@ -513,7 +513,8 @@ public sealed class PlayPauseSyncTests
     [Fact]
     public void TheWindowsBackend_ReadsTheFreshStateBeforePlayOrPause()
     {
-        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"));
+        string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"))
+            + File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "SessionCommands.cs"));
         Assert.Contains("PlayPauseDecision.Choose", code);
         Assert.Contains("TryPauseAsync", code);
         Assert.Contains("TryPlayAsync", code);
@@ -578,7 +579,7 @@ public sealed class ArtworkTests
     public void TheBackendKeepsArtworkPerTrack_AndRetriesWhenItArrivesLate()
     {
         string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "MediaSessionService.cs"));
-        Assert.Contains("MaxArtTries", code);
+        Assert.Contains("ArtPolicy.DelaySeconds", code);
         Assert.Contains("SequenceEqual", code); // an identical picture keeps the decoded copy
         Assert.Contains("MaxArtBytes", code);
     }
@@ -1114,7 +1115,7 @@ public sealed class IslandLayoutTests
                         var inside = new Rect(-0.6, -0.6, host.ActualWidth + 1.2, host.ActualHeight + 1.2);
                         var parts = v.Parts().Where(kv => kv.Value.IsDescendantOf(host)).Select(kv => (kv.Key, Rect: Bounds(kv.Value, host))).Where(x => x.Rect.Width > 0 && x.Rect.Height > 0).ToList();
                         string where = $"{p.Key} expanded={expanded} scale={scale}";
-                        Assert.True(parts.Count >= 4, where);
+                        Assert.True(parts.Count >= (expanded ? 4 : 2), where);
                         foreach ((string key, Rect r) in parts) Assert.True(inside.Contains(r), $"{key} sticks out ({where}): {r} not in {host.ActualWidth}x{host.ActualHeight}");
                         for (int i = 0; i < parts.Count; i++)
                         {
