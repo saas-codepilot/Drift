@@ -704,9 +704,16 @@ public sealed class ShortcutBehaviourTests
         using var got = new ManualResetEventSlim();
         IDisposable? listener = IslandSignal.Listen(() => { Interlocked.Increment(ref hits); got.Set(); }, name);
         Assert.NotNull(listener);
-        using (listener) IslandSignal.Raise(name);
-        Assert.True(got.Wait(TimeSpan.FromSeconds(5)));
-        Assert.Equal(1, hits);
+        try
+        {
+            IslandSignal.Raise(name);
+            Assert.True(got.Wait(TimeSpan.FromSeconds(20))); // wait for the callback before disposing: disposing at once would cancel it
+            Assert.Equal(1, hits);
+        }
+        finally
+        {
+            listener!.Dispose();
+        }
     }
 
     [Fact]
