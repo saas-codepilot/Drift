@@ -127,9 +127,9 @@ public sealed class LrclibProviderTests
         Assert.Equal(LyricsStatus.Found, r.Status);
         Assert.True(r.SyncTrusted);
         Assert.Equal(2, r.Synced.Count);
-        Assert.Contains("/api/get?", http.Requests[0].ToString());
-        Assert.Contains("track_name=Some%20Song", http.Requests[0].ToString());
-        Assert.Contains("artist_name=Some%20Artist", http.Requests[0].ToString());
+        Assert.Contains("/api/get?", http.Requests[0].AbsoluteUri);
+        Assert.Contains("track_name=Some%20Song", http.Requests[0].AbsoluteUri);
+        Assert.Contains("artist_name=Some%20Artist", http.Requests[0].AbsoluteUri);
     }
 
     [Fact]
@@ -363,10 +363,10 @@ public sealed class LyricsServiceTests
         };
         var service = new LyricsService(provider);
         MediaSessionInfo a = Track("Song A");
-        LyricsState err = await WaitFor(service, a, s => s.Status == LyricsStatus.Error);
-        Assert.Equal(LyricsStatus.Error, err.Status);
+        Assert.Equal(LyricsStatus.Loading, service.Request(a, true, DateTime.UtcNow).Status);
         LyricsState ok = await WaitFor(service, a, s => s.Status == LyricsStatus.Found);
         Assert.Equal("later", ok.Plain);
+        Assert.Equal(2, provider.Asked.Count); // the failed try, then one retry
     }
 
     [Fact]
