@@ -53,6 +53,16 @@ jobs:
       - name: Test
         run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --filter "Category!=Live" --logger "trx;LogFileName=results.trx"
 
+      # The tests render pictures of the Island. Print them into the log (base64) so the design can be reviewed without downloading artifacts.
+      - name: Island preview pictures (base64 in the log)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path tests -Recurse -Filter *.png -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*island-previews*' } | ForEach-Object {
+            Write-Output ("PNGB64 " + $_.Name + " " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+          }
+
       # Real network test on Windows: resolves the whole catalogue against Wikimedia, downloads two real clips
       # (with cancel, resume, checksum) and builds an offline playlist from them. The reports appear as annotations.
       - name: Live test - real Wikimedia connection and downloads
