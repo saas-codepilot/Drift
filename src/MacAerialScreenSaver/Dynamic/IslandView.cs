@@ -275,7 +275,8 @@ internal sealed class IslandView : Border
             Background = new SolidColorBrush(light ? Color.FromRgb(0xDD, 0xE0, 0xE8) : Color.FromRgb(0x2A, 0x2D, 0x38)),
             Child = new Grid { Children = { _artGlyph, _art } },
             Visibility = _settings.ShowArtwork ? Visibility.Visible : Visibility.Collapsed,
-            Effect = _expanded ? new DropShadowEffect { BlurRadius = 16, ShadowDepth = 4, Opacity = 0.35, Color = Colors.Black } : null,
+            // A thin light edge instead of a drop shadow: a shadow effect on this clipped, rounded tile left a square-edged strip beside it in the rendered check.
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
         };
         _lyrics = null;
 

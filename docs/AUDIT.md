@@ -225,3 +225,10 @@ Root causes found by reading the code:
 - **Resizing**: one scale transform on the whole Island (everything inside scales); a corner grip and Ctrl+wheel resize it live; bars use proportional columns, not measured pixels.
 - **Cursor**: the app now also watches the pointer itself and tells the video page, instead of depending on the page receiving mouse events.
 - New: 10-second back/forward, seek, per-app volume (Windows audio sessions), `/mediatest` support probe.
+
+## Island redesign, lyrics and global shortcut
+
+- **Design**: rendered pictures of every preset (compact and expanded) are produced by a test in CI and were reviewed; round glossy buttons with hover/press states, an equalizer, 10-second skip glyphs, a spring expand/collapse, a pill-shaped compact view, gradient plus automatic contrast scrim.
+- **Lyrics** (`Lyrics.cs`, `LyricsPanel.cs`): source is lrclib.net (free, no key; its docs ask clients to identify themselves with a User-Agent and to honour Retry-After; the docs state no licence or terms for the data, and the lyrics are community-contributed). Only a result whose title AND artist match is shown; timestamps are followed only when the recording length is within 3 s of the playing track; otherwise plain text; per-track cache; answers for an earlier track are discarded; nothing is written to disk. The song's title, artist, album and length are sent to lrclib.net only while the expanded Island has lyrics switched on.
+- **Shortcut** (`IslandShortcut.cs`): RegisterHotKey on a message-only window (cannot take focus), default Ctrl+Alt+Space, conflict reported (error 1409 or other) with the old shortcut kept, saved in dynamic-island.json, recorder in Dynamic Studio. The tray process owns it and signals a running saver through a named event; a saver without a tray registers it itself. Modifier keys of the shortcut no longer end the saver.
+- Verified by unit tests, rendered pictures and CI only; not tested on a real PC.
