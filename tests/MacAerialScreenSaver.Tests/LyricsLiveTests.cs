@@ -86,6 +86,30 @@ public sealed class LyricsLiveTests
         }
 
         report.AppendLine($"ChartLyrics: {chartFound} of {Songs.Length} found");
+        // Raw look at one real answer (structure only, never the lyric text) so a mismatch with the parser can be seen.
+        try
+        {
+            using var raw = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            raw.DefaultRequestHeaders.UserAgent.ParseAdd("AeroScape-test/1.0");
+            using System.Net.Http.HttpResponseMessage resp = await raw.GetAsync(ChartLyricsProvider.BaseUrl + "/SearchLyricDirect?artist=Queen&song=Bohemian%20Rhapsody", cts.Token);
+            string body = await resp.Content.ReadAsStringAsync(cts.Token);
+            report.AppendLine($"ChartLyrics raw: HTTP {(int)resp.StatusCode}, type {resp.Content.Headers.ContentType}, {body.Length} chars");
+            if (body.TrimStart().StartsWith("<?xml", StringComparison.Ordinal) || body.TrimStart().StartsWith("<Get", StringComparison.Ordinal))
+            {
+                var doc = System.Xml.Linq.XDocument.Parse(body);
+                foreach (System.Xml.Linq.XElement e in doc.Root!.Elements())
+                    report.AppendLine($"  <{e.Name.LocalName}> {(e.Name.LocalName == "Lyric" ? e.Value.Length + " chars" : e.Value.Length > 60 ? e.Value[..60] : e.Value)}");
+            }
+            else
+            {
+                report.AppendLine("  start: " + body[..Math.Min(200, body.Length)].Replace("\n", " "));
+            }
+        }
+        catch (Exception ex)
+        {
+            report.AppendLine("ChartLyrics raw: " + ex.GetType().Name + " " + ex.Message);
+        }
+
         report.AppendLine();
         foreach (var kv in found) report.AppendLine($"{kv.Key}: {kv.Value.Found} of {kv.Value.Total} found");
         string dir = Environment.GetEnvironmentVariable("MAS_LIVE_DIR") ?? Path.GetTempPath();
