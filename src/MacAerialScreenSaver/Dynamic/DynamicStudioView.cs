@@ -1036,7 +1036,7 @@ internal sealed class DynamicStudioView : Grid
         box.SelectedIndex = i;
     }
 
-    private StackPanel ColourRow(string label, Action<string> set, out TextBox box, out Border swatch)
+    private Panel ColourRow(string label, Action<string> set, out TextBox box, out Border swatch)
     {
         var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 124, VerticalAlignment = VerticalAlignment.Center };
@@ -1069,7 +1069,7 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(Section("Lyrics text"));
         root.Children.Add(Muted("Everything about how the lyrics look. Changes show at once in the preview below and in the Island."));
 
-        StackPanel Labelled(string text, FrameworkElement control)
+        Panel Labelled(string text, FrameworkElement control)
         {
             var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
             var name = new TextBlock { Text = text, Width = 124, VerticalAlignment = VerticalAlignment.Center };
