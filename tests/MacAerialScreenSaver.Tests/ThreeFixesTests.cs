@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -464,7 +465,7 @@ public sealed class ChartLyricsProviderTests
         var s = new IslandSettings { LyricsMusixmatch = true };
         string[] names = LyricsProviders.Build(s).Select(p => p.Name).ToArray();
         Assert.Equal(new[] { "LRCLIB", "ChartLyrics", "Musixmatch" }, names);
-        Assert.True(new ChartLyricsProvider(new System.Net.Http.HttpClient()).IsConfigured);
+        Assert.True(((ILyricsProvider)new ChartLyricsProvider(new System.Net.Http.HttpClient())).IsConfigured);
         s.LyricsChartLyrics = false;
         Assert.DoesNotContain("ChartLyrics", LyricsProviders.Build(s).Select(p => p.Name));
     }

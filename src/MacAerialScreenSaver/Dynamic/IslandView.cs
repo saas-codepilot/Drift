@@ -46,6 +46,8 @@ internal sealed class IslandView : Border
     private static ControlTemplate? s_template;
 
     private readonly IslandSettings _settings;
+
+    internal IslandSettings Settings => _settings;
     private readonly Func<MediaCommand, TimeSpan, Task> _send;
     private readonly Action<string> _choose;
     private bool _expanded;
