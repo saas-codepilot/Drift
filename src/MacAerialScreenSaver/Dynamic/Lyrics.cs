@@ -289,10 +289,14 @@ internal static class TrackNames
             string right = head[(dash.Index + dash.Length)..].Trim();
             string cleanedRight = CleanTitle(right);
             string cleanedLeft = CleanTitle(left);
-            if (left.Length > 0 && cleanedRight.Length > 0) AddUnique(list, q with { Title = cleanedRight, Artist = CleanTitle(left), Album = "" });
-            if (right.Length > 0 && cleanedLeft.Length > 0) AddUnique(list, q with { Title = cleanedLeft, Artist = cleanedRight, Album = "" });
+            // "Song - From "Film"" is a song and a film tag, not "Artist - Song": swapping the halves would invent an artist.
+            if (!IsFilmTag(left) && !IsFilmTag(right))
+            {
+                if (left.Length > 0 && cleanedRight.Length > 0) AddUnique(list, q with { Title = cleanedRight, Artist = CleanTitle(left), Album = "" });
+                if (right.Length > 0 && cleanedLeft.Length > 0) AddUnique(list, q with { Title = cleanedLeft, Artist = cleanedRight, Album = "" });
+            }
         }
-        else if (parts.Length >= 2 && !ChannelNames.IsChannel(parts[1]))
+        else if (parts.Length >= 2 && !ChannelNames.IsChannel(parts[1]) && !(artist.Length > 0 && !channel && !ArtistsMatch(parts[1], artist)))
         {
             AddUnique(list, q with { Title = CleanTitle(parts[0]), Artist = CleanTitle(parts[1]), Album = "" }); // "Song | Artist | Film"
         }
@@ -332,6 +336,10 @@ internal static class TrackNames
         named.AddRange(list.Where(x => x.Artist.Length == 0).Take(3));
         return named;
     }
+
+    /// <summary>True for a part such as From "Film", Film: X, OST or Soundtrack, which names where a song is from rather than who sings it.</summary>
+    internal static bool IsFilmTag(string? part) =>
+        !string.IsNullOrWhiteSpace(part) && Regex.IsMatch(part, @"^\s*(from|film|movie|ost|soundtrack|original\s+motion\s+picture|original\s+soundtrack)\b", RegexOptions.IgnoreCase);
 
     private static void AddUnique(List<TrackQuery> list, TrackQuery q)
     {
