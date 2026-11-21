@@ -43,6 +43,11 @@ internal sealed class DynamicStudioView : Grid
     private Slider _angle = new(), _dx = new(), _dy = new();
     private CheckBox _lyricsCheck = new(), _shortcutOn = new();
     private Button _shortcutButton = new();
+    private CheckBox _artTheme = new(), _lrclib = new(), _musix = new();
+    private ComboBox _script = new();
+    private PasswordBox _keyBox = new();
+    private TextBlock _keyNote = new(), _fixNote = new(), _serverNote = new();
+    private TextBox _customServer = new(), _fixTitle = new(), _fixArtist = new();
     private TextBlock _shortcutNote = new();
     private bool _recording;
     private CheckBox _enabled = new(), _expanded = new(), _autoHide = new(), _hideNoMedia = new(), _art = new(), _progress = new(), _src = new();
@@ -348,10 +353,7 @@ internal sealed class DynamicStudioView : Grid
         _src = Check("Show source name and switcher", v => _s.ShowSource = v);
         root.Children.Add(_src);
 
-        root.Children.Add(Section("Lyrics"));
-        _lyricsCheck = Check("Show lyrics in the expanded Island", v => _s.ShowLyrics = v);
-        root.Children.Add(_lyricsCheck);
-        root.Children.Add(Muted("Lyrics come from lrclib.net, a free open lyrics database that needs no account or key. When the expanded Island is open, the song's title, artist, album and length are sent to it to find a match. Lyrics are shown only when title and artist both match; they scroll in time when the source has timestamps and the recording length matches, and otherwise show as plain text. Many songs have no entry."));
+        BuildLyricsControls(root);
 
         root.Children.Add(Section("Show / hide shortcut"));
         _shortcutOn = new CheckBox { Content = "Use a global shortcut to show and hide the Island", Margin = new Thickness(0, 3, 0, 3) };
@@ -381,6 +383,9 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(Muted("Works while AeroScape runs in the tray (Desktop Mode on or off) and during the screen saver. It only shows or hides the Island; it never stops the saver or the music. It needs Ctrl, Alt or the Windows key in it."));
 
         root.Children.Add(Section("Gradient"));
+        _artTheme = Check("Automatic artwork theme: colours follow the artwork of the song playing", v => _s.AutoArtworkTheme = v);
+        root.Children.Add(_artTheme);
+        root.Children.Add(Muted("The Island's gradient is made from the dominant and a matching second colour of the current artwork and fades when the song changes. Songs without artwork use the gradient you saved below. Picking a gradient or colours below switches this off; turn it on again here."));
         BuildStyleControls(root);
 
         root.Children.Add(Section("Position - screen saver"));
@@ -419,6 +424,162 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(test);
 
         return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root, Focusable = false, Padding = new Thickness(0, 0, 8, 0) };
+    }
+
+    // ---- lyrics: sources, key, script, correction ----
+
+    private Button SmallButton(string text, string tip, Action click)
+    {
+        var b = new Button { Content = text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private void BuildLyricsControls(StackPanel root)
+    {
+        root.Children.Add(Section("Lyrics"));
+        _lyricsCheck = Check("Show lyrics in the expanded Island", v => _s.ShowLyrics = v);
+        root.Children.Add(_lyricsCheck);
+
+        var scriptRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+        scriptRow.Children.Add(new TextBlock { Text = "Show lyrics as", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        _script = new ComboBox { MinWidth = 170, Items = { "Original", "اردو رسم الخط (Urdu script)", "Roman (Latin letters)" }, SelectedIndex = 0 };
+        _script.SelectionChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _s.LyricsDisplay = IslandSettings.ScriptKey(_script.SelectedIndex == 1 ? LyricsScript.Urdu : _script.SelectedIndex == 2 ? LyricsScript.Roman : LyricsScript.Original);
+            Edited();
+        };
+        scriptRow.Children.Add(_script);
+        root.Children.Add(scriptRow);
+        root.Children.Add(Muted("Hindi (Devanagari), Punjabi (Gurmukhi) and Roman Hindi lyrics can be shown in Urdu script; Hindi, Punjabi and Urdu lyrics can be shown in Roman letters. This writes the same words in other letters (transliteration, not translation), runs on this computer, and can be switched in the Island without fetching again. Urdu is spelled by a built-in dictionary of common words plus sound rules, so rare words and names can differ from standard Urdu spelling."));
+
+        root.Children.Add(Section("Lyrics sources (tried in this order)"));
+        _lrclib = Check("LRCLIB (lrclib.net): free, open, no key; has synced lyrics", v => _s.LyricsLrclib = v);
+        root.Children.Add(_lrclib);
+        _musix = Check("Musixmatch (official API): needs your own API key", v => _s.LyricsMusixmatch = v);
+        root.Children.Add(_musix);
+        var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 2, 0, 2) };
+        _keyBox = new PasswordBox { Width = 170, MaxLength = 128, ToolTip = "Your Musixmatch API key. It is stored encrypted for your Windows account, never in the settings file." };
+        keyRow.Children.Add(_keyBox);
+        keyRow.Children.Add(new Border { Width = 8 });
+        keyRow.Children.Add(SmallButton("Save key", "Store the key encrypted for this Windows account", () => SaveKey(_keyBox.Password)));
+        keyRow.Children.Add(SmallButton("Remove key", "Delete the saved key", () => SaveKey("")));
+        root.Children.Add(keyRow);
+        _keyNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(18, 0, 0, 4) };
+        _keyNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_keyNote);
+        UpdateKeyNote();
+        root.Children.Add(Muted("Musixmatch is not built in with a key: you create a developer account at developer.musixmatch.com and paste your own key. Their plans decide how much of each lyric is returned and whether commercial use is allowed (AeroScape could not check those terms from here - please read them). Its lyrics carry its copyright line, are shown as plain text and are never saved to disk. Until a key is saved this source is skipped and is not reported as a failure."));
+        var serverRow = new StackPanel { Margin = new Thickness(0, 4, 0, 2) };
+        serverRow.Children.Add(new TextBlock { Text = "Another LRCLIB-compatible server (optional, https)" });
+        _customServer = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "For example your own LRCLIB server" };
+        _customServer.TextChanged += (_, _) =>
+        {
+            if (_loading) return;
+            string text = _customServer.Text.Trim();
+            bool ok = text.Length == 0 || LyricsProviders.IsAcceptableServer(text, out _);
+            _serverNote.Text = ok ? "" : "Use an https:// address (http:// works only for this computer).";
+            if (ok)
+            {
+                _s.LyricsCustomServer = text;
+                Edited();
+            }
+        };
+        serverRow.Children.Add(_customServer);
+        root.Children.Add(serverRow);
+        _serverNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+        _serverNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_serverNote);
+
+        root.Children.Add(Section("Correct the song"));
+        root.Children.Add(Muted("If lyrics are wrong or missing because the player reports an odd title (YouTube titles often do), tell AeroScape which song it is. This is remembered for that track."));
+        _fixTitle = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Song title" };
+        _fixArtist = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Artist" };
+        root.Children.Add(new TextBlock { Text = "Song title" });
+        root.Children.Add(_fixTitle);
+        root.Children.Add(new TextBlock { Text = "Artist" });
+        root.Children.Add(_fixArtist);
+        var fixRow = new WrapPanel { Margin = new Thickness(0, 2, 0, 2) };
+        fixRow.Children.Add(SmallButton("Use what is playing", "Fill the boxes from the track playing now", FillFixFromPlaying));
+        fixRow.Children.Add(SmallButton("Search with this", "Look for lyrics for this title and artist", ApplyFix));
+        fixRow.Children.Add(SmallButton("Back to automatic", "Forget the correction for this track", ClearFix));
+        fixRow.Children.Add(SmallButton("Search again", "Ask every source again", RetryNow));
+        fixRow.Children.Add(SmallButton("Clear saved lyrics", "Delete the lyrics AeroScape saved on this computer", ClearCache));
+        root.Children.Add(fixRow);
+        _fixNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 4) };
+        _fixNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_fixNote);
+        root.Children.Add(Muted("Privacy: while the expanded Island shows lyrics, the song's title, artist, album and length are sent to the sources switched on above (lrclib.net and, with your key, Musixmatch). Nothing else is sent. LRCLIB results are saved on this computer so a song is looked up once; use Clear saved lyrics to delete them."));
+    }
+
+    internal string KeyNote => _keyNote.Text;
+
+    internal string FixNote => _fixNote.Text;
+
+    private void UpdateKeyNote() => _keyNote.Text = SecretStore.Has(LyricsProviders.MusixmatchKeyName)
+        ? "A key is saved (encrypted for this Windows account)."
+        : "No key saved - Musixmatch is skipped.";
+
+    internal void SaveKey(string key)
+    {
+        bool ok = SecretStore.Set(LyricsProviders.MusixmatchKeyName, key);
+        _keyBox.Clear();
+        UpdateKeyNote();
+        if (!ok) _keyNote.Text = "The key could not be saved.";
+        LyricsService.Shared.Reset();
+    }
+
+    internal void FillFixFromPlaying()
+    {
+        MediaSessionInfo? t = LyricsService.Shared.CurrentTrack;
+        if (t is null)
+        {
+            _fixNote.Text = "Nothing is playing in the expanded Island yet. Open the Island, play a song, then try again.";
+            return;
+        }
+
+        _fixTitle.Text = t.Title;
+        _fixArtist.Text = t.Artist;
+        _fixNote.Text = "";
+    }
+
+    internal void ApplyFix()
+    {
+        MediaSessionInfo? t = LyricsService.Shared.CurrentTrack;
+        if (t is null)
+        {
+            _fixNote.Text = "Nothing is playing in the expanded Island yet.";
+            return;
+        }
+
+        if (_fixTitle.Text.Trim().Length == 0)
+        {
+            _fixNote.Text = "Type the song title first.";
+            return;
+        }
+
+        LyricsService.Shared.SetOverride(t, _fixTitle.Text.Trim(), _fixArtist.Text.Trim());
+        _fixNote.Text = "Searching with the corrected song…";
+    }
+
+    private void ClearFix()
+    {
+        if (LyricsService.Shared.CurrentTrack is { } t) LyricsService.Shared.ClearOverride(t);
+        _fixNote.Text = "Using the song as the player reports it.";
+    }
+
+    private void RetryNow()
+    {
+        if (LyricsService.Shared.CurrentTrack is { } t) LyricsService.Shared.Retry(t);
+        _fixNote.Text = "Searching again…";
+    }
+
+    private void ClearCache()
+    {
+        LyricsDiskCache.Shared.Clear();
+        LyricsService.Shared.Reset();
+        _fixNote.Text = "Saved lyrics deleted.";
     }
 
     private TextBlock Section(string text)
@@ -545,6 +706,11 @@ internal sealed class DynamicStudioView : Grid
             _progress.IsChecked = _s.ShowProgress;
             _src.IsChecked = _s.ShowSource;
             _lyricsCheck.IsChecked = _s.ShowLyrics;
+            _artTheme.IsChecked = _s.ArtworkThemeActive;
+            _script.SelectedIndex = _s.ScriptMode == LyricsScript.Urdu ? 1 : _s.ScriptMode == LyricsScript.Roman ? 2 : 0;
+            _lrclib.IsChecked = _s.LyricsLrclib;
+            _musix.IsChecked = _s.LyricsMusixmatch;
+            _customServer.Text = _s.LyricsCustomServer;
             _shortcutOn.IsChecked = _s.ToggleShortcutEnabled;
             _shortcutButton.Content = _s.ToggleShortcut;
             _px.Value = _s.PositionX;
@@ -604,7 +770,7 @@ internal sealed class DynamicStudioView : Grid
         AddSwatch(IslandGradients.FromPreset, "Preset surface (flat, no gradient)", new SolidColorBrush(Color.FromRgb(0x20, 0x22, 0x28)), () =>
         {
             _s.GradientKey = IslandGradients.FromPreset;
-            _s.GradientChosenByUser = true;
+            { _s.GradientChosenByUser = true; _s.AutoArtworkTheme = false; }
             Edited();
         });
         foreach (IslandGradient g in IslandGradients.All)
@@ -637,7 +803,7 @@ internal sealed class DynamicStudioView : Grid
                 if (_loading || !ok) return;
                 set(ColorMath.ToHex(c));
                 _s.GradientKey = IslandGradients.Custom;
-                _s.GradientChosenByUser = true;
+                { _s.GradientChosenByUser = true; _s.AutoArtworkTheme = false; }
                 Edited();
             };
             return box;
@@ -666,7 +832,7 @@ internal sealed class DynamicStudioView : Grid
                 _s.GradientKey = IslandGradients.Custom;
             }
 
-            _s.GradientChosenByUser = true;
+            { _s.GradientChosenByUser = true; _s.AutoArtworkTheme = false; }
         }, v => (int)v + "°");
         _border = Check("Subtle border", v => _s.ShowBorder = v);
         root.Children.Add(_border);
@@ -794,6 +960,10 @@ internal sealed class DynamicStudioView : Grid
     /// <summary>A look setting changed: repaint the preview and the running desktop Island, and save shortly.</summary>
     private void Edited()
     {
+        bool wasLoading = _loading;
+        _loading = true;
+        _artTheme.IsChecked = _s.ArtworkThemeActive; // a gradient picked by hand turns the artwork theme off
+        _loading = wasLoading;
         _preview.Restyle();
         DesktopIslandController.Shared.Window?.Refresh();
         MarkSwatches();

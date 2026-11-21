@@ -70,6 +70,9 @@ internal sealed class IslandView : Border
     private readonly List<(ScaleTransform Scale, double Seconds)> _eqBars = new();
     private bool _eqOn;
     private LyricsPanel? _lyrics;
+    private ArtworkTheme? _theme;
+    private ResolvedIslandStyle? _style;
+    private LinearGradientBrush? _bg;
 
     public IslandView(IslandSettings settings, Func<MediaCommand, TimeSpan, Task> send, Action<string> choose)
     {
@@ -107,6 +110,12 @@ internal sealed class IslandView : Border
 
     /// <summary>Asks for the lyrics of a session. Set by the host; null means this Island has no lyrics source.</summary>
     public Func<MediaSessionInfo, LyricsState>? LyricsSource { get; set; }
+
+    /// <summary>Asks every lyrics source again for this track (the header's Retry button).</summary>
+    public Action<MediaSessionInfo>? LyricsRetry { get; set; }
+
+    /// <summary>The user picked one of the possible matches for this track.</summary>
+    public Action<MediaSessionInfo, LyricsPossible>? LyricsChoose { get; set; }
 
     /// <summary>The corner handle that resizes the whole Island (expanded view). Null when the view has none.</summary>
     public Border? ResizeGrip { get; private set; }
@@ -198,14 +207,16 @@ internal sealed class IslandView : Border
     {
         SetEqualizer(false); // stop the old bars' animations before they are replaced
         IslandPreset preset = IslandPresets.Find(_settings.Preset);
-        ResolvedIslandStyle style = IslandStyleResolver.Resolve(_settings);
+        ResolvedIslandStyle style = IslandStyleResolver.Resolve(_settings, _theme);
+        _style = style;
         bool light = style.Fg == Color.FromRgb(0x10, 0x12, 0x16);
         _fg = new SolidColorBrush(style.Fg);
         _fgDim = new SolidColorBrush(style.FgDim);
         _onFg = light ? Colors.White : Color.FromRgb(0x10, 0x12, 0x16); // the glyph on the bright Play button
 
         (Point p0, Point p1) = IslandStyleResolver.Points(style.Angle);
-        Background = new LinearGradientBrush(Color.FromArgb(style.Alpha, style.Start.R, style.Start.G, style.Start.B), Color.FromArgb(style.Alpha, style.End.R, style.End.G, style.End.B), 0) { StartPoint = p0, EndPoint = p1 };
+        _bg = new LinearGradientBrush(Color.FromArgb(style.Alpha, style.Start.R, style.Start.G, style.Start.B), Color.FromArgb(style.Alpha, style.End.R, style.End.G, style.End.B), 0) { StartPoint = p0, EndPoint = p1 };
+        Background = _bg;
         BorderBrush = new SolidColorBrush(style.BorderColor);
         BorderThickness = style.Border ? new Thickness(1) : new Thickness(0);
         bool pill = !_expanded && preset.Layout == IslandPreset.Pill;
@@ -424,7 +435,23 @@ internal sealed class IslandView : Border
 
         if (_settings.ShowLyrics)
         {
-            _lyrics = new LyricsPanel(_fg, _fgDim) { Margin = new Thickness(0, 10, 0, 0) };
+            _lyrics = new LyricsPanel(_fg, _fgDim) { Margin = new Thickness(0, 10, 0, 0), Script = _settings.ScriptMode };
+            _lyrics.ScriptChosen += m =>
+            {
+                Interacted?.Invoke();
+                _settings.LyricsDisplay = IslandSettings.ScriptKey(m);
+                SettingsEdited?.Invoke(); // saved by the host; the panel has already redrawn itself, nothing is fetched again
+            };
+            _lyrics.RetryRequested += () =>
+            {
+                Interacted?.Invoke();
+                if (_session is { } now) LyricsRetry?.Invoke(now);
+            };
+            _lyrics.PossibleChosen += pick =>
+            {
+                Interacted?.Invoke();
+                if (_session is { } now) LyricsChoose?.Invoke(now, pick);
+            };
             root.Children.Add(_lyrics);
         }
 
@@ -506,6 +533,9 @@ internal sealed class IslandView : Border
     public void Update(IReadOnlyList<MediaSessionInfo> sessions, MediaSessionInfo? selected, DateTime utcNow, bool sample, string? note = null)
     {
         bool idsChanged = !_sessions.Select(s => s.Id).SequenceEqual(sessions.Select(s => s.Id));
+        // The Island's colours follow the artwork of the track playing (when the Automatic Artwork Theme is on and the track has artwork).
+        ArtworkTheme? theme = _settings.ArtworkThemeActive && !sample ? ArtworkThemes.For(selected?.Art) : null;
+        if (!SameTheme(theme, _theme)) SetTheme(theme);
         _sessions = sessions;
         _session = selected;
         _sample = sample;
@@ -571,6 +601,60 @@ internal sealed class IslandView : Border
         else if (_sample) _lyrics.ShowMessage("Sample track - lyrics are looked up for real songs");
         else if (LyricsSource is null) _lyrics.ShowMessage("Lyrics are not available here");
         else _lyrics.Show(LyricsSource(s), LyricsService.KeyFor(s), s.PositionNow(utcNow));
+    }
+
+    private static bool SameTheme(ArtworkTheme? a, ArtworkTheme? b) =>
+        ReferenceEquals(a, b) || (a is not null && b is not null && a.Start == b.Start && a.End == b.End && a.Angle == b.Angle);
+
+    /// <summary>The theme that is applied now (null = the saved gradient). For tests and the Studio.</summary>
+    internal ArtworkTheme? Theme => _theme;
+
+    internal ResolvedIslandStyle? AppliedStyle => _style;
+
+    /// <summary>
+    /// Switches to the colours of a new track. The gradient, the scrim and the dim text colour fade over about 0.6 s. Only when the text colour itself has to
+    /// flip (light on dark, or the other way) is the Island rebuilt, because every glyph carries that brush.
+    /// </summary>
+    private void SetTheme(ArtworkTheme? theme)
+    {
+        _theme = theme;
+        if (_style is null || _bg is null)
+        {
+            Rebuild();
+            return;
+        }
+
+        ResolvedIslandStyle next = IslandStyleResolver.Resolve(_settings, theme);
+        if (next.Fg != _style.Fg)
+        {
+            Rebuild();
+            return;
+        }
+
+        (Point p0, Point p1) = IslandStyleResolver.Points(next.Angle);
+        _bg.StartPoint = p0;
+        _bg.EndPoint = p1;
+        Fade(_bg.GradientStops[0], GradientStop.ColorProperty, Color.FromArgb(next.Alpha, next.Start.R, next.Start.G, next.Start.B));
+        Fade(_bg.GradientStops[1], GradientStop.ColorProperty, Color.FromArgb(next.Alpha, next.End.R, next.End.G, next.End.B));
+        if (_scrim.Background is SolidColorBrush scrimBrush)
+        {
+            Fade(scrimBrush, SolidColorBrush.ColorProperty, Color.FromArgb((byte)Math.Round(255 * next.ScrimAlpha), next.Scrim.R, next.Scrim.G, next.Scrim.B));
+        }
+
+        Fade(_fgDim, SolidColorBrush.ColorProperty, next.FgDim);
+        _style = next;
+    }
+
+    private static void Fade(Animatable target, DependencyProperty property, Color to)
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            target.BeginAnimation(property, null);
+            target.SetValue(property, to);
+            return;
+        }
+
+        target.BeginAnimation(property, new ColorAnimation(to, TimeSpan.FromMilliseconds(650)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
     }
 
     private static void Apply(Button b, bool enabled, string whyOff)

@@ -105,6 +105,8 @@ internal sealed class IslandWindow : Window
         _view.Interacted += Touch;
         _view.HideRequested += () => _hiddenByUser = true;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
+        _view.LyricsRetry = s => LyricsService.Shared.Retry(s);
+        _view.LyricsChoose = (s, pick) => LyricsService.Shared.Choose(s, pick);
         _view.SettingsEdited += () => IslandStore.Save(_settings);
         _view.ExpandedChanged += _ => Dispatcher.BeginInvoke(new Action(Reposition));
         Content = _view;

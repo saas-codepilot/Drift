@@ -85,13 +85,20 @@ internal static class IslandStyleResolver
 {
     private static readonly Color Light = Color.FromRgb(0xFF, 0xFF, 0xFF), Dark = Color.FromRgb(0x10, 0x12, 0x16);
 
-    public static ResolvedIslandStyle Resolve(IslandSettings s)
+    /// <summary>Resolves the look. When <paramref name="art"/> is given and the Automatic Artwork Theme is on, its colours replace the saved gradient (the text colour and scrim still come from the same contrast rules).</summary>
+    public static ResolvedIslandStyle Resolve(IslandSettings s, ArtworkTheme? art = null)
     {
         IslandPreset preset = IslandPresets.Find(s.Preset);
         Color start, end;
         double angle;
         IslandGradient? g = IslandGradients.Find(s.GradientKey);
-        if (string.Equals(s.GradientKey, IslandGradients.Custom, StringComparison.OrdinalIgnoreCase))
+        if (art is not null && s.ArtworkThemeActive)
+        {
+            start = art.Start;
+            end = art.End;
+            angle = art.Angle;
+        }
+        else if (string.Equals(s.GradientKey, IslandGradients.Custom, StringComparison.OrdinalIgnoreCase))
         {
             ColorMath.TryParse(s.GradientStart, out start);
             ColorMath.TryParse(s.GradientEnd, out end);

@@ -81,6 +81,16 @@ internal sealed class IslandSettings
     /// <summary>True once the user picked a gradient or a saved style themselves; then choosing a layout preset no longer replaces it.</summary>
     public bool GradientChosenByUser { get; set; }
 
+    /// <summary>
+    /// Automatic Artwork Theme: the Island's gradient is made from the artwork of the track playing (see <see cref="ArtworkPalette"/>). Null in an older settings
+    /// file means "on, unless the user had picked a gradient themselves". Picking a gradient or colours by hand switches it off (the manual choice wins);
+    /// the Studio switch turns it on again. When a track has no artwork the saved gradient is used.
+    /// </summary>
+    public bool? AutoArtworkTheme { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ArtworkThemeActive => AutoArtworkTheme ?? !GradientChosenByUser;
+
     public List<IslandCustomStyle> SavedStyles { get; set; } = new();
 
     // ---- operating modes: Enabled above is Screensaver Mode ----
@@ -97,6 +107,22 @@ internal sealed class IslandSettings
 
     /// <summary>Show lyrics in the expanded Island. Only then does the Island ask a lyrics service (with the track's title, artist, album and length).</summary>
     public bool ShowLyrics { get; set; } = true;
+
+    /// <summary>Lyrics sources. LRCLIB is free and needs no key; Musixmatch (official API) is tried only when switched on AND the user saved their own key (stored encrypted, never in this file).</summary>
+    public bool LyricsLrclib { get; set; } = true;
+
+    public bool LyricsMusixmatch { get; set; }
+
+    /// <summary>Optional address of another LRCLIB-compatible server (https, or http on this computer).</summary>
+    public string LyricsCustomServer { get; set; } = "";
+
+    /// <summary>How lyrics are shown: "original", "urdu" (Urdu script) or "roman". Changing it never fetches anything again.</summary>
+    public string LyricsDisplay { get; set; } = "original";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public LyricsScript ScriptMode => LyricsDisplay switch { "urdu" => LyricsScript.Urdu, "roman" => LyricsScript.Roman, _ => LyricsScript.Original };
+
+    public static string ScriptKey(LyricsScript m) => m switch { LyricsScript.Urdu => "urdu", LyricsScript.Roman => "roman", _ => "original" };
 
     /// <summary>The global show / hide shortcut, saved as text such as "Ctrl+Alt+Space".</summary>
     public string ToggleShortcut { get; set; } = ShortcutSpec.DefaultText;
@@ -125,6 +151,8 @@ internal sealed class IslandSettings
         DesktopY = Clamp(DesktopY, 0, 1, 0.05);
         ShortcutSpec? shortcut = ShortcutSpec.Parse(ToggleShortcut);
         ToggleShortcut = shortcut is not null && shortcut.Validate() is null ? shortcut.ToString() : ShortcutSpec.DefaultText;
+        LyricsDisplay = LyricsDisplay is "urdu" or "roman" ? LyricsDisplay : "original";
+        LyricsCustomServer = (LyricsCustomServer ?? "").Trim();
         GradientKey = (GradientKey ?? "").Trim();
         if (GradientKey.Length > 0 && IslandGradients.Find(GradientKey) is null) GradientKey = IslandGradients.Custom;
         GradientStart = ColorMath.Normalize(GradientStart, "#4F7CFF");
@@ -144,7 +172,11 @@ internal sealed class IslandSettings
     /// <summary>Picks a built-in gradient; its colours are copied so editing them afterwards starts from there.</summary>
     public void ApplyGradient(IslandGradient g, bool byUser = false)
     {
-        if (byUser) GradientChosenByUser = true;
+        if (byUser)
+        {
+            GradientChosenByUser = true;
+            AutoArtworkTheme = false; // a gradient picked by hand overrides the artwork theme
+        }
         GradientKey = g.Key;
         GradientStart = g.Start;
         GradientEnd = g.End;
@@ -154,6 +186,7 @@ internal sealed class IslandSettings
     public void ApplyCustomStyle(IslandCustomStyle st)
     {
         GradientChosenByUser = true;
+        AutoArtworkTheme = false;
         GradientKey = IslandGradients.Custom;
         GradientStart = st.Start;
         GradientEnd = st.End;
@@ -211,6 +244,9 @@ internal static class IslandStore
     internal static string? FolderOverride { get; set; }
 
     private static string Folder => FolderOverride ?? SettingsStore.FolderPath;
+
+    /// <summary>Where AeroScape keeps the Island's own files (settings, saved lyrics, the protected API-key file). Tests redirect it with FolderOverride.</summary>
+    public static string DataFolder => Folder;
 
     public static string FilePath => Path.Combine(Folder, "dynamic-island.json");
 

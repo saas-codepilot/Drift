@@ -71,24 +71,33 @@ internal static class LrcParser
     }
 }
 
-/// <summary>What is being asked for: the track as the media app reports it.</summary>
-internal sealed record TrackQuery(string Title, string Artist, string Album, double DurationSeconds);
+/// <summary>What is being asked for: the track as the media app reports it. An empty artist means "unknown" (for example a label's channel name was reported).</summary>
+/// <summary>
+/// What is asked of a lyrics source. <see cref="Context"/> is the letters of the whole original title and channel, kept only so a result's artist can be
+/// confirmed against it ("Tum Hi Ho Full Video Song | Aashiqui 2 | Arijit Singh | T-Series" names Arijit Singh even though no single field does).
+/// </summary>
+internal sealed record TrackQuery(string Title, string Artist, string Album, double DurationSeconds, string Context = "");
 
 /// <summary>
-/// Compares track and artist names the way a careful person would: ignoring case, accents, punctuation, "(feat. x)", "(Official Video)" and similar.
-/// Lyrics are only ever shown for a result whose title AND artist match; nothing is shown on a title match alone.
+/// Compares track and artist names the way a careful person would: ignoring case, accents, punctuation, "(feat. x)", "(Official Video)", channel
+/// suffixes such as "| T-Series", and spelling differences between scripts and transliterations (Devanagari, Gurmukhi and Urdu names are compared by sound).
+/// Lyrics are only ever shown for a result that scores as the same song; nothing is shown on a title match alone.
 /// </summary>
 internal static class TrackNames
 {
     private static readonly Regex Brackets = new(@"[\(\[\{][^\)\]\}]*[\)\]\}]", RegexOptions.Compiled);
     private static readonly Regex Featuring = new(@"\b(feat|ft|featuring)\b\.?\s.*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Remaster = new(@"\s[-–—]\s(\d{4}\s)?(remaster(ed)?|mono|stereo|deluxe|single version|radio edit)\b.*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex NoiseTail = new(@"\s*[-–—|]?\s*\b(official\s+(music\s+)?(video|audio|lyric\s+video|visuali[sz]er)|lyric\s+video|lyrics?|visuali[sz]er|hd|4k)\b\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex NoiseTail = new(
+        @"\s*[-–—|:]?\s*\b(?:(?:official|lyrical|lyric|full|hd)\s+)*(?:music\s+video|video\s+song|audio\s+song|full\s+song|full\s+video|official\s+(?:music\s+)?(?:video|audio)|(?:official\s+)?lyric(?:al)?\s+video|lyrics?(?:\s+video)?|visuali[sz]er|youtube(?:\s+music)?|4k|hd|hq|official)\b\s*$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex ArtistNoise = new(@"(\s[-–—]\s*topic$|vevo$|\bofficial$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex NonLatin = new(@"[؀-ۿݐ-ݿऀ-ॿ਀-੿]", RegexOptions.Compiled);
     private static readonly char[] ArtistSeparators = { ',', '&', ';', '/', '+' };
 
     private static string Fold(string s)
     {
+        if (NonLatin.IsMatch(s)) return s.Normalize(NormalizationForm.FormC).ToLowerInvariant(); // marks are vowels there, not accents
         string d = (s ?? "").Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(d.Length);
         foreach (char c in d)
@@ -102,19 +111,53 @@ internal static class TrackNames
     private static string Letters(string s)
     {
         var sb = new StringBuilder(s.Length);
-        foreach (char c in s) sb.Append(char.IsLetterOrDigit(c) ? c : ' ');
+        foreach (char c in s)
+        {
+            UnicodeCategory cat = CharUnicodeInfo.GetUnicodeCategory(c);
+            bool keep = char.IsLetterOrDigit(c) || cat == UnicodeCategory.NonSpacingMark || cat == UnicodeCategory.SpacingCombiningMark;
+            sb.Append(keep ? c : ' ');
+        }
+
         return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+    }
+
+    private static string StripNoise(string t)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            string next = NoiseTail.Replace(t, "");
+            if (next == t) break;
+            t = next;
+        }
+
+        return t;
     }
 
     /// <summary>A comparison key for a title: "Song (feat. X) - Remastered 2011" and "song" give the same key.</summary>
     public static string TitleKey(string? title)
     {
         string t = Fold(title ?? "").Replace("&", " and ");
+        int bar = t.IndexOf('|');
+        if (bar > 0) t = t[..bar]; // "Song | T-Series": the part after the bar is the channel
         t = Brackets.Replace(t, " ");
         t = Remaster.Replace(t, "");
         t = Featuring.Replace(t, "");
-        t = NoiseTail.Replace(t, "");
+        t = StripNoise(t);
         return Letters(t);
+    }
+
+    /// <summary>The title as it would be searched for: bracketed labels, "feat." and video/audio suffixes removed, original letters and case kept.</summary>
+    public static string CleanTitle(string? title)
+    {
+        string t = title ?? "";
+        int bar = t.IndexOf('|');
+        if (bar > 0) t = t[..bar];
+        t = Brackets.Replace(t, " ");
+        t = Remaster.Replace(t, "");
+        t = Featuring.Replace(t, "");
+        t = Regex.Replace(t, @"[♪♫♬♩🎵🎶]", " ");
+        t = StripNoise(t.Trim());
+        return Regex.Replace(t, @"\s+", " ").Trim(' ', '-', '–', '—', '|', ':');
     }
 
     /// <summary>A comparison key for an artist name ("Artist - Topic" and "ArtistVEVO" become "artist").</summary>
@@ -123,6 +166,37 @@ internal static class TrackNames
         string a = Fold(artist ?? "").Replace("&", " and ");
         a = ArtistNoise.Replace(a, "");
         return Letters(a);
+    }
+
+    private static readonly (string From, string To)[] SoundRules =
+    {
+        ("sh", "s"), ("ch", "c"), ("kh", "k"), ("gh", "g"), ("th", "t"), ("dh", "d"), ("bh", "b"), ("ph", "p"), ("jh", "j"), ("h", ""),
+        ("ee", "i"), ("ii", "i"), ("oo", "u"), ("uu", "u"), ("aa", "a"), ("ai", "e"), ("ay", "e"), ("ey", "e"), ("au", "o"), ("aw", "o"), ("ow", "o"),
+        ("w", "v"), ("z", "j"), ("q", "k"), ("y", "i"), ("f", "p"), ("c", "k"), ("x", "ks"),
+    };
+
+    /// <summary>
+    /// A key for how a name sounds: names in Devanagari, Gurmukhi or Urdu script are first written in Roman letters, then spelling variants
+    /// (Pyar/Pyaar, Zindagi/Jindagi, Arijit/Arijeet, Tum Hi Ho / तुम ही हो) are folded together.
+    /// </summary>
+    public static string SoundKey(string? text)
+    {
+        string roman = Transliterator.ToRomanForMatching(text ?? "");
+        string t = TitleKey(roman).Replace(" ", "");
+        foreach ((string from, string to) in SoundRules) t = t.Replace(from, to, StringComparison.Ordinal);
+        return Regex.Replace(t, @"(.)\1+", "$1");
+    }
+
+    /// <summary>How alike two titles are, 0 to 1: the spelling, or the sound when the spelling differs because of script or transliteration.</summary>
+    public static double TitleSimilarity(string? a, string? b)
+    {
+        string ka = TitleKey(a), kb = TitleKey(b);
+        if (ka.Length == 0 || kb.Length == 0) return 0;
+        if (ka == kb) return 1;
+        double spelling = TextSimilarity.Ratio(ka, kb);
+        string sa = SoundKey(a), sb = SoundKey(b);
+        double sound = sa.Length > 1 && sb.Length > 1 ? TextSimilarity.Ratio(sa, sb) * 0.98 : 0;
+        return Math.Max(spelling, sound);
     }
 
     private static IEnumerable<string> ArtistNames(string? artist)
@@ -138,7 +212,7 @@ internal static class TrackNames
         if (whole.Length > 0) yield return whole;
     }
 
-    /// <summary>True when two artist fields name at least one artist in common.</summary>
+    /// <summary>True when two artist fields name at least one artist in common (spelling or sound).</summary>
     public static bool ArtistsMatch(string? a, string? b)
     {
         string[] left = ArtistNames(a).Distinct().ToArray();
@@ -154,6 +228,33 @@ internal static class TrackNames
             }
         }
 
+        foreach (string x in left)
+        {
+            string sx = SoundKey(x);
+            if (sx.Length < 4) continue;
+            foreach (string y in right)
+            {
+                string sy = SoundKey(y);
+                if (sy.Length >= 4 && TextSimilarity.Ratio(sx, sy) >= 0.9) return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The words of a title and channel as plain letters, for <see cref="ArtistInContext"/>.</summary>
+    public static string ContextOf(string? title, string? artist) => Letters(Fold(Transliterator.ToRomanForMatching((title ?? "") + " | " + (artist ?? ""))).Replace("&", " and "));
+
+    /// <summary>True when every word of one of the result's artist names appears, in order and as whole words, in the original title / channel text.</summary>
+    public static bool ArtistInContext(string? resultArtist, string context)
+    {
+        if (context.Length == 0) return false;
+        string haystack = " " + context + " ";
+        foreach (string name in ArtistNames(Transliterator.ToRomanForMatching(resultArtist ?? "")))
+        {
+            if (name.Length >= 4 && haystack.Contains(" " + name + " ", StringComparison.Ordinal)) return true;
+        }
+
         return false;
     }
 
@@ -161,9 +262,11 @@ internal static class TrackNames
     public static string TrackKey(string? title, string? artist, string? album) => TitleKey(title) + "|" + ArtistKey(artist) + "|" + TitleKey(album);
 
     /// <summary>
-    /// The title/artist pairs worth asking a lyrics source about. The first is exactly what the app reports. Browsers usually report a video title
-    /// like "Artist - Song (Official Video)" with the channel as the artist, so that title is also tried split at the dash, in both orders.
-    /// Every result still has to match the pair it was asked for.
+    /// The title/artist pairs worth asking a lyrics source about, best first. The first is exactly what the app reports (unless the artist is a label's
+    /// channel). Browsers usually report a video title like "Artist - Song (Official Video) | T-Series" with the channel as the artist, so that title is also
+    /// split at the dash and at bars, in both orders; names in other scripts also get a Roman-letter variant; and finally the cleaned title alone is tried
+    /// with the artist unknown, which a lyrics source answers only for a practically identical title of the same length.
+    /// Every result still has to score as the song it was asked for.
     /// </summary>
     public static IReadOnlyList<TrackQuery> Candidates(TrackQuery q)
     {
@@ -171,25 +274,68 @@ internal static class TrackNames
         string title = (q.Title ?? "").Trim();
         string artist = (q.Artist ?? "").Trim();
         if (title.Length == 0) return list;
-        if (artist.Length > 0) list.Add(q with { Title = title, Artist = artist });
+        q = q with { Context = ContextOf(title, artist) };
+        bool channel = ChannelNames.IsChannel(artist);
+        if (artist.Length > 0 && !channel) list.Add(q with { Title = title, Artist = artist });
 
-        Match dash = Regex.Match(title, @"\s[-–—]\s");
+        string head = title;
+        string[] parts = title.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 0 && title.Contains('|')) head = parts[0];
+
+        Match dash = Regex.Match(head, @"\s[-–—]\s");
         if (dash.Success)
         {
-            string left = title[..dash.Index].Trim();
-            string right = title[(dash.Index + dash.Length)..].Trim();
-            string cleanedRight = NoiseTail.Replace(Brackets.Replace(right, " "), "").Trim();
-            string cleanedLeft = NoiseTail.Replace(Brackets.Replace(left, " "), "").Trim();
-            if (left.Length > 0 && cleanedRight.Length > 0) AddUnique(list, q with { Title = cleanedRight, Artist = left, Album = "" });
+            string left = head[..dash.Index].Trim();
+            string right = head[(dash.Index + dash.Length)..].Trim();
+            string cleanedRight = CleanTitle(right);
+            string cleanedLeft = CleanTitle(left);
+            if (left.Length > 0 && cleanedRight.Length > 0) AddUnique(list, q with { Title = cleanedRight, Artist = CleanTitle(left), Album = "" });
             if (right.Length > 0 && cleanedLeft.Length > 0) AddUnique(list, q with { Title = cleanedLeft, Artist = cleanedRight, Album = "" });
         }
+        else if (parts.Length >= 2 && !ChannelNames.IsChannel(parts[1]))
+        {
+            AddUnique(list, q with { Title = CleanTitle(parts[0]), Artist = CleanTitle(parts[1]), Album = "" }); // "Song | Artist | Film"
+        }
 
-        return list.Take(3).ToList();
+        // The song part alone, artist unknown (the result's artist is then confirmed against the whole title, see MatchScorer):
+        // the first bar-separated part ("Song | Film | Singer | Label"), the part after the dash ("Artist - Song") and the part before it ("Song - Film").
+        var songParts = new List<string>();
+        if (dash.Success)
+        {
+            songParts.Add(CleanTitle(head[(dash.Index + dash.Length)..]));
+            songParts.Add(CleanTitle(head[..dash.Index]));
+        }
+        else
+        {
+            songParts.Add(CleanTitle(head));
+        }
+
+        if (parts.Length >= 2 && CleanTitle(parts[0]).Length > 0 && !parts[0].Contains(" Season ", StringComparison.OrdinalIgnoreCase)) songParts.Add(CleanTitle(parts[0]));
+        if (parts.Length >= 2 && !ChannelNames.IsChannel(parts[1])) songParts.Add(CleanTitle(parts[1]));
+        // The artist is dropped only when the player does not know it or reports a label's channel. A real artist stays in the question, so a different
+        // artist's song of the same name and length can never be taken for this one.
+        string keepArtist = artist.Length > 0 && !channel ? artist : "";
+        foreach (string song in songParts)
+        {
+            if (song.Length > 0) AddUnique(list, q with { Title = song, Artist = keepArtist, Album = q.Album });
+        }
+
+        foreach (TrackQuery c in list.ToList())
+        {
+            string romanTitle = Transliterator.ToRomanForMatching(c.Title);
+            string romanArtist = Transliterator.ToRomanForMatching(c.Artist);
+            if (romanTitle != c.Title || romanArtist != c.Artist) AddUnique(list, c with { Title = romanTitle, Artist = romanArtist });
+        }
+
+        // Keep the title-only attempt even when many variants exist.
+        List<TrackQuery> named = list.Where(x => x.Artist.Length > 0).Take(4).ToList();
+        named.AddRange(list.Where(x => x.Artist.Length == 0).Take(3));
+        return named;
     }
 
     private static void AddUnique(List<TrackQuery> list, TrackQuery q)
     {
-        if (q.Artist.Length == 0 || q.Title.Length == 0) return;
+        if (q.Title.Trim().Length == 0) return;
         if (list.Any(x => TitleKey(x.Title) == TitleKey(q.Title) && ArtistKey(x.Artist) == ArtistKey(q.Artist))) return;
         list.Add(q);
     }
@@ -197,21 +343,51 @@ internal static class TrackNames
 
 internal enum LyricsStatus { Idle, Loading, Found, NotFound, Instrumental, Error, Disabled }
 
+/// <summary>A near miss offered to the user to confirm. It carries its lyrics, which are never shown unless the user picks it.</summary>
+internal sealed record LyricsPossible(string Title, string Artist, string Source, int Confidence, LyricsLookup Lookup);
+
 /// <summary>What the Island may show for one track. <see cref="Key"/> says which track it belongs to; it is never shown for another one.</summary>
-internal sealed record LyricsState(LyricsStatus Status, string Key, IReadOnlyList<LyricLine> Synced, string Plain, string Message)
+internal sealed record LyricsState(
+    LyricsStatus Status,
+    string Key,
+    IReadOnlyList<LyricLine> Synced,
+    string Plain,
+    string Message,
+    string Source = "",
+    int Confidence = 0,
+    IReadOnlyList<LyricsPossible>? Possible = null,
+    string Copyright = "")
 {
     public static readonly LyricsState None = new(LyricsStatus.Idle, "", Array.Empty<LyricLine>(), "", "");
     public bool HasSynced => Synced.Count > 0;
     public bool HasText => HasSynced || Plain.Length > 0;
+    public IReadOnlyList<LyricsPossible> Candidates => Possible ?? Array.Empty<LyricsPossible>();
 
     public static LyricsState Of(LyricsStatus status, string key, string message = "") => new(status, key, Array.Empty<LyricLine>(), "", message);
 }
 
-/// <summary>The outcome of asking one source. <see cref="SyncTrusted"/> is true only when the recording's length matches the playing track's, so the timestamps can be followed.</summary>
-internal sealed record LyricsLookup(LyricsStatus Status, string Plain, IReadOnlyList<LyricLine> Synced, bool SyncTrusted, string Message, TimeSpan RetryAfter)
+/// <summary>
+/// The outcome of asking one source (or the whole chain). <see cref="SyncTrusted"/> is true only when the recording's length matches the playing track's,
+/// so the timestamps can be followed. <see cref="Persist"/> says whether the text may be kept on disk (not for sources whose terms forbid it).
+/// </summary>
+internal sealed record LyricsLookup(
+    LyricsStatus Status,
+    string Plain,
+    IReadOnlyList<LyricLine> Synced,
+    bool SyncTrusted,
+    string Message,
+    TimeSpan RetryAfter,
+    string Source = "",
+    int Confidence = 0,
+    IReadOnlyList<LyricsPossible>? Possible = null,
+    string Copyright = "",
+    bool Persist = true)
 {
-    public static LyricsLookup NotFound(string message = "") => new(LyricsStatus.NotFound, "", Array.Empty<LyricLine>(), false, message, TimeSpan.Zero);
+    public static LyricsLookup NotFound(string message = "", IReadOnlyList<LyricsPossible>? possible = null) =>
+        new(LyricsStatus.NotFound, "", Array.Empty<LyricLine>(), false, message, TimeSpan.Zero, "", 0, possible);
+
     public static LyricsLookup Error(string message, TimeSpan retryAfter) => new(LyricsStatus.Error, "", Array.Empty<LyricLine>(), false, message, retryAfter);
+
     public static LyricsLookup Instrumental() => new(LyricsStatus.Instrumental, "", Array.Empty<LyricLine>(), false, "", TimeSpan.Zero);
 }
 
@@ -219,23 +395,35 @@ internal interface ILyricsProvider
 {
     string Name { get; }
 
+    /// <summary>False when the source needs something that is not set up (an API key), so it is skipped without being reported as a failure.</summary>
+    bool IsConfigured => true;
+
     Task<LyricsLookup> FindAsync(TrackQuery query, CancellationToken cancel);
 }
 
 /// <summary>
-/// LRCLIB (lrclib.net): a free, open lyrics database with a public API. It needs no key; its documentation asks every client to identify itself
-/// with a User-Agent and to honour Retry-After, which this does. It offers timestamped ("synced") and plain lyrics.
-/// Lyrics are held in memory only for the tracks being played; nothing is written to disk.
+/// LRCLIB (lrclib.net, or any server that speaks its API): a free, open lyrics database with a public API. It needs no key; its documentation asks every
+/// client to identify itself with a User-Agent and to honour Retry-After, which this does. It offers timestamped ("synced") and plain lyrics.
+/// Per song it tries an exact lookup, a title+artist search and a free-text search, for each reading of the title (see <see cref="TrackNames.Candidates"/>),
+/// and scores every record with <see cref="MatchScorer"/>.
 /// </summary>
 internal sealed class LrclibProvider : ILyricsProvider
 {
     public const string BaseUrl = "https://lrclib.net";
+    private const int MaxRequests = 10;
 
     private readonly HttpClient _http;
+    private readonly string _baseUrl;
+    private readonly string _name;
 
-    public LrclibProvider(HttpClient http) => _http = http;
+    public LrclibProvider(HttpClient http, string baseUrl = BaseUrl, string name = "LRCLIB")
+    {
+        _http = http;
+        _baseUrl = baseUrl.TrimEnd('/');
+        _name = name;
+    }
 
-    public string Name => "LRCLIB";
+    public string Name => _name;
 
     public static string UserAgent =>
         "AeroScape/" + (typeof(LrclibProvider).Assembly.GetName().Version?.ToString(3) ?? "1.0.0") + " (https://github.com/saas-codepilot/MacAerialScreenSaver)";
@@ -247,32 +435,44 @@ internal sealed class LrclibProvider : ILyricsProvider
         return client;
     }
 
-    private sealed record Record(string Title, string Artist, double Duration, bool Instrumental, string Plain, string Synced);
+    private sealed record Record(string Title, string Artist, string Album, double Duration, bool Instrumental, string Plain, string Synced)
+    {
+        public bool HasLyrics => Plain.Trim().Length > 0 || LrcParser.Parse(Synced).Count > 0;
+    }
 
     public async Task<LyricsLookup> FindAsync(TrackQuery query, CancellationToken cancel)
     {
         try
         {
             IReadOnlyList<TrackQuery> candidates = TrackNames.Candidates(query);
-            if (candidates.Count == 0) return LyricsLookup.NotFound("Needs both a title and an artist");
+            if (candidates.Count == 0) return LyricsLookup.NotFound("Needs a song title");
+            var possibles = new List<LyricsPossible>();
             bool sawInstrumental = false;
+            int requests = 0;
             foreach (TrackQuery cand in candidates)
             {
-                if (query.DurationSeconds > 0)
+                bool artistKnown = cand.Artist.Length > 0;
+                var urls = new List<(string Url, bool Single)>();
+                if (artistKnown && query.DurationSeconds > 0)
                 {
-                    string url = BaseUrl + "/api/get?track_name=" + Uri.EscapeDataString(cand.Title) + "&artist_name=" + Uri.EscapeDataString(cand.Artist)
+                    urls.Add((_baseUrl + "/api/get?track_name=" + Uri.EscapeDataString(cand.Title) + "&artist_name=" + Uri.EscapeDataString(cand.Artist)
                         + (cand.Album.Length > 0 ? "&album_name=" + Uri.EscapeDataString(cand.Album) : "")
-                        + "&duration=" + Math.Clamp((int)Math.Round(query.DurationSeconds), 1, 3600).ToString(CultureInfo.InvariantCulture);
+                        + "&duration=" + Math.Clamp((int)Math.Round(query.DurationSeconds), 1, 3600).ToString(CultureInfo.InvariantCulture), true));
+                }
+
+                if (artistKnown) urls.Add((_baseUrl + "/api/search?track_name=" + Uri.EscapeDataString(cand.Title) + "&artist_name=" + Uri.EscapeDataString(cand.Artist), false));
+                urls.Add((_baseUrl + "/api/search?q=" + Uri.EscapeDataString((cand.Title + " " + cand.Artist).Trim()), false));
+
+                foreach ((string url, bool single) in urls)
+                {
+                    if (++requests > MaxRequests) break;
                     (HttpStatusCode code, string body, TimeSpan retry) = await GetAsync(url, cancel).ConfigureAwait(false);
                     if (code == HttpStatusCode.OK)
                     {
-                        Record? r = ParseRecord(body);
-                        if (r is not null && Matches(r, cand))
-                        {
-                            LyricsLookup? one = Build(r, query);
-                            if (one is not null) return one;
-                            sawInstrumental |= r.Instrumental;
-                        }
+                        List<Record> records = single ? SingleList(body) : ParseList(body);
+                        (LyricsLookup? found, bool instrumental) = Evaluate(records, cand, query, possibles);
+                        if (found is not null) return found;
+                        sawInstrumental |= instrumental;
                     }
                     else if (code != HttpStatusCode.NotFound)
                     {
@@ -280,21 +480,11 @@ internal sealed class LrclibProvider : ILyricsProvider
                     }
                 }
 
-                string search = BaseUrl + "/api/search?track_name=" + Uri.EscapeDataString(cand.Title) + "&artist_name=" + Uri.EscapeDataString(cand.Artist);
-                (HttpStatusCode scode, string sbody, TimeSpan sretry) = await GetAsync(search, cancel).ConfigureAwait(false);
-                if (scode == HttpStatusCode.OK)
-                {
-                    LyricsLookup? best = PickBest(ParseList(sbody), cand, query, out bool instrumental);
-                    if (best is not null) return best;
-                    sawInstrumental |= instrumental;
-                }
-                else if (scode != HttpStatusCode.NotFound)
-                {
-                    return FailureFor(scode, sretry);
-                }
+                if (requests > MaxRequests) break;
             }
 
-            return sawInstrumental ? LyricsLookup.Instrumental() : LyricsLookup.NotFound();
+            if (sawInstrumental) return LyricsLookup.Instrumental();
+            return LyricsLookup.NotFound("", TopPossible(possibles));
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -305,6 +495,10 @@ internal sealed class LrclibProvider : ILyricsProvider
             return LyricsLookup.Error("Lyrics service not reachable", TimeSpan.FromSeconds(60));
         }
     }
+
+    internal static IReadOnlyList<LyricsPossible> TopPossible(List<LyricsPossible> list) =>
+        list.GroupBy(p => TrackNames.TitleKey(p.Title) + "|" + TrackNames.ArtistKey(p.Artist)).Select(g => g.OrderByDescending(p => p.Confidence).First())
+            .OrderByDescending(p => p.Confidence).Take(4).ToList();
 
     private static LyricsLookup FailureFor(HttpStatusCode code, TimeSpan retry) =>
         code == (HttpStatusCode)429
@@ -320,10 +514,11 @@ internal sealed class LrclibProvider : ILyricsProvider
         return (response.StatusCode, body, retry);
     }
 
-    private static Record? ParseRecord(string json)
+    private static List<Record> SingleList(string json)
     {
         using JsonDocument doc = JsonDocument.Parse(json);
-        return ToRecord(doc.RootElement);
+        Record? r = ToRecord(doc.RootElement);
+        return r is null ? new List<Record>() : new List<Record> { r };
     }
 
     private static List<Record> ParseList(string json)
@@ -346,16 +541,37 @@ internal sealed class LrclibProvider : ILyricsProvider
         string Str(string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         double duration = e.TryGetProperty("duration", out JsonElement d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0;
         bool instrumental = e.TryGetProperty("instrumental", out JsonElement i) && i.ValueKind == JsonValueKind.True;
-        return new Record(Str("trackName"), Str("artistName"), duration, instrumental, Str("plainLyrics"), Str("syncedLyrics"));
+        return new Record(Str("trackName"), Str("artistName"), Str("albumName"), duration, instrumental, Str("plainLyrics"), Str("syncedLyrics"));
     }
 
-    private static bool Matches(Record r, TrackQuery asked)
+    /// <summary>Scores the records against what was asked. Returns the best accepted one (or notes instrumental), and collects near misses.</summary>
+    private (LyricsLookup? Found, bool Instrumental) Evaluate(List<Record> records, TrackQuery cand, TrackQuery playing, List<LyricsPossible> possibles)
     {
-        string wanted = TrackNames.TitleKey(asked.Title);
-        return wanted.Length > 0 && wanted == TrackNames.TitleKey(r.Title) && TrackNames.ArtistsMatch(r.Artist, asked.Artist);
+        bool instrumental = false;
+        var accepted = new List<(Record R, MatchScore M, double Gap)>();
+        foreach (Record r in records)
+        {
+            MatchScore m = MatchScorer.Score(cand, r.Title, r.Artist, r.Album, r.Duration);
+            double gap = playing.DurationSeconds > 0 && r.Duration > 0 ? Math.Abs(r.Duration - playing.DurationSeconds) : 9999;
+            if (m.Accepted)
+            {
+                if (r.Instrumental) { instrumental = true; continue; }
+                if (r.HasLyrics) accepted.Add((r, m, gap));
+            }
+            else if (m.Possible && !r.Instrumental && r.HasLyrics)
+            {
+                LyricsLookup? lookup = Build(r, playing, m.Score);
+                if (lookup is not null) possibles.Add(new LyricsPossible(r.Title, r.Artist, _name, m.Score, lookup));
+            }
+        }
+
+        if (accepted.Count == 0) return (null, instrumental);
+        // Highest score first, then the recording closest in length (the same recording), then one that has timestamps.
+        (Record best, MatchScore bm, _) = accepted.OrderByDescending(x => x.M.Score).ThenBy(x => x.Gap).ThenByDescending(x => x.R.Synced.Length > 0).First();
+        return (Build(best, playing, bm.Score), instrumental);
     }
 
-    private static LyricsLookup? Build(Record r, TrackQuery playing)
+    private LyricsLookup? Build(Record r, TrackQuery playing, int score)
     {
         IReadOnlyList<LyricLine> synced = LrcParser.Parse(r.Synced);
         string plain = r.Plain.Trim();
@@ -363,55 +579,61 @@ internal sealed class LrclibProvider : ILyricsProvider
         if (plain.Length == 0) plain = string.Join("\n", synced.Select(l => l.Text));
         // The timestamps only fit a recording of the same length; otherwise the plain text is shown and nothing is followed.
         bool trusted = synced.Count > 0 && playing.DurationSeconds > 0 && r.Duration > 0 && Math.Abs(r.Duration - playing.DurationSeconds) <= 3;
-        return new LyricsLookup(LyricsStatus.Found, plain, trusted ? synced : Array.Empty<LyricLine>(), trusted, "", TimeSpan.Zero);
-    }
-
-    private static LyricsLookup? PickBest(List<Record> records, TrackQuery asked, TrackQuery playing, out bool instrumental)
-    {
-        instrumental = false;
-        var usable = new List<(Record R, double Gap)>();
-        foreach (Record r in records.Where(x => Matches(x, asked)))
-        {
-            if (r.Instrumental) { instrumental = true; continue; }
-            if (r.Plain.Trim().Length == 0 && LrcParser.Parse(r.Synced).Count == 0) continue;
-            double gap = playing.DurationSeconds > 0 && r.Duration > 0 ? Math.Abs(r.Duration - playing.DurationSeconds) : 9999;
-            usable.Add((r, gap));
-        }
-
-        if (usable.Count == 0) return null;
-        // Closest length first (the same recording), then one that has timestamps.
-        (Record best, _) = usable.OrderBy(x => x.Gap).ThenByDescending(x => x.R.Synced.Length > 0).First();
-        return Build(best, playing);
+        return new LyricsLookup(LyricsStatus.Found, plain, trusted ? synced : Array.Empty<LyricLine>(), trusted, "", TimeSpan.Zero, _name, score);
     }
 }
 
 /// <summary>
 /// Finds lyrics for the track being played and keeps the answer per track. It looks up only when asked (the expanded Island shows them),
-/// never twice for the same track, and throws away an answer that arrives after the track has changed.
+/// never twice for the same track (an answer is kept in memory, and sources whose terms allow it are also kept on disk), throws away an answer that arrives
+/// after the track has changed, and lets the user correct the song/artist, retry, or pick one of the possible matches.
 /// </summary>
 internal sealed class LyricsService
 {
     private readonly ILyricsProvider _provider;
+    private readonly LyricsOverrides? _overrides;
+    private readonly LyricsDiskCache? _disk;
     private readonly object _lock = new();
     private readonly Dictionary<string, LyricsState> _cache = new();
     private readonly Queue<string> _order = new();
     private LyricsState _state = LyricsState.None;
     private string _key = "";
+    private MediaSessionInfo? _track;
     private CancellationTokenSource? _cts;
     private DateTime _retryAtUtc;
 
     private const int CacheSize = 40;
 
-    public LyricsService(ILyricsProvider provider) => _provider = provider;
+    public LyricsService(ILyricsProvider provider, LyricsOverrides? overrides = null, LyricsDiskCache? disk = null)
+    {
+        _provider = provider;
+        _overrides = overrides;
+        _disk = disk;
+    }
 
-    public static LyricsService Shared { get; } = new(new LrclibProvider(LrclibProvider.CreateClient()));
+    public static LyricsService Shared { get; } = new(new ConfiguredLyricsProvider(), LyricsOverrides.Shared, LyricsDiskCache.Shared);
 
     /// <summary>Raised on a background thread when an answer arrives.</summary>
     public event Action? Changed;
 
+    /// <summary>The track the Island asked about last (for the Studio's "correct this song" box).</summary>
+    public MediaSessionInfo? CurrentTrack
+    {
+        get
+        {
+            lock (_lock) return _track;
+        }
+    }
+
     public static string KeyFor(MediaSessionInfo? s) => s is null ? "" : TrackNames.TrackKey(s.Title, s.Artist, s.Album);
 
     public static TrackQuery QueryFor(MediaSessionInfo s) => new(s.Title, s.Artist, s.Album, s.Duration.TotalSeconds);
+
+    private TrackQuery Effective(string key, MediaSessionInfo s)
+    {
+        TrackQuery q = QueryFor(s);
+        return _overrides?.Apply(key, q) ?? q;
+    }
 
     /// <summary>The state for this session's track. Starts a lookup the first time a track is seen. Never blocks.</summary>
     public LyricsState Request(MediaSessionInfo? s, bool enabled, DateTime utcNow)
@@ -421,12 +643,19 @@ internal sealed class LyricsService
         string key = KeyFor(s);
         lock (_lock)
         {
+            _track = s;
             if (key != _key)
             {
                 _cts?.Cancel();
                 _key = key;
+                LyricsState? disk = null;
                 if (_cache.TryGetValue(key, out LyricsState? cached)) _state = cached;
-                else if (TrackNames.Candidates(QueryFor(s)).Count == 0) _state = LyricsState.Of(LyricsStatus.NotFound, key, "Needs both a title and an artist");
+                else if ((disk = _disk?.TryGet(key)) is not null)
+                {
+                    _state = disk;
+                    Remember(key, disk);
+                }
+                else if (TrackNames.Candidates(Effective(key, s)).Count == 0) _state = LyricsState.Of(LyricsStatus.NotFound, key, "Needs a song title");
                 else Start(key, s);
             }
             else if (_state.Status == LyricsStatus.Error && utcNow >= _retryAtUtc)
@@ -438,21 +667,71 @@ internal sealed class LyricsService
         }
     }
 
+    /// <summary>Forgets what is known about this track and asks every source again.</summary>
+    public LyricsState Retry(MediaSessionInfo? s)
+    {
+        if (s is null || s.Title.Trim().Length == 0) return LyricsState.None;
+        string key = KeyFor(s);
+        lock (_lock)
+        {
+            _track = s;
+            _cts?.Cancel();
+            _cache.Remove(key);
+            _disk?.Remove(key);
+            _key = key;
+            Start(key, s);
+            return _state;
+        }
+    }
+
+    /// <summary>The user says which song this is. Remembered for this track, and the lookup is repeated with it.</summary>
+    public void SetOverride(MediaSessionInfo s, string title, string artist)
+    {
+        string key = KeyFor(s);
+        _overrides?.Set(key, title, artist);
+        Retry(s);
+    }
+
+    public void ClearOverride(MediaSessionInfo s)
+    {
+        _overrides?.Remove(KeyFor(s));
+        Retry(s);
+    }
+
+    /// <summary>The user confirms one of the possible matches for this track.</summary>
+    public void Choose(MediaSessionInfo s, LyricsPossible pick)
+    {
+        string key = KeyFor(s);
+        LyricsLookup l = pick.Lookup;
+        var state = new LyricsState(LyricsStatus.Found, key, l.Synced, l.Plain, "Chosen by you", pick.Source, pick.Confidence, null, l.Copyright);
+        lock (_lock)
+        {
+            _cts?.Cancel();
+            _key = key;
+            _state = state;
+            Remember(key, state);
+        }
+
+        Changed?.Invoke();
+    }
+
     private void Start(string key, MediaSessionInfo s)
     {
         _cts = new CancellationTokenSource();
         CancellationToken token = _cts.Token;
         _state = LyricsState.Of(LyricsStatus.Loading, key);
-        TrackQuery query = QueryFor(s);
+        TrackQuery query = Effective(key, s);
         _ = Task.Run(async () =>
         {
             LyricsState result;
             TimeSpan retry = TimeSpan.Zero;
+            bool persist = false;
             try
             {
                 LyricsLookup r = await _provider.FindAsync(query, token).ConfigureAwait(false);
                 retry = r.RetryAfter;
-                result = new LyricsState(r.Status, key, r.Synced, r.Plain, r.Message);
+                persist = r.Persist && r.Status == LyricsStatus.Found;
+                result = new LyricsState(r.Status, key, r.Synced, r.Plain, r.Message, r.Source, r.Confidence, r.Possible, r.Copyright);
             }
             catch (OperationCanceledException)
             {
@@ -473,6 +752,7 @@ internal sealed class LyricsService
                 else Remember(key, result);
             }
 
+            if (persist) _disk?.Put(key, result);
             Changed?.Invoke();
         });
     }
@@ -484,7 +764,7 @@ internal sealed class LyricsService
         while (_order.Count > CacheSize) _cache.Remove(_order.Dequeue());
     }
 
-    /// <summary>Forgets everything (used when the user turns lyrics off).</summary>
+    /// <summary>Forgets everything in memory (used when the user turns lyrics off).</summary>
     public void Reset()
     {
         lock (_lock)
