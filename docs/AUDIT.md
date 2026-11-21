@@ -246,3 +246,14 @@ Root causes found by reading the code:
 - **Grey Island, two causes.** (1) Settings from builds before the artwork theme treated "a gradient was ever chosen" as "theme off": a one-time settings migration (`Revision` 2) now turns it on; picking a gradient by hand afterwards still switches it off. (2) `IslandView.Update` stored the new session AFTER switching the theme, and a theme switch can rebuild the Island, whose rebuild calls `Update` with the stored (old) session: the nested call recomputed the old track's theme and overwrote the new one. The state is now stored first. Tests: `ArtworkThemeRuntimeTests`.
 - **Chips collapsing the Island.** The lyrics chips handled only the mouse release; the press bubbled to the Island, which started a drag, captured the mouse and treated the release as a background click. The press is now handled by the chip, and the window ignores presses on clickable things. Tests click the real chips (`LyricsChipClickTests`).
 - **Free lyrics.** LRCLIB remains the only working free source: native-script titles such as `GUZARISH (गुज़ारिश)` are now searched too. ChartLyrics (free, no key) was implemented and then REMOVED: its documented endpoint answers HTTP 404 from CI. lyrics.ovh was not added: it documents no terms. A local `.lrc`/`.txt` file can be imported per song (Import button when nothing is found, and in Dynamic Studio); it wins over online sources and survives restarts.
+
+## Lyrics repositories, not-found handling, collapsed lyric line
+
+**Repositories checked (READMEs read, nothing invented):**
+- `shani-go/shanigo-lyrics-corpus-public`: 34 public-domain / openly licensed texts (English, Spanish, Catalan, Japanese, Mandarin, Arabic) with per-song rights records. A language-tool test corpus; no Hindi, Urdu or Punjabi, no popular songs. Not imported.
+- `kennethyork/PubDomainOnly`: 1,347 US public-domain songs (1928 or earlier) plus 3,653 CC0 newly written, partly template-generated songs. Nothing a media player would be playing; not imported (it would only add noise and false matches).
+- LRCLIB itself stays the main free source. No openly licensed dataset found covers modern Hindi/Urdu/Punjabi songs; copyrighted lyrics are not copied from anywhere. Songs missing everywhere can be added with **Import .lrc**.
+
+**Not found / searching:** a whole search now stops after 30 s with a retryable "took too long" error (previously a stalled source could leave "Searching" up to MaxRequests x 8 s); a "not found" is no longer remembered for the session and is asked again after 10 minutes; Retry, Fix song and Import remain.
+
+**Collapsed Island:** with *Show the current lyric line instead of the title when collapsed* (default on), the synced line being sung (in the chosen script) replaces the title in the compact pill; the title returns when lyrics are off, not found, unsynced, in a gap, or for a sample. Same non-blocking service call as the expanded view.

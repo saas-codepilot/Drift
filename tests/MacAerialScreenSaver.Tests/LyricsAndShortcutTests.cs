@@ -743,11 +743,11 @@ public sealed class IslandRedesignTests
     }
 
     [Fact]
-    public void LyricsAreNeverAskedForInTheCompactPill()
+    public void LyricsAreNotAskedForInTheCompactPill_WhenTheCollapsedLineIsOff()
     {
         DynamicFixtures.Sta(() =>
         {
-            var s = new IslandSettings();
+            var s = new IslandSettings { LyricsInCompact = false };
             int asked = 0;
             var v = new IslandView(s, (_, _) => Task.CompletedTask, _ => { }) { LyricsSource = _ => { asked++; return LyricsState.None; } };
             MediaSessionInfo t = Track();

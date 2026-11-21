@@ -665,6 +665,7 @@ internal sealed class LyricsService
             {
                 _cts?.Cancel();
                 _key = key;
+                _retryAtUtc = default;
                 LyricsState? disk = null;
                 LyricsState? local = _local?.TryGet(key); // a file the user imported for this song wins over everything online
                 if (local is not null)
@@ -681,8 +682,9 @@ internal sealed class LyricsService
                 else if (TrackNames.Candidates(Effective(key, s)).Count == 0) _state = LyricsState.Of(LyricsStatus.NotFound, key, "Needs a song title");
                 else Start(key, s);
             }
-            else if (_state.Status == LyricsStatus.Error && utcNow >= _retryAtUtc)
+            else if (_state.Status is LyricsStatus.Error or LyricsStatus.NotFound && _retryAtUtc != default && utcNow >= _retryAtUtc)
             {
+                // A failure is asked again soon; "not found" is asked again after a while (sources add songs, and a search can miss for a passing reason).
                 Start(key, s);
             }
 
@@ -776,11 +778,16 @@ internal sealed class LyricsService
         Changed?.Invoke();
     }
 
+    /// <summary>Longest a whole search may take, and how long a "not found" is believed before the sources are asked again.</summary>
+    internal static TimeSpan SearchDeadline = TimeSpan.FromSeconds(30);
+    internal static TimeSpan NotFoundRetry = TimeSpan.FromMinutes(10);
+
     private void Start(string key, MediaSessionInfo s)
     {
         _cts = new CancellationTokenSource();
         CancellationToken token = _cts.Token;
         _state = LyricsState.Of(LyricsStatus.Loading, key);
+        _retryAtUtc = default;
         TrackQuery query = Effective(key, s);
         _ = Task.Run(async () =>
         {
@@ -789,7 +796,19 @@ internal sealed class LyricsService
             bool persist = false;
             try
             {
-                LyricsLookup r = await _provider.FindAsync(query, token).ConfigureAwait(false);
+                // "Searching" never lasts for ever: the whole search (every source) is given SearchDeadline, then it reports a retryable error.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(SearchDeadline);
+                LyricsLookup r;
+                try
+                {
+                    r = await _provider.FindAsync(query, deadline.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    r = LyricsLookup.Error("The lyrics search took too long", TimeSpan.FromSeconds(20));
+                }
+
                 retry = r.RetryAfter;
                 persist = r.Persist && r.Status == LyricsStatus.Found;
                 result = new LyricsState(r.Status, key, r.Synced, r.Plain, r.Message, r.Source, r.Confidence, r.Possible, r.Copyright);
@@ -810,6 +829,7 @@ internal sealed class LyricsService
                 if (token.IsCancellationRequested || key != _key) return; // the track changed meanwhile: this answer belongs to another track
                 _state = result;
                 if (result.Status == LyricsStatus.Error) _retryAtUtc = DateTime.UtcNow + (retry > TimeSpan.Zero ? retry : TimeSpan.FromSeconds(60));
+                else if (result.Status == LyricsStatus.NotFound) _retryAtUtc = DateTime.UtcNow + NotFoundRetry; // not remembered: asked again on a later visit
                 else Remember(key, result);
             }
 

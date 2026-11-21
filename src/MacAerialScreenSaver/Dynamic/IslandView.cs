@@ -553,7 +553,7 @@ internal sealed class IslandView : Border
         if (!SameTheme(theme, _theme)) SetTheme(theme);
         MediaSessionInfo? s = selected;
 
-        _title.Text = s is null ? "Nothing playing" : s.Display;
+        _title.Text = s is null ? "Nothing playing" : CompactLyricLine(s, utcNow, sample) ?? s.Display;
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;
         _source.Text = s is null ? "" : note is not null ? note : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
         if (s is not null && note is not null && !_expanded) _artist.Text = note; // the compact pill has no source line
@@ -604,6 +604,44 @@ internal sealed class IslandView : Border
         var brush = new SolidColorBrush(c);
         brush.Freeze();
         return brush;
+    }
+
+    private int _lineIndex = -2;
+    private LyricsState? _lineState;
+    private string _lineText = "";
+    private LyricsScript _lineScript;
+
+    /// <summary>
+    /// While the Island is collapsed, the line being sung (in the chosen script) replaces the song title. Null means "show the title": lyrics off, a sample,
+    /// nothing found yet, no synced timestamps, or a gap between lines. Asking the service is the same cheap, non-blocking call the expanded view makes.
+    /// </summary>
+    private string? CompactLyricLine(MediaSessionInfo s, DateTime utcNow, bool sample)
+    {
+        if (_expanded || sample || !_settings.ShowLyrics || !_settings.LyricsInCompact || LyricsSource is null) return null;
+        LyricsState state = LyricsSource(s);
+        if (state.Status != LyricsStatus.Found || !state.HasSynced || state.Key != LyricsService.KeyFor(s)) return null;
+        int index = LrcParser.IndexAt(state.Synced, s.PositionNow(utcNow));
+        if (index < 0) return null;
+        LyricsScript script = _settings.ScriptMode;
+        if (!ReferenceEquals(state, _lineState) || index != _lineIndex || script != _lineScript)
+        {
+            _lineState = state;
+            _lineIndex = index;
+            _lineScript = script;
+            string text = state.Synced[index].Text.Trim();
+            if (script != LyricsScript.Original && text.Length > 0)
+            {
+                TextScript from = ScriptDetector.Detect(string.Join("\n", state.Synced.Take(60).Select(l => l.Text)));
+                bool applies = script == LyricsScript.Urdu
+                    ? from is TextScript.Devanagari or TextScript.Gurmukhi or TextScript.RomanHindi
+                    : from is TextScript.Devanagari or TextScript.Gurmukhi or TextScript.Arabic;
+                if (applies) text = Transliterator.ConvertLine(text, from, script);
+            }
+
+            _lineText = text;
+        }
+
+        return _lineText.Length > 0 ? _lineText : null;
     }
 
     private void UpdateLyrics(MediaSessionInfo? s, DateTime utcNow)

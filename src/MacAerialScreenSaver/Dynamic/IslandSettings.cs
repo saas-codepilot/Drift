@@ -113,6 +113,9 @@ internal sealed class IslandSettings
     /// <summary>Show lyrics in the expanded Island. Only then does the Island ask a lyrics service (with the track's title, artist, album and length).</summary>
     public bool ShowLyrics { get; set; } = true;
 
+    /// <summary>When the Island is collapsed, the line being sung is shown in place of the song title (the title returns when there is no synced line).</summary>
+    public bool LyricsInCompact { get; set; } = true;
+
     /// <summary>Lyrics sources. LRCLIB is free and needs no key; Musixmatch (official API) is tried only when switched on AND the user saved their own key (stored encrypted, never in this file).</summary>
     public bool LyricsLrclib { get; set; } = true;
 

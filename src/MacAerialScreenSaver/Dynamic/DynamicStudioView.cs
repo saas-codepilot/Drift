@@ -41,7 +41,7 @@ internal sealed class DynamicStudioView : Grid
     private TextBlock _desktopNote = new();
     private readonly Dictionary<string, Border> _swatches = new();
     private Slider _angle = new(), _dx = new(), _dy = new();
-    private CheckBox _lyricsCheck = new(), _shortcutOn = new();
+    private CheckBox _lyricsCheck = new(), _compactLyricsCheck = new(), _shortcutOn = new();
     private Button _shortcutButton = new();
     private CheckBox _artTheme = new(), _lrclib = new(), _musix = new();
     private ComboBox _script = new();
@@ -145,6 +145,7 @@ internal sealed class DynamicStudioView : Grid
             mini.ApplyPreset(preset);
             mini.Scale = 0.72;
             mini.ShowLyrics = false;
+            mini.LyricsInCompact = false;
             mini.Opacity = 0.95;
             var view = new IslandView(mini, (_, _) => Task.CompletedTask, _ => { }) { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center };
             view.Update(new[] { IslandSample.Create(DateTime.UtcNow) }, IslandSample.Create(DateTime.UtcNow), DateTime.UtcNow, true);
@@ -440,6 +441,8 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(Section("Lyrics"));
         _lyricsCheck = Check("Show lyrics in the expanded Island", v => _s.ShowLyrics = v);
         root.Children.Add(_lyricsCheck);
+        _compactLyricsCheck = Check("Show the current lyric line instead of the title when collapsed", v => _s.LyricsInCompact = v);
+        root.Children.Add(_compactLyricsCheck);
 
         var scriptRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
         scriptRow.Children.Add(new TextBlock { Text = "Show lyrics as", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
@@ -721,6 +724,7 @@ internal sealed class DynamicStudioView : Grid
             _progress.IsChecked = _s.ShowProgress;
             _src.IsChecked = _s.ShowSource;
             _lyricsCheck.IsChecked = _s.ShowLyrics;
+            _compactLyricsCheck.IsChecked = _s.LyricsInCompact;
             _artTheme.IsChecked = _s.ArtworkThemeActive;
             _script.SelectedIndex = _s.ScriptMode == LyricsScript.Urdu ? 1 : _s.ScriptMode == LyricsScript.Roman ? 2 : 0;
             _lrclib.IsChecked = _s.LyricsLrclib;
