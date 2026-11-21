@@ -301,6 +301,13 @@ internal static class TrackNames
             AddUnique(list, q with { Title = CleanTitle(parts[0]), Artist = CleanTitle(parts[1]), Album = "" }); // "Song | Artist | Film"
         }
 
+        // A title such as "GUZARISH (गुज़ारिश) (Lyrical)" also names the song in its own script: some databases list it only that way.
+        foreach (Match native in Regex.Matches(title, @"[\(\[]([^\)\]]*[\u0900-\u097F\u0A00-\u0A7F\u0600-\u06FF][^\)\]]*)[\)\]]"))
+        {
+            string inside = native.Groups[1].Value.Trim();
+            if (inside.Length >= 2 && Regex.IsMatch(inside, @"^[\p{L}\p{M}\s]+$")) AddUnique(list, q with { Title = inside, Artist = artist.Length > 0 && !channel ? artist : "", Album = "" });
+        }
+
         // The song part alone, artist unknown (the result's artist is then confirmed against the whole title, see MatchScorer):
         // the first bar-separated part ("Song | Film | Singer | Label"), the part after the dash ("Artist - Song") and the part before it ("Song - Film").
         var songParts = new List<string>();
@@ -601,6 +608,7 @@ internal sealed class LyricsService
     private readonly ILyricsProvider _provider;
     private readonly LyricsOverrides? _overrides;
     private readonly LyricsDiskCache? _disk;
+    private readonly LocalLyricsStore? _local;
     private readonly object _lock = new();
     private readonly Dictionary<string, LyricsState> _cache = new();
     private readonly Queue<string> _order = new();
@@ -612,14 +620,15 @@ internal sealed class LyricsService
 
     private const int CacheSize = 40;
 
-    public LyricsService(ILyricsProvider provider, LyricsOverrides? overrides = null, LyricsDiskCache? disk = null)
+    public LyricsService(ILyricsProvider provider, LyricsOverrides? overrides = null, LyricsDiskCache? disk = null, LocalLyricsStore? local = null)
     {
+        _local = local;
         _provider = provider;
         _overrides = overrides;
         _disk = disk;
     }
 
-    public static LyricsService Shared { get; } = new(new ConfiguredLyricsProvider(), LyricsOverrides.Shared, LyricsDiskCache.Shared);
+    public static LyricsService Shared { get; } = new(new ConfiguredLyricsProvider(), LyricsOverrides.Shared, LyricsDiskCache.Shared, LocalLyricsStore.Shared);
 
     /// <summary>Raised on a background thread when an answer arrives.</summary>
     public event Action? Changed;
@@ -657,7 +666,13 @@ internal sealed class LyricsService
                 _cts?.Cancel();
                 _key = key;
                 LyricsState? disk = null;
-                if (_cache.TryGetValue(key, out LyricsState? cached)) _state = cached;
+                LyricsState? local = _local?.TryGet(key); // a file the user imported for this song wins over everything online
+                if (local is not null)
+                {
+                    _state = local;
+                    Remember(key, local);
+                }
+                else if (_cache.TryGetValue(key, out LyricsState? cached)) _state = cached;
                 else if ((disk = _disk?.TryGet(key)) is not null)
                 {
                     _state = disk;
@@ -684,12 +699,50 @@ internal sealed class LyricsService
         {
             _track = s;
             _cts?.Cancel();
+            if (_local?.TryGet(key) is { } kept)
+            {
+                _key = key;
+                _state = kept;
+                Remember(key, kept);
+                return _state;
+            }
+
             _cache.Remove(key);
             _disk?.Remove(key);
             _key = key;
             Start(key, s);
             return _state;
         }
+    }
+
+    /// <summary>The user picked a .lrc file for this track. On success its lyrics replace whatever was shown, and are used for this song from now on.</summary>
+    public bool ImportLocal(MediaSessionInfo s, string path, out string message)
+    {
+        message = "Local lyrics are not available";
+        if (_local is null) return false;
+        string key = KeyFor(s);
+        if (!_local.Import(key, path, out message)) return false;
+        LyricsState state = _local.TryGet(key)!;
+        lock (_lock)
+        {
+            _track = s;
+            _cts?.Cancel();
+            _key = key;
+            _state = state;
+            Remember(key, state);
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool HasLocal(MediaSessionInfo? s) => s is not null && _local?.Has(KeyFor(s)) == true;
+
+    /// <summary>Deletes the imported file for this track and searches the online sources again.</summary>
+    public void RemoveLocal(MediaSessionInfo s)
+    {
+        _local?.Remove(KeyFor(s));
+        Retry(s);
     }
 
     /// <summary>The user says which song this is. Remembered for this track, and the lookup is repeated with it.</summary>

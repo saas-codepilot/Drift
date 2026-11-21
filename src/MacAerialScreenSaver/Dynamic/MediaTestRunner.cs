@@ -94,6 +94,8 @@ internal static class MediaTestRunner
             report.AppendLine($"    title '{s.Title}', artist '{s.Artist}', state {s.Status}, position {MediaProgress.Format(s.Position)} of {(s.HasDuration ? MediaProgress.Format(s.Duration) : "unknown")}");
             report.AppendLine($"    controls: play {s.Caps.Play}, pause {s.Caps.Pause}, toggle {s.Caps.Toggle}, next {s.Caps.Next}, previous {s.Caps.Previous}, seek {s.Caps.Seek}");
             report.AppendLine($"    artwork: {(s.Art is null ? "none" : s.Art.Length + " bytes")}; app volume: {(s.Volume is null ? "no volume control found" : s.Volume.Value.ToString("0.00"))}");
+            ArtworkTheme? theme = ArtworkThemes.For(s.Art);
+            report.AppendLine("    artwork theme: " + (theme is null ? "none (no artwork, or it could not be read)" : $"start #{theme.Start.R:X2}{theme.Start.G:X2}{theme.Start.B:X2}, end #{theme.End.R:X2}{theme.End.G:X2}{theme.End.B:X2}{(theme.Neutral ? " (grey picture)" : "")}") + $"; automatic theme setting: {(IslandStore.Load().ArtworkThemeActive ? "on" : "off")}");
         }
     }
 }

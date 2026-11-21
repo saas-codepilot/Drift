@@ -106,6 +106,7 @@ internal sealed class IslandWindow : Window
         _view.HideRequested += () => _hiddenByUser = true;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
         _view.LyricsRetry = s => LyricsService.Shared.Retry(s);
+        _view.LyricsImport = s => LyricsImportDialog.Pick(s);
         _view.LyricsChoose = (s, pick) => LyricsService.Shared.Choose(s, pick);
         _view.SettingsEdited += () => IslandStore.Save(_settings);
         _view.ExpandedChanged += _ => Dispatcher.BeginInvoke(new Action(Reposition));
@@ -388,9 +389,23 @@ internal sealed class IslandWindow : Window
         _lastRectPx = new Rect(x, y, Math.Ceiling(w), Math.Ceiling(h));
     }
 
+    /// <summary>True when the press landed on something clickable (a button, or a hand-cursor chip): it must never start a drag or toggle the Island.</summary>
+    internal bool IsInteractive(DependencyObject? d)
+    {
+        while (d is not null && !ReferenceEquals(d, _view))
+        {
+            if (d is System.Windows.Controls.Primitives.ButtonBase) return true;
+            if (d is FrameworkElement f && ReferenceEquals(f.Cursor, Cursors.Hand)) return true;
+            d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+
+        return false;
+    }
+
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         Touch();
+        if (IsInteractive(e.OriginalSource as DependencyObject)) return;
         if (!GetCursorPos(out _dragStart)) return;
         _dragging = true;
         _moved = false;

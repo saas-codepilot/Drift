@@ -67,6 +67,26 @@ public sealed class LyricsLiveTests
         }
 
         report.AppendLine();
+        report.AppendLine("CHARTLYRICS ALONE (free, no key; plain lyrics only)");
+        var chartOnly = new ChartLyricsProvider(new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) });
+        int chartFound = 0;
+        foreach (Song song in Songs)
+        {
+            try
+            {
+                LyricsLookup r = await chartOnly.FindAsync(new TrackQuery(song.Title, song.Artist, song.Album, song.Seconds), cts.Token);
+                if (r.Status == LyricsStatus.Found) chartFound++;
+                int lines = string.IsNullOrWhiteSpace(r.Plain) ? 0 : r.Plain.Split('\n').Length;
+                report.AppendLine($"{song.Language} | {r.Status} | {r.Confidence} | {lines} | {Short(song.Title)} / {song.Artist}" + (r.Status == LyricsStatus.Error ? " | " + r.Message : ""));
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine($"{song.Language} | ERROR {ex.GetType().Name} | {Short(song.Title)}");
+            }
+        }
+
+        report.AppendLine($"ChartLyrics: {chartFound} of {Songs.Length} found");
+        report.AppendLine();
         foreach (var kv in found) report.AppendLine($"{kv.Key}: {kv.Value.Found} of {kv.Value.Total} found");
         string dir = Environment.GetEnvironmentVariable("MAS_LIVE_DIR") ?? Path.GetTempPath();
         Directory.CreateDirectory(dir);

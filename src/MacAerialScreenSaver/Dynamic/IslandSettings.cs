@@ -89,7 +89,12 @@ internal sealed class IslandSettings
     public bool? AutoArtworkTheme { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool ArtworkThemeActive => AutoArtworkTheme ?? !GradientChosenByUser;
+    public bool ArtworkThemeActive => AutoArtworkTheme ?? true;
+
+    /// <summary>Settings-file revision. Files written before revision 2 (the artwork theme was off for anyone who had once picked a gradient) are switched to the automatic theme once, when loaded.</summary>
+    public int Revision { get; set; }
+
+    internal const int CurrentRevision = 2;
 
     public List<IslandCustomStyle> SavedStyles { get; set; } = new();
 
@@ -110,6 +115,9 @@ internal sealed class IslandSettings
 
     /// <summary>Lyrics sources. LRCLIB is free and needs no key; Musixmatch (official API) is tried only when switched on AND the user saved their own key (stored encrypted, never in this file).</summary>
     public bool LyricsLrclib { get; set; } = true;
+
+    /// <summary>ChartLyrics: free, no key, plain lyrics only. On by default.</summary>
+    public bool LyricsChartLyrics { get; set; } = true;
 
     public bool LyricsMusixmatch { get; set; }
 
@@ -263,6 +271,12 @@ internal static class IslandStore
 
             IslandSettings? s = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(FilePath), JsonOptions);
             if (s is null) throw new JsonException("The file is empty.");
+            if (s.Revision < IslandSettings.CurrentRevision)
+            {
+                s.AutoArtworkTheme = true; // one-time: older builds left it off for users who had picked a gradient, so the artwork never showed
+                s.Revision = IslandSettings.CurrentRevision;
+            }
+
             s.Normalize();
             return s;
         }
@@ -287,6 +301,7 @@ internal static class IslandStore
         try
         {
             settings.Normalize();
+            settings.Revision = IslandSettings.CurrentRevision;
             Directory.CreateDirectory(Folder);
             string temp = FilePath + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(settings, JsonOptions));

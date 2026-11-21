@@ -50,7 +50,8 @@ internal sealed class LyricsPanel : Border
         _urdu = Chip("اردو رسم الخط", "Show the lyrics in Urdu script (transliteration: the same words, written in Urdu letters; not a translation)", () => Choose(LyricsScript.Urdu), rtl: true);
         _roman = Chip("Roman", "Show the lyrics in Roman (Latin) letters (transliteration, not a translation)", () => Choose(LyricsScript.Roman));
         _retry = Chip("", "Search again in every lyrics source", () => RetryRequested?.Invoke(), glyph: true);
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _original, _urdu, _roman, _retry } };
+        _import = Chip("Import .lrc", "Use a lyrics file (.lrc or .txt) from this computer for this song", () => ImportRequested?.Invoke());
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _original, _urdu, _roman, _import, _retry } };
         _header = new Grid { Height = HeaderHeight, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
         _header.Children.Add(_info);
         Grid.SetColumn(chips, 1);
@@ -88,6 +89,15 @@ internal sealed class LyricsPanel : Border
     public event Action<LyricsScript>? ScriptChosen;
 
     public event Action? RetryRequested;
+
+    /// <summary>The user asked to pick a local lyrics file for this song (shown when no online source has the lyrics).</summary>
+    public event Action? ImportRequested;
+
+    private readonly Border _import;
+
+    public bool ImportVisible => _import.Visibility == Visibility.Visible;
+
+    internal Border ImportChip => _import;
 
     /// <summary>The user confirmed one of the possible matches.</summary>
     public event Action<LyricsPossible>? PossibleChosen;
@@ -176,6 +186,9 @@ internal sealed class LyricsPanel : Border
         };
         chip.MouseEnter += (_, _) => { if (chip.Tag as string != "on") chip.Background = new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80)); };
         chip.MouseLeave += (_, _) => { if (chip.Tag as string != "on") chip.Background = Brushes.Transparent; };
+        // The press must be handled here: otherwise it bubbles to the Island, which starts a drag, captures the mouse (so this chip never sees the release)
+        // and treats the release as a click on the background, collapsing the Island.
+        chip.MouseLeftButtonDown += (_, e) => e.Handled = true;
         chip.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -206,7 +219,7 @@ internal sealed class LyricsPanel : Border
     {
         _info.Text = "";
         _info.ToolTip = null;
-        _original.Visibility = _urdu.Visibility = _roman.Visibility = _retry.Visibility = Visibility.Collapsed;
+        _original.Visibility = _urdu.Visibility = _roman.Visibility = _retry.Visibility = _import.Visibility = Visibility.Collapsed;
     }
 
     public void ShowMessage(string text)
@@ -270,6 +283,7 @@ internal sealed class LyricsPanel : Border
         HideHeader();
         _info.Text = info;
         _retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        _import.Visibility = retry && state.Status is LyricsStatus.NotFound or LyricsStatus.Error ? Visibility.Visible : Visibility.Collapsed;
         SetMode("message");
     }
 
@@ -294,6 +308,7 @@ internal sealed class LyricsPanel : Border
                 ToolTip = "Use these lyrics for this track",
                 Focusable = false,
             };
+            button.MouseLeftButtonDown += (_, e) => e.Handled = true;
             button.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
@@ -362,6 +377,7 @@ internal sealed class LyricsPanel : Border
         _urdu.Visibility = toUrdu ? Visibility.Visible : Visibility.Collapsed;
         _roman.Visibility = toRoman ? Visibility.Visible : Visibility.Collapsed;
         _retry.Visibility = Visibility.Visible;
+        _import.Visibility = Visibility.Collapsed;
         Mark(_original, effective == LyricsScript.Original);
         Mark(_urdu, effective == LyricsScript.Urdu);
         Mark(_roman, effective == LyricsScript.Roman);

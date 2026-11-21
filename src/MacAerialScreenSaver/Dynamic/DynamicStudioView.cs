@@ -43,7 +43,7 @@ internal sealed class DynamicStudioView : Grid
     private Slider _angle = new(), _dx = new(), _dy = new();
     private CheckBox _lyricsCheck = new(), _shortcutOn = new();
     private Button _shortcutButton = new();
-    private CheckBox _artTheme = new(), _lrclib = new(), _musix = new();
+    private CheckBox _artTheme = new(), _lrclib = new(), _musix = new(), _chart = new();
     private ComboBox _script = new();
     private PasswordBox _keyBox = new();
     private TextBlock _keyNote = new(), _fixNote = new(), _serverNote = new();
@@ -457,6 +457,8 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(Section("Lyrics sources (tried in this order)"));
         _lrclib = Check("LRCLIB (lrclib.net): free, open, no key; has synced lyrics", v => _s.LyricsLrclib = v);
         root.Children.Add(_lrclib);
+        _chart = Check("ChartLyrics (chartlyrics.com): free, no key, plain lyrics; free for non-commercial use", v => _s.LyricsChartLyrics = v);
+        root.Children.Add(_chart);
         _musix = Check("Musixmatch (official API): needs your own API key", v => _s.LyricsMusixmatch = v);
         root.Children.Add(_musix);
         var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 2, 0, 2) };
@@ -505,6 +507,8 @@ internal sealed class DynamicStudioView : Grid
         fixRow.Children.Add(SmallButton("Search with this", "Look for lyrics for this title and artist", ApplyFix));
         fixRow.Children.Add(SmallButton("Back to automatic", "Forget the correction for this track", ClearFix));
         fixRow.Children.Add(SmallButton("Search again", "Ask every source again", RetryNow));
+        fixRow.Children.Add(SmallButton("Import .lrc…", "Use a lyrics file (.lrc or .txt) from this computer for the song playing now", ImportLrc));
+        fixRow.Children.Add(SmallButton("Remove imported", "Forget the imported file for the song playing now and search online again", RemoveLrc));
         fixRow.Children.Add(SmallButton("Clear saved lyrics", "Delete the lyrics AeroScape saved on this computer", ClearCache));
         root.Children.Add(fixRow);
         _fixNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 4) };
@@ -567,6 +571,19 @@ internal sealed class DynamicStudioView : Grid
     {
         if (LyricsService.Shared.CurrentTrack is { } t) LyricsService.Shared.ClearOverride(t);
         _fixNote.Text = "Using the song as the player reports it.";
+    }
+
+    private void ImportLrc()
+    {
+        if (LyricsService.Shared.CurrentTrack is not { } t) { _fixNote.Text = "Play a song first, then import its lyrics file."; return; }
+        _fixNote.Text = LyricsImportDialog.Pick(t) ? "Imported: these lyrics are now used for this song." : "Nothing imported.";
+    }
+
+    private void RemoveLrc()
+    {
+        if (LyricsService.Shared.CurrentTrack is not { } t) return;
+        _fixNote.Text = LyricsService.Shared.HasLocal(t) ? "Imported lyrics removed; searching online again." : "No imported file for this song.";
+        if (LyricsService.Shared.HasLocal(t)) LyricsService.Shared.RemoveLocal(t);
     }
 
     private void RetryNow()
@@ -709,6 +726,7 @@ internal sealed class DynamicStudioView : Grid
             _artTheme.IsChecked = _s.ArtworkThemeActive;
             _script.SelectedIndex = _s.ScriptMode == LyricsScript.Urdu ? 1 : _s.ScriptMode == LyricsScript.Roman ? 2 : 0;
             _lrclib.IsChecked = _s.LyricsLrclib;
+            _chart.IsChecked = _s.LyricsChartLyrics;
             _musix.IsChecked = _s.LyricsMusixmatch;
             _customServer.Text = _s.LyricsCustomServer;
             _shortcutOn.IsChecked = _s.ToggleShortcutEnabled;

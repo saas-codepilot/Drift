@@ -114,6 +114,9 @@ internal sealed class IslandView : Border
     /// <summary>Asks every lyrics source again for this track (the header's Retry button).</summary>
     public Action<MediaSessionInfo>? LyricsRetry { get; set; }
 
+    /// <summary>Lets the user pick a local .lrc file for this track (the panel's Import button, shown when no source has the lyrics).</summary>
+    public Action<MediaSessionInfo>? LyricsImport { get; set; }
+
     /// <summary>The user picked one of the possible matches for this track.</summary>
     public Action<MediaSessionInfo, LyricsPossible>? LyricsChoose { get; set; }
 
@@ -446,6 +449,11 @@ internal sealed class IslandView : Border
             {
                 Interacted?.Invoke();
                 if (_session is { } now) LyricsRetry?.Invoke(now);
+            };
+            _lyrics.ImportRequested += () =>
+            {
+                Interacted?.Invoke();
+                if (_session is { } now) LyricsImport?.Invoke(now);
             };
             _lyrics.PossibleChosen += pick =>
             {
