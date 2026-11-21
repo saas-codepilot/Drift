@@ -543,12 +543,14 @@ internal sealed class IslandView : Border
     public void Update(IReadOnlyList<MediaSessionInfo> sessions, MediaSessionInfo? selected, DateTime utcNow, bool sample, string? note = null)
     {
         bool idsChanged = !_sessions.Select(s => s.Id).SequenceEqual(sessions.Select(s => s.Id));
-        // The Island's colours follow the artwork of the track playing (when the Automatic Artwork Theme is on and the track has artwork).
-        ArtworkTheme? theme = _settings.ArtworkThemeActive && !sample ? ArtworkThemes.For(selected?.Art) : null;
-        if (!SameTheme(theme, _theme)) SetTheme(theme);
+        // The new state is stored FIRST: switching the theme can rebuild the Island, and the rebuild calls Update again with the stored session. Storing it
+        // afterwards made that nested call read the previous track (or none), recompute its theme and overwrite the new one: the colours stayed grey or stale.
         _sessions = sessions;
         _session = selected;
         _sample = sample;
+        // The Island's colours follow the artwork of the track playing (when the Automatic Artwork Theme is on and the track has artwork).
+        ArtworkTheme? theme = _settings.ArtworkThemeActive && !sample ? ArtworkThemes.For(selected?.Art) : null;
+        if (!SameTheme(theme, _theme)) SetTheme(theme);
         MediaSessionInfo? s = selected;
 
         _title.Text = s is null ? "Nothing playing" : s.Display;

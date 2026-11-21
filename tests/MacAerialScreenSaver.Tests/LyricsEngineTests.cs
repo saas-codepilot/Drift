@@ -459,7 +459,7 @@ public sealed class ProviderFallbackTests
     [Fact]
     public void TheProviderList_FollowsTheSettings()
     {
-        var s = new IslandSettings { LyricsLrclib = true, LyricsMusixmatch = false, LyricsCustomServer = "" };
+        var s = new IslandSettings { LyricsLrclib = true, LyricsChartLyrics = false, LyricsMusixmatch = false, LyricsCustomServer = "" };
         Assert.Single(LyricsProviders.Build(s));
         s.LyricsMusixmatch = true;
         Assert.Equal(2, LyricsProviders.Build(s).Count);
@@ -871,10 +871,11 @@ public sealed class ArtworkPaletteTests
     }
 
     [Fact]
-    public void TheDefault_IsOn_UnlessTheUserHadChosenAGradient()
+    public void TheDefault_IsOn_EvenIfAGradientWasChosenBefore_UntilSwitchedOff()
     {
         Assert.True(new IslandSettings().ArtworkThemeActive);
-        Assert.False(new IslandSettings { GradientChosenByUser = true }.ArtworkThemeActive);
+        Assert.True(new IslandSettings { GradientChosenByUser = true }.ArtworkThemeActive);
+        Assert.False(new IslandSettings { AutoArtworkTheme = false }.ArtworkThemeActive);
         Assert.True(new IslandSettings { GradientChosenByUser = true, AutoArtworkTheme = true }.ArtworkThemeActive);
         var s = new IslandSettings();
         s.ApplyGradient(IslandGradients.Find("sunset")!, true);
