@@ -64,7 +64,7 @@ internal sealed class DynamicStudioView : Grid
         Margin = new Thickness(0);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 380 });
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
 
         Panel(0, BuildGallery());
         Panel(1, BuildStage());
@@ -295,7 +295,7 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(Title("Customise"));
 
         root.Children.Add(Section("Modes"));
-        _desktop = new CheckBox { Content = "Desktop Mode: float on the Windows desktop", Margin = new Thickness(0, 3, 0, 3) };
+        _desktop = new CheckBox { Content = new TextBlock { Text = "Desktop Mode: float on the Windows desktop", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 3, 0, 3) };
         _desktop.SetResourceReference(Control.ForegroundProperty, "Text");
         void DesktopChanged(object s, RoutedEventArgs e)
         {
@@ -309,7 +309,7 @@ internal sealed class DynamicStudioView : Grid
         _desktopNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
         _desktopNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         root.Children.Add(_desktopNote);
-        _startup = new CheckBox { Content = "Start AeroScape with Windows", Margin = new Thickness(18, 0, 0, 3) };
+        _startup = new CheckBox { Content = new TextBlock { Text = "Start AeroScape with Windows", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(18, 0, 0, 3) };
         _startup.SetResourceReference(Control.ForegroundProperty, "Text");
         _startup.Checked += (_, _) => { if (!_loading) StartupRequested?.Invoke(true); };
         _startup.Unchecked += (_, _) => { if (!_loading) StartupRequested?.Invoke(false); };
@@ -375,7 +375,7 @@ internal sealed class DynamicStudioView : Grid
         BuildLyricsControls(root);
 
         root.Children.Add(Section("Show / hide shortcut"));
-        _shortcutOn = new CheckBox { Content = "Use a global shortcut to show and hide the Island", Margin = new Thickness(0, 3, 0, 3) };
+        _shortcutOn = new CheckBox { Content = new TextBlock { Text = "Use a global shortcut to show and hide the Island", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 3, 0, 3) };
         _shortcutOn.SetResourceReference(Control.ForegroundProperty, "Text");
         void ShortcutOnChanged(object sender, RoutedEventArgs e)
         {
@@ -386,7 +386,7 @@ internal sealed class DynamicStudioView : Grid
         _shortcutOn.Checked += ShortcutOnChanged;
         _shortcutOn.Unchecked += ShortcutOnChanged;
         root.Children.Add(_shortcutOn);
-        var shortcutRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        var shortcutRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         _shortcutButton = new Button { MinWidth = 150, Padding = new Thickness(12, 4, 12, 4), ToolTip = "Click, then press the new shortcut. Esc cancels." };
         _shortcutButton.Click += (_, _) => BeginRecording();
         _shortcutButton.PreviewKeyDown += OnShortcutKey;
@@ -442,7 +442,7 @@ internal sealed class DynamicStudioView : Grid
         };
         root.Children.Add(test);
 
-        return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root, Focusable = false, Padding = new Thickness(0, 0, 8, 0) };
+        return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root, Focusable = false, Padding = new Thickness(0, 0, 8, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
     // ---- lyrics: sources, key, script, correction ----
@@ -462,7 +462,7 @@ internal sealed class DynamicStudioView : Grid
         _compactLyricsCheck = Check("Show the current lyric line instead of the title when collapsed", v => _s.LyricsInCompact = v);
         root.Children.Add(_compactLyricsCheck);
 
-        var scriptRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+        var scriptRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
         scriptRow.Children.Add(new TextBlock { Text = "Show lyrics as", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
         _script = new ComboBox { MinWidth = 170, Items = { "Original", "اردو رسم الخط (Urdu script)", "Roman (Latin letters)" }, SelectedIndex = 0 };
         _script.SelectionChanged += (_, _) =>
@@ -482,7 +482,7 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(_lrclib);
         _musix = Check("Musixmatch (official API): needs your own API key", v => _s.LyricsMusixmatch = v);
         root.Children.Add(_musix);
-        var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 2, 0, 2) };
+        var keyRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 2, 0, 2) };
         _keyBox = new PasswordBox { Width = 170, MaxLength = 128, ToolTip = "Your Musixmatch API key. It is stored encrypted for your Windows account, never in the settings file." };
         keyRow.Children.Add(_keyBox);
         keyRow.Children.Add(new Border { Width = 8 });
@@ -629,7 +629,7 @@ internal sealed class DynamicStudioView : Grid
 
     private CheckBox Check(string text, Action<bool> set)
     {
-        var c = new CheckBox { Content = text, Margin = new Thickness(0, 3, 0, 3) };
+        var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 3, 0, 3) }; // long labels wrap instead of running off the panel
         c.SetResourceReference(Control.ForegroundProperty, "Text");
         void Changed(object s, RoutedEventArgs e)
         {
@@ -854,7 +854,7 @@ internal sealed class DynamicStudioView : Grid
             return box;
         }
 
-        var colours = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        var colours = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         colours.Children.Add(new TextBlock { Text = "From", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = Brushes.Gray });
         _startHex = Hex(v => _s.GradientStart = v, out _startSwatch);
         colours.Children.Add(_startHex);
@@ -1016,7 +1016,7 @@ internal sealed class DynamicStudioView : Grid
 
     private ComboBox FontBox(Action<string> set)
     {
-        var box = new ComboBox { MinWidth = 220, MaxDropDownHeight = 320 };
+        var box = new ComboBox { MinWidth = 170, MaxDropDownHeight = 320 };
         box.Items.Add("Automatic");
         foreach (string f in InstalledFonts()) box.Items.Add(f);
         box.SelectionChanged += (_, _) =>
@@ -1038,7 +1038,7 @@ internal sealed class DynamicStudioView : Grid
 
     private StackPanel ColourRow(string label, Action<string> set, out TextBox box, out Border swatch)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 124, VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         var tb = new TextBox { Width = 84, MaxLength = 7, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "A colour such as #FFD166. Empty = automatic (follows the Island's colours)." };
@@ -1071,7 +1071,7 @@ internal sealed class DynamicStudioView : Grid
 
         StackPanel Labelled(string text, FrameworkElement control)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+            var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
             var name = new TextBlock { Text = text, Width = 124, VerticalAlignment = VerticalAlignment.Center };
             name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             row.Children.Add(name);
@@ -1125,7 +1125,7 @@ internal sealed class DynamicStudioView : Grid
 
         var fg = TryFindResource("Text") as Brush ?? Brushes.White;
         var dim = TryFindResource("Muted") as Brush ?? Brushes.Gray;
-        _stylePreview = new LyricsPanel(fg, dim, _s.LyricsText, _s.LyricsHeight) { Margin = new Thickness(0, 8, 0, 8), Width = 380, HorizontalAlignment = HorizontalAlignment.Left };
+        _stylePreview = new LyricsPanel(fg, dim, _s.LyricsText, _s.LyricsHeight) { Margin = new Thickness(0, 8, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
         root.Children.Add(Muted("Preview (sample words, not a real song):"));
         root.Children.Add(_stylePreview);
     }
