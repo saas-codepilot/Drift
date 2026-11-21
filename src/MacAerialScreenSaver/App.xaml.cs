@@ -151,6 +151,28 @@ public partial class App : Application
                 }
             }
 
+            // Layout audit: every tab at the smallest, the default and a full-HD window. Reports anything cut off at the right edge.
+            window.WindowState = WindowState.Normal;
+            int layoutIssues = 0;
+            foreach ((double w, double h) in new[] { (900.0, 600.0), (1240.0, 820.0), (1880.0, 1000.0) })
+            {
+                window.Width = w;
+                window.Height = h;
+                foreach (System.Windows.Controls.TabItem tab in window.Tabs)
+                {
+                    window.SelectTab(tab);
+                    window.UpdateLayout();
+                    await Task.Delay(350);
+                    if (tab.Content is not FrameworkElement content) continue;
+                    List<string> found = LayoutAudit.Find(content);
+                    layoutIssues += found.Count;
+                    report.AppendLine($"layout {w:0}x{h:0} tab '{tab.Header}': {(found.Count == 0 ? "ok" : found.Count + " issue(s)")}");
+                    foreach (string line in found.Take(25)) report.AppendLine("    - " + line);
+                }
+            }
+
+            report.AppendLine($"layout audit: {layoutIssues} issue(s) in total");
+
             if (window.DynamicStudio is null)
             {
                 report.AppendLine("FAIL: the Dynamic Studio tab has no content (it could not be built).");
