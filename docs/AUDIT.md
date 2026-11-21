@@ -257,3 +257,11 @@ Root causes found by reading the code:
 **Not found / searching:** a whole search now stops after 30 s with a retryable "took too long" error (previously a stalled source could leave "Searching" up to MaxRequests x 8 s); a "not found" is no longer remembered for the session and is asked again after 10 minutes; Retry, Fix song and Import remain.
 
 **Collapsed Island:** with *Show the current lyric line instead of the title when collapsed* (default on), the synced line being sung (in the chosen script) replaces the title in the compact pill; the title returns when lyrics are off, not found, unsynced, in a gap, or for a sample. Same non-blocking service call as the expanded view.
+
+## Independent width/height and fully customisable lyrics text
+
+**Sizes.** Before, the grip and Ctrl+wheel changed one uniform scale. Now the grip changes the width (sideways) and the lyrics height (up/down) on their own; Shift+drag and Ctrl+wheel still scale everything together. Dynamic Studio > Look has sliders for expanded width (300-760), lyrics height (60-420), collapsed width (200-560) and collapsed extra height (0-40), plus "Reset sizes". Values are saved (`ExpandedWidth`, `LyricsHeight`, `CompactWidth`, `CompactExtraHeight` in dynamic-island.json; 0 = the preset's own width) and clamped on load. Without lyrics there is no taller part of the expanded Island, so the vertical drag only applies while lyrics are shown (the collapsed height slider always works).
+
+**Lyrics text.** New `LyricsText` settings: font, Urdu font, size 10-40, weight, italic, alignment, line spacing, current/other line colours, other-line opacity, 0-4 lines around the current one (limited to what fits in the lyrics height), soft shadow, fade-in, panel background strength, with "Reset lyrics text" and a preview in Studio that uses clearly labelled sample words (never a real song, never in the Island). Bad values fall back to the automatic look.
+
+**Verified by CI:** compiled and unit tests only. **Not verified:** the grip drag with a real mouse, how fonts render on your PC, and the Studio layout by eye.

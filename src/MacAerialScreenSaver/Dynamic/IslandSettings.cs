@@ -116,6 +116,20 @@ internal sealed class IslandSettings
     /// <summary>When the Island is collapsed, the line being sung is shown in place of the song title (the title returns when there is no synced line).</summary>
     public bool LyricsInCompact { get; set; } = true;
 
+    /// <summary>How the lyrics text looks (font, size, colours, alignment, lines shown...).</summary>
+    public LyricsStyle LyricsText { get; set; } = new();
+
+    /// <summary>Own sizes, independent of each other and of <see cref="Scale"/>. 0 = the preset's size. Width is in Island units (before Scale).</summary>
+    public double ExpandedWidth { get; set; }
+
+    public double CompactWidth { get; set; }
+
+    /// <summary>Height of the lyrics area of the expanded Island.</summary>
+    public double LyricsHeight { get; set; } = IslandSizes.DefaultLyricsHeight;
+
+    /// <summary>Extra height added to the collapsed Island (top and bottom padding together).</summary>
+    public double CompactExtraHeight { get; set; }
+
     /// <summary>Lyrics sources. LRCLIB is free and needs no key; Musixmatch (official API) is tried only when switched on AND the user saved their own key (stored encrypted, never in this file).</summary>
     public bool LyricsLrclib { get; set; } = true;
 
@@ -152,6 +166,12 @@ internal sealed class IslandSettings
         PositionX = Clamp(PositionX, 0, 1, 0.5);
         PositionY = Clamp(PositionY, 0, 1, 0.04);
         Scale = Clamp(Scale, MinScale, MaxScale, 1.0);
+        ExpandedWidth = ExpandedWidth <= 0 || double.IsNaN(ExpandedWidth) ? 0 : Math.Clamp(ExpandedWidth, IslandSizes.MinExpandedWidth, IslandSizes.MaxExpandedWidth);
+        CompactWidth = CompactWidth <= 0 || double.IsNaN(CompactWidth) ? 0 : Math.Clamp(CompactWidth, IslandSizes.MinCompactWidth, IslandSizes.MaxCompactWidth);
+        LyricsHeight = Clamp(LyricsHeight, IslandSizes.MinLyricsHeight, IslandSizes.MaxLyricsHeight, IslandSizes.DefaultLyricsHeight);
+        CompactExtraHeight = Clamp(CompactExtraHeight, 0, IslandSizes.MaxCompactExtra, 0);
+        LyricsText ??= new LyricsStyle();
+        LyricsText.Normalize();
         Opacity = Clamp(Opacity, 0.4, 1.0, 0.92);
         CornerRadius = Clamp(CornerRadius, 6, 40, 26);
         AutoHideSeconds = Math.Clamp(AutoHideSeconds, 3, 120);

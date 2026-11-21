@@ -210,6 +210,8 @@ internal sealed class IslandView : Border
 
     private void Rebuild()
     {
+        _compactGrid = null;
+        _expandedRoot = null;
         SetEqualizer(false); // stop the old bars' animations before they are replaced
         IslandPreset preset = IslandPresets.Find(_settings.Preset);
         ResolvedIslandStyle style = IslandStyleResolver.Resolve(_settings, _theme);
@@ -327,10 +329,33 @@ internal sealed class IslandView : Border
         host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { FillBehavior = FillBehavior.Stop });
     }
 
+    private Grid? _compactGrid;
+    private StackPanel? _expandedRoot;
+
+    private Thickness CompactMargin(IslandPreset preset)
+    {
+        double extra = Math.Clamp(_settings.CompactExtraHeight, 0, IslandSizes.MaxCompactExtra) / 2;
+        return preset.Layout == IslandPreset.Pill ? new Thickness(8, 7 + extra, 10, 7 + extra) : new Thickness(10, 8 + extra, 10, 8 + extra);
+    }
+
+    /// <summary>Applies the width and height settings to the Island on screen without rebuilding it (used while the user drags the resize grip).</summary>
+    public void ApplySizes()
+    {
+        IslandPreset preset = IslandPresets.Find(_settings.Preset);
+        if (_compactGrid is not null)
+        {
+            _compactGrid.Width = IslandSizes.CompactWidth(_settings, preset);
+            _compactGrid.Margin = CompactMargin(preset);
+        }
+
+        if (_expandedRoot is not null) _expandedRoot.Width = IslandSizes.ExpandedWidth(_settings, preset);
+        _lyrics?.SetBodyHeight(_settings.LyricsHeight);
+    }
+
     private UIElement BuildCompact(IslandPreset preset)
     {
-        double width = preset.Layout == IslandPreset.Bar ? 360 : preset.Layout == IslandPreset.Card ? 300 : 262;
-        var grid = new Grid { Width = width, Margin = preset.Layout == IslandPreset.Pill ? new Thickness(8, 7, 10, 7) : new Thickness(10, 8, 10, 8) };
+        var grid = new Grid { Width = IslandSizes.CompactWidth(_settings, preset), Margin = CompactMargin(preset) };
+        _compactGrid = grid;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -367,7 +392,8 @@ internal sealed class IslandView : Border
 
     private UIElement BuildExpanded(IslandPreset preset)
     {
-        var root = new StackPanel { Width = preset.Layout == IslandPreset.Card ? 352 : 376, Margin = new Thickness(18, 16, 18, 26) }; // the bottom edge leaves room for the resize grip
+        var root = new StackPanel { Width = IslandSizes.ExpandedWidth(_settings, preset), Margin = new Thickness(18, 16, 18, 26) }; // the bottom edge leaves room for the resize grip
+        _expandedRoot = root;
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -440,7 +466,7 @@ internal sealed class IslandView : Border
 
         if (_settings.ShowLyrics)
         {
-            _lyrics = new LyricsPanel(_fg, _fgDim) { Margin = new Thickness(0, 10, 0, 0), Script = _settings.ScriptMode };
+            _lyrics = new LyricsPanel(_fg, _fgDim, _settings.LyricsText, _settings.LyricsHeight) { Margin = new Thickness(0, 10, 0, 0), Script = _settings.ScriptMode };
             _lyrics.ScriptChosen += m =>
             {
                 Interacted?.Invoke();
@@ -535,7 +561,7 @@ internal sealed class IslandView : Border
         return new Border
         {
             Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 5), Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE,
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = lines, ToolTip = "Drag to resize (Ctrl + mouse wheel also works)",
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Child = lines, ToolTip = "Drag to change the width and height (hold Shift to scale everything together; Ctrl + mouse wheel also scales)",
         };
     }
 

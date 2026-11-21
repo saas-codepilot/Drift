@@ -238,7 +238,8 @@ internal sealed class IslandWindow : Window
 
     private bool _resizing;
     private POINT _resizeStart;
-    private double _resizeStartScale, _resizeStartWidthPx;
+    private double _resizeStartScale, _resizeStartWidthPx, _resizeStartWidthUnits, _resizeStartLyricsHeight;
+    private bool _resizeUniform;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
     private bool OverGrip(MouseEventArgs e) => _view.ResizeGrip is { } g && g.IsMouseOver;
@@ -250,6 +251,9 @@ internal sealed class IslandWindow : Window
         _resizing = true;
         _resizeStartScale = _settings.Scale;
         _resizeStartWidthPx = Math.Max(1, ActualWidth * Scale());
+        _resizeStartWidthUnits = IslandSizes.ExpandedWidth(_settings, IslandPresets.Find(_settings.Preset));
+        _resizeStartLyricsHeight = _settings.LyricsHeight;
+        _resizeUniform = (Keyboard.Modifiers & ModifierKeys.Shift) != 0; // Shift scales everything together; otherwise width and height change on their own
         Touch();
         _view.CaptureMouse();
     }
@@ -258,8 +262,20 @@ internal sealed class IslandWindow : Window
     {
         if (!_resizing || !GetCursorPos(out POINT now)) return;
         // The Island stays centred on its anchor, so its right edge moves half as far as it grows: twice the drag keeps the grip under the pointer.
-        double width = _resizeStartWidthPx + 2.0 * (now.X - _resizeStart.X);
-        SetScale(IslandResize.ScaleFor(_resizeStartScale, _resizeStartWidthPx, width));
+        if (_resizeUniform)
+        {
+            double width = _resizeStartWidthPx + 2.0 * (now.X - _resizeStart.X);
+            SetScale(IslandResize.ScaleFor(_resizeStartScale, _resizeStartWidthPx, width));
+            return;
+        }
+
+        double unit = Math.Max(0.1, Scale() * _settings.Scale); // screen pixels per Island unit
+        (double w, double h) = IslandResize.Sizes(_resizeStartWidthUnits, _resizeStartLyricsHeight, (now.X - _resizeStart.X) / unit, (now.Y - _resizeStart.Y) / unit);
+        Touch();
+        _settings.ExpandedWidth = w;
+        if (_view.Lyrics is not null) _settings.LyricsHeight = h; // the height is the lyrics area; without lyrics there is nothing taller to grow
+        _view.ApplySizes();
+        Dispatcher.BeginInvoke(new Action(Reposition));
     }
 
     private void OnGripUp(object sender, MouseButtonEventArgs e)
@@ -667,6 +683,11 @@ internal sealed class DesktopIslandController
 /// <summary>Resize arithmetic for the Island: one uniform scale, so every part grows and shrinks together.</summary>
 internal static class IslandResize
 {
+    /// <summary>New width and lyrics height after the grip moved by (<paramref name="dxUnits"/>, <paramref name="dyUnits"/>) Island units. Width grows twice as fast as the pointer (the Island is centred); height follows it.</summary>
+    public static (double Width, double Height) Sizes(double startWidth, double startHeight, double dxUnits, double dyUnits) =>
+        (Math.Clamp(startWidth + 2 * dxUnits, IslandSizes.MinExpandedWidth, IslandSizes.MaxExpandedWidth),
+         Math.Clamp(startHeight + dyUnits, IslandSizes.MinLyricsHeight, IslandSizes.MaxLyricsHeight));
+
     /// <summary>The scale that makes a window that was <paramref name="startWidthPx"/> wide at <paramref name="startScale"/> come out <paramref name="newWidthPx"/> wide.</summary>
     public static double ScaleFor(double startScale, double startWidthPx, double newWidthPx) =>
         startWidthPx <= 0 ? startScale : Math.Clamp(startScale * newWidthPx / startWidthPx, IslandSettings.MinScale, IslandSettings.MaxScale);

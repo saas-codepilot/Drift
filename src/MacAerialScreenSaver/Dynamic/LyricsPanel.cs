@@ -21,7 +21,12 @@ internal sealed class LyricsPanel : Border
     private static readonly FontFamily UrduFont = new("Urdu Typesetting, Noto Nastaliq Urdu, Segoe UI");
 
     private readonly Brush _fg, _dim;
-    private readonly TextBlock _prev, _cur, _next, _message, _plain, _copyright, _info;
+    private readonly TextBlock _cur, _message, _plain, _copyright, _info;
+    private readonly List<TextBlock> _before = new(), _after = new();
+    private LyricsStyle _style = new();
+    private double _bodyHeight = BodyHeight;
+    private int _styleVersion, _appliedVersion = -1, _builtContext = -1;
+    private bool _appliedUrdu;
     private readonly StackPanel _synced, _plainStack, _messageStack, _candidates;
     private readonly ScrollViewer _scroll;
     private readonly Border _original, _urdu, _roman, _retry;
@@ -35,15 +40,18 @@ internal sealed class LyricsPanel : Border
     private LyricsState? _fromState;
     private bool _rtl;
 
-    public LyricsPanel(Brush fg, Brush dim)
+    public LyricsPanel(Brush fg, Brush dim, LyricsStyle? style = null, double bodyHeight = BodyHeight)
     {
         _fg = fg;
         _dim = dim;
-        Height = PanelHeight;
+        _style = (style ?? new LyricsStyle()).Copy();
+        _style.Normalize();
+        _bodyHeight = Math.Clamp(bodyHeight, IslandSizes.MinLyricsHeight, IslandSizes.MaxLyricsHeight);
+        Height = HeaderHeight + _bodyHeight + 4;
         CornerRadius = new CornerRadius(14);
         Padding = new Thickness(10, 3, 10, 4);
         ClipToBounds = true;
-        Background = new SolidColorBrush(Color.FromArgb(0x26, 0x80, 0x80, 0x80));
+        Background = PanelBrush();
 
         _info = new TextBlock { Foreground = dim, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         _original = Chip("Original", "Show the lyrics as they were found", () => Choose(LyricsScript.Original));
@@ -57,10 +65,8 @@ internal sealed class LyricsPanel : Border
         Grid.SetColumn(chips, 1);
         _header.Children.Add(chips);
 
-        _prev = Line(dim, 12, FontWeights.Normal, 1);
         _cur = Line(fg, 15, FontWeights.SemiBold, 2);
-        _next = Line(dim, 12, FontWeights.Normal, 1);
-        _synced = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _prev, _cur, _next } };
+        _synced = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         _plain = new TextBlock { Foreground = fg, FontSize = 12.5, LineHeight = 19, TextWrapping = TextWrapping.Wrap };
         _copyright = new TextBlock { Foreground = dim, FontSize = 9.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
         _plainStack = new StackPanel { Children = { _plain, _copyright } };
@@ -83,6 +89,58 @@ internal sealed class LyricsPanel : Border
             Children = { _header, body },
         };
         ShowMessage("");
+    }
+
+    private Brush PanelBrush() => new SolidColorBrush(Color.FromArgb((byte)Math.Round(_style.PanelOpacity * 255), 0x80, 0x80, 0x80));
+
+    /// <summary>How many lines are shown on each side of the current one: what the style asks for, limited to what fits in the lyrics area.</summary>
+    public int EffectiveContext
+    {
+        get
+        {
+            double other = _style.Size * 0.8 * _style.LineSpacing, current = 2 * _style.Size * _style.LineSpacing;
+            int fit = (int)Math.Floor((_bodyHeight - 4 - current) / (2 * other));
+            return Math.Clamp(Math.Min(_style.ContextLines, fit), 0, LyricsStyle.MaxContext);
+        }
+    }
+
+    /// <summary>The style in use (a copy; change it with <see cref="TextStyle"/>).</summary>
+    public LyricsStyle TextStyle
+    {
+        get => _style.Copy();
+        set
+        {
+            _style = value.Copy();
+            _style.Normalize();
+            _styleVersion++;
+            Background = PanelBrush();
+            Redraw();
+        }
+    }
+
+    /// <summary>The height of the lyrics area (below the header), changed live while the Island is being resized.</summary>
+    public void SetBodyHeight(double height)
+    {
+        _bodyHeight = Math.Clamp(height, IslandSizes.MinLyricsHeight, IslandSizes.MaxLyricsHeight);
+        Height = HeaderHeight + _bodyHeight + 4;
+        _styleVersion++; // fewer or more surrounding lines may fit now
+        Redraw();
+    }
+
+    public double BodyHeightNow => _bodyHeight;
+
+    internal TextBlock CurrentBlock => _cur;
+
+    internal IReadOnlyList<TextBlock> SurroundingBlocks => _before.Concat(_after).ToList();
+
+    /// <summary>Number of lines on screen in the synced view (surrounding lines plus the current one), for tests.</summary>
+    public int SyncedLineCount => _synced.Children.Count;
+
+    private void Redraw()
+    {
+        _index = -2;
+        _key = "";
+        if (_lastState is not null) Show(_lastState, _lastKey, _lastPosition);
     }
 
     /// <summary>The user chose another script in the header (the host saves it).</summary>
@@ -161,6 +219,28 @@ internal sealed class LyricsPanel : Border
         MaxHeight = maxLines * size * 1.45,
         Tag = maxLines,
     };
+
+    private void BuildLines(int context)
+    {
+        _builtContext = context;
+        _before.Clear();
+        _after.Clear();
+        _synced.Children.Clear();
+        for (int i = 0; i < context; i++)
+        {
+            TextBlock b = Line(_dim, 12, FontWeights.Normal, 1);
+            _before.Add(b);
+            _synced.Children.Add(b);
+        }
+
+        _synced.Children.Add(_cur);
+        for (int i = 0; i < context; i++)
+        {
+            TextBlock a = Line(_dim, 12, FontWeights.Normal, 1);
+            _after.Add(a);
+            _synced.Children.Add(a);
+        }
+    }
 
     private Border Chip(string text, string tip, Action click, bool rtl = false, bool glyph = false)
     {
@@ -390,24 +470,50 @@ internal sealed class LyricsPanel : Border
 
     private void ApplyTypography(bool urdu)
     {
-        if (_rtl == urdu && _prev.FlowDirection == (urdu ? FlowDirection.RightToLeft : FlowDirection.LeftToRight)) return;
+        int context = EffectiveContext;
+        if (_rtl == urdu && _appliedUrdu == urdu && _appliedVersion == _styleVersion && _builtContext == context) return;
         _rtl = urdu;
+        _appliedUrdu = urdu;
+        _appliedVersion = _styleVersion;
+        if (_builtContext != context) BuildLines(context);
         FlowDirection flow = urdu ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         double scale = urdu ? 1.3 : 1.0; // Nastaliq letters are small for their size and need height for their stacked marks
-        foreach ((TextBlock block, double size) in new[] { (_prev, 12.0), (_cur, 15.0), (_next, 12.0) })
+        double spacing = urdu ? Math.Max(1.75, _style.LineSpacing) : _style.LineSpacing;
+        FontFamily family = urdu
+            ? (_style.UrduFont.Length > 0 ? new FontFamily(_style.UrduFont) : UrduFont)
+            : (_style.Font.Length > 0 ? new FontFamily(_style.Font) : new FontFamily("Segoe UI"));
+        Brush current = LyricsStyle.Pick(_style.Color, _fg);
+        Brush other = LyricsStyle.Pick(_style.OtherColor, _dim);
+
+        void Set(TextBlock block, double size, FontWeight weight, Brush brush, double opacity, int lines)
         {
             block.FlowDirection = flow;
-            block.FontFamily = urdu ? UrduFont : new FontFamily("Segoe UI");
-            block.FontSize = size * scale;
-            int lines = (int)block.Tag;
-            block.MaxHeight = lines * block.FontSize * (urdu ? 1.75 : 1.45);
+            block.FontFamily = family;
+            block.FontStyle = _style.StyleValue;
+            block.FontSize = size;
+            block.FontWeight = weight;
+            block.Foreground = brush;
+            block.Opacity = opacity;
+            block.TextAlignment = _style.AlignValue;
+            block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            block.LineHeight = size * spacing;
+            block.MaxHeight = lines * size * spacing;
         }
 
+        Set(_cur, _style.Size * scale, _style.WeightValue, current, 1, 2);
+        foreach (TextBlock b in _before.Concat(_after)) Set(b, _style.Size * 0.8 * scale, FontWeights.Normal, other, _style.OtherOpacity, 1);
+
         _plain.FlowDirection = flow;
-        _plain.FontFamily = urdu ? UrduFont : new FontFamily("Segoe UI");
-        _plain.FontSize = 12.5 * scale;
-        _plain.LineHeight = urdu ? 30 : 19;
-        _plain.TextAlignment = urdu ? TextAlignment.Center : TextAlignment.Left;
+        _plain.FontFamily = family;
+        _plain.FontStyle = _style.StyleValue;
+        _plain.FontSize = _style.Size * 0.83 * scale;
+        _plain.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        _plain.LineHeight = _style.Size * 0.83 * scale * (urdu ? Math.Max(1.75, spacing) : spacing * 1.05);
+        _plain.TextAlignment = urdu && _style.Align == "center" ? TextAlignment.Center : _style.Align == "center" ? TextAlignment.Left : _style.AlignValue;
+        _plain.Foreground = current;
+        System.Windows.Media.Effects.Effect? shadow = _style.Shadow ? new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 1, BlurRadius = 4, Opacity = 0.75, Color = Colors.Black } : null;
+        _synced.Effect = shadow;
+        _plainStack.Effect = shadow;
         _index = -2; // lines are re-set with the new fonts
     }
 
@@ -435,10 +541,10 @@ internal sealed class LyricsPanel : Border
         bool firstShow = _index == -2;
         _index = index;
         string TextAt(int i) => i >= 0 && i < state.Synced.Count ? (state.Synced[i].Text.Length > 0 ? state.Synced[i].Text : "♪") : "";
-        _prev.Text = TextAt(index - 1);
+        for (int i = 0; i < _before.Count; i++) _before[i].Text = TextAt(index - (_before.Count - i));
         _cur.Text = index >= 0 ? TextAt(index) : "♪";
-        _next.Text = TextAt(index + 1);
-        if (!firstShow && SystemParameters.ClientAreaAnimation)
+        for (int i = 0; i < _after.Count; i++) _after[i].Text = TextAt(index + 1 + i);
+        if (!firstShow && _style.Animate && SystemParameters.ClientAreaAnimation)
         {
             _cur.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
