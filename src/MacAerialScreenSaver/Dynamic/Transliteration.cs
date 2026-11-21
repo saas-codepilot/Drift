@@ -165,11 +165,18 @@ internal static class GurmukhiBridge
         ['੦'] = '०', ['੧'] = '१', ['੨'] = '२', ['੩'] = '३', ['੪'] = '४', ['੫'] = '५', ['੬'] = '६', ['੭'] = '७', ['੮'] = '८', ['੯'] = '९',
     };
 
+    private static readonly Dictionary<string, string> Words = new(StringComparer.Ordinal)
+    {
+        ["ਇਹ"] = "यह", ["ਇਹੋ"] = "यही", ["ਇਹਨਾਂ"] = "इन", ["ਉਹ"] = "वह", ["ਉਹਨਾਂ"] = "उन", ["ਕਿਹਾ"] = "कहा", ["ਕਿਹੜਾ"] = "कौन", ["ਜਿਹਾ"] = "जैसा",
+    };
+
     private static bool IsConsonantSource(char c) => c >= 'ਕ' && c <= 'ਹ' || c == 'ੜ' || c == 'ਸ' || c == 'ਹ';
 
     public static string ToDevanagari(string text)
     {
         string s = text.Normalize(NormalizationForm.FormC); // splits the pre-combined nukta letters into letter + nukta
+        // Words whose spelling does not follow letter-for-letter (the final ਹ of ਇਹ / ਉਹ is a vowel length, not an "h"): replaced as whole words first.
+        s = System.Text.RegularExpressions.Regex.Replace(s, "[\\u0A01-\\u0A76]+", m => Words.TryGetValue(m.Value, out string? w) ? w : m.Value);
         var sb = new StringBuilder(s.Length + 8);
         bool geminate = false;
         for (int i = 0; i < s.Length; i++)
@@ -209,6 +216,11 @@ internal static class GurmukhiBridge
                 sb.Append(c == 'ਸ' ? 'श' : 'ळ'); // sh and the retroflex l have their own letters in Devanagari
                 i++;
                 continue;
+            }
+
+            if (c == 'ੰ' && next == 'ਮ')
+            {
+                continue; // a nasal before ਮ is that ਮ itself (ਲੰਮੀ = لمی): writing an extra nasal would give "لنمی"
             }
 
             if (c == 'ੱ')

@@ -85,11 +85,12 @@ internal static class ArtworkPalette
 
         Cluster? accent = clusters.Where(c => c != dom && c.Share >= 0.03 && c.Vibrancy >= 0.10 && HueGap(c.H, dom.H) >= 40)
             .OrderByDescending(c => c.Score * (0.5 + HueGap(c.H, dom.H) / 180.0)).FirstOrDefault();
-        // The accent hue is the picture's own second colour, but pulled to within 60 degrees of the dominant one: a gradient between true complements
-        // (blue to orange) passes through grey in the middle, which is exactly the muddy look to avoid. A one-colour picture gets a neighbour 40 degrees along.
-        double gap = accent is null ? 40 : SignedGap(dom.H, accent.H);
-        double accentHue = (dom.H + Math.Clamp(gap, -60, 60) + 360) % 360;
-        double accentSat = accent?.S ?? dom.S * 0.9;
+        // The accent is the picture's own second colour, so the Island looks like the artwork (a blue-and-orange cover gives blue to burnt orange, not a
+        // made-up green). Two tones far apart on the colour wheel meet in a muddy grey in the middle of a plain gradient, so their saturation is lowered and
+        // the end tone is deepened; a one-colour picture gets a neighbour 40 degrees along.
+        double accentHue = accent?.H ?? (dom.H + 40 + 360) % 360;
+        double farApart = accent is null ? 0 : HueGap(dom.H, accent.H);
+        double accentSat = accent is null ? dom.S * 0.9 : accent.S * (farApart > 75 ? 0.8 : 1.0);
         double accentLight = accent?.L ?? dom.L;
 
         (double h1, double s1, double l1) = Deepen(dom.H, Math.Clamp(dom.S, 0.30, 0.78), Math.Clamp(dom.L, 0.26, 0.46));

@@ -779,10 +779,11 @@ public sealed class ArtworkPaletteTests
     {
         ArtworkTheme t = ArtworkPalette.Extract(Split(64, 64, (210, 40, 40), (40, 70, 210), 0.7), 64, 64)!;
         Assert.True(Hue(t.Dominant) < 25 || Hue(t.Dominant) > 335, "dominant hue " + Hue(t.Dominant)); // red wins
-        // The accent follows the picture's second colour (blue) but is kept within 60 degrees of the dominant one so the gradient never passes through grey.
+        // The accent is the picture's own second colour (blue), not an invented hue.
         double gap = ArtworkPalette.HueGap(Hue(t.Dominant), Hue(t.Accent));
-        Assert.True(gap >= 40 && gap <= 60.5, "accent hue " + Hue(t.Accent));
-        Assert.True(ArtworkPalette.SignedGap(Hue(t.Dominant), Hue(t.Accent)) < 0, "accent leans towards blue, not orange");
+        Assert.True(gap >= 100, "accent hue " + Hue(t.Accent));
+        Assert.InRange(Hue(t.Accent), 200, 250);
+        Assert.InRange(Hue(t.End), 200, 250); // and the end tone of the gradient keeps that hue
     }
 
     [Fact]
