@@ -197,83 +197,7 @@ internal sealed class MusixmatchProvider : ILyricsProvider
     }
 }
 
-/// <summary>
-/// ChartLyrics (chartlyrics.com): a free, documented HTTP API that needs no key. Its terms, as published on its API page, allow free non-commercial use by
-/// applications that do not charge, ask applications to encourage users to add or correct lyrics there, and warn that abuse or very frequent requests can be
-/// blocked. It has plain lyrics only (no timestamps) and a modest catalogue, so it is tried after LRCLIB. Only the song title and artist are sent.
-/// </summary>
-internal sealed class ChartLyricsProvider : ILyricsProvider
-{
-    public const string BaseUrl = "http://api.chartlyrics.com/apiv1.asmx";
-
-    private readonly HttpClient _http;
-    private readonly string _baseUrl;
-
-    public ChartLyricsProvider(HttpClient http, string baseUrl = BaseUrl)
-    {
-        _http = http;
-        _baseUrl = baseUrl.TrimEnd('/');
-    }
-
-    public string Name => "ChartLyrics";
-
-    public async Task<LyricsLookup> FindAsync(TrackQuery query, CancellationToken cancel)
-    {
-        try
-        {
-            var possibles = new List<LyricsPossible>();
-            int asked = 0;
-            foreach (TrackQuery cand in TrackNames.Candidates(query).Where(c => c.Artist.Length > 0 && c.Title.Length > 0))
-            {
-                if (asked++ >= 3) break; // be gentle: the service asks for no abuse or very frequent requests
-                string url = _baseUrl + "/SearchLyricDirect?artist=" + Uri.EscapeDataString(cand.Artist) + "&song=" + Uri.EscapeDataString(cand.Title);
-                using HttpResponseMessage response = await _http.GetAsync(url, cancel).ConfigureAwait(false);
-                if ((int)response.StatusCode is 429 or 503) return LyricsLookup.Error("ChartLyrics is busy", TimeSpan.FromMinutes(5));
-                if (!response.IsSuccessStatusCode) continue;
-                string xml = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
-                if (!TryParse(xml, out string song, out string artist, out string text)) continue;
-                MatchScore m = MatchScorer.Score(cand, song, artist, "", 0);
-                if (!m.Accepted && !m.Possible) continue;
-                var lookup = new LyricsLookup(LyricsStatus.Found, text, Array.Empty<LyricLine>(), false, "", TimeSpan.Zero, Name, m.Score, null, "Lyrics from ChartLyrics (chartlyrics.com), where you can add or correct them");
-                if (m.Accepted) return lookup;
-                possibles.Add(new LyricsPossible(song, artist, Name, m.Score, lookup));
-            }
-
-            return LyricsLookup.NotFound("", LrclibProvider.TopPossible(possibles));
-        }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        {
-            return LyricsLookup.Error("ChartLyrics not reachable", TimeSpan.FromSeconds(60));
-        }
-    }
-
-    /// <summary>Reads the song, artist and lyrics out of the service's XML answer. An empty or missing lyric means the service does not have the song.</summary>
-    internal static bool TryParse(string xml, out string song, out string artist, out string text)
-    {
-        song = artist = text = "";
-        try
-        {
-            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2_000_000 };
-            using var reader = System.Xml.XmlReader.Create(new StringReader(xml), settings);
-            var doc = System.Xml.Linq.XDocument.Load(reader);
-            string Get(string name) => doc.Descendants().FirstOrDefault(e => e.Name.LocalName == name)?.Value.Trim() ?? "";
-            song = Get("LyricSong");
-            artist = Get("LyricArtist");
-            text = Get("Lyric").Replace("\r", "").Trim();
-            return song.Length > 0 && artist.Length > 0 && text.Length > 0;
-        }
-        catch (System.Xml.XmlException)
-        {
-            return false;
-        }
-    }
-}
-
-/// <summary>Builds the list of sources from the settings, in the order they are tried: LRCLIB, an optional LRCLIB-compatible server, then ChartLyrics (free, no key), then Musixmatch (own key).</summary>
+/// <summary>Builds the list of sources from the settings, in the order they are tried: LRCLIB, an optional LRCLIB-compatible server, then Musixmatch (own key).</summary>
 internal static class LyricsProviders
 {
     private static readonly Lazy<HttpClient> Http = new(LrclibProvider.CreateClient);
@@ -285,7 +209,6 @@ internal static class LyricsProviders
         var list = new List<ILyricsProvider>();
         if (s.LyricsLrclib) list.Add(new LrclibProvider(Http.Value));
         if (IsAcceptableServer(s.LyricsCustomServer, out string server)) list.Add(new LrclibProvider(Http.Value, server, "Custom server"));
-        if (s.LyricsChartLyrics) list.Add(new ChartLyricsProvider(Http.Value));
         if (s.LyricsMusixmatch) list.Add(new MusixmatchProvider(Http.Value, () => SecretStore.Get(MusixmatchKeyName)));
         return list;
     }

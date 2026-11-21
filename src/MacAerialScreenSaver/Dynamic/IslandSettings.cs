@@ -116,9 +116,6 @@ internal sealed class IslandSettings
     /// <summary>Lyrics sources. LRCLIB is free and needs no key; Musixmatch (official API) is tried only when switched on AND the user saved their own key (stored encrypted, never in this file).</summary>
     public bool LyricsLrclib { get; set; } = true;
 
-    /// <summary>ChartLyrics: free, no key, plain lyrics only. On by default.</summary>
-    public bool LyricsChartLyrics { get; set; } = true;
-
     public bool LyricsMusixmatch { get; set; }
 
     /// <summary>Optional address of another LRCLIB-compatible server (https, or http on this computer).</summary>
