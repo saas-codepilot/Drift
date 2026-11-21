@@ -159,7 +159,7 @@ internal sealed class DynamicStudioView : Grid
             text.Children.Add(Muted(preset.Description));
 
             var stack = new StackPanel();
-            stack.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromRgb(0x2A, 0x3A, 0x5C), Color.FromRgb(0x4A, 0x2F, 0x6B), 45), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 14, 8, 14), Child = view });
+            stack.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromRgb(0x2A, 0x3A, 0x5C), Color.FromRgb(0x4A, 0x2F, 0x6B), 45), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 14, 8, 14), Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = view } }); // a wide preset (the Slim Bar) shrinks to fit its card instead of running off it
             stack.Children.Add(text);
 
             var card = new Border { Child = stack, Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 10), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent, Tag = preset.Key };
