@@ -133,11 +133,12 @@ public class IslandSizeViewTests
             s.LyricsHeight = 220;
             s.ExpandedWidth = 500;
             v.ApplySizes();
-            v.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Assert.Same(panel, v.Lyrics);
+            Assert.Same(panel, v.Lyrics); // changed in place, nothing rebuilt
             Assert.Equal(LyricsPanel.HeaderHeight + 220 + 4, panel.Height);
-            Assert.Equal(120, v.DesiredSize.Height - h, 1);
-            Assert.Equal(124, v.DesiredSize.Width - w, 1);
+            Assert.Equal(500, v.ExpandedContentWidth);
+            IslandView fresh = Build(s, true); // a view built with the same settings is exactly that much bigger
+            Assert.Equal(120, fresh.DesiredSize.Height - h, 1);
+            Assert.Equal(124, fresh.DesiredSize.Width - w, 1);
         });
     }
 

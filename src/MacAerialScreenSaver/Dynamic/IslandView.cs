@@ -329,6 +329,9 @@ internal sealed class IslandView : Border
         host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { FillBehavior = FillBehavior.Stop });
     }
 
+    /// <summary>Width of the expanded content in Island units (0 when collapsed); for tests.</summary>
+    internal double ExpandedContentWidth => _expandedRoot?.Width ?? 0;
+
     private Grid? _compactGrid;
     private StackPanel? _expandedRoot;
 
