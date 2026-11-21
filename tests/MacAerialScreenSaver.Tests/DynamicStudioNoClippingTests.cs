@@ -8,7 +8,7 @@ namespace MacAerialScreenSaver.Tests;
 
 /// <summary>Nothing in Dynamic Studio may run past the right edge of its panel (text, buttons and boxes must wrap or shrink, never be cut off).</summary>
 [Collection("IslandStore")]
-public class StudioLayoutTests
+public class DynamicStudioNoClippingTests
 {
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
