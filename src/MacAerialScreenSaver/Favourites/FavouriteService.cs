@@ -14,7 +14,7 @@ internal sealed class FavouriteService
     private static readonly Lazy<FavouriteService> SharedLazy = new(() =>
     {
         HttpClient http = NetClient.Create(TimeSpan.FromMinutes(10));
-        return new FavouriteService(new FavouriteStore(), new IFreeCopySource[] { new CommonsFreeCopySource(http), new InternetArchiveFreeCopySource(http) }, new FavouriteDownloader(http));
+        return new FavouriteService(new FavouriteStore(), new IFreeCopySource[] { new CommonsFreeCopySource(http), new InternetArchiveFreeCopySource(http) }, new FavouriteDownloader(http), new MusicBrainzTagSource(http));
     });
 
     public static FavouriteService Shared => SharedLazy.Value;
@@ -25,8 +25,11 @@ internal sealed class FavouriteService
     private readonly object _lock = new();
     private readonly List<Task> _running = new();
 
-    public FavouriteService(FavouriteStore store, IReadOnlyList<IFreeCopySource> sources, FavouriteDownloader downloader)
+    private readonly ITagSource? _tags;
+
+    public FavouriteService(FavouriteStore store, IReadOnlyList<IFreeCopySource> sources, FavouriteDownloader downloader, ITagSource? tags = null)
     {
+        _tags = tags;
         Store = store;
         _sources = sources;
         _downloader = downloader;
@@ -37,7 +40,7 @@ internal sealed class FavouriteService
     public bool IsFavourite(MediaSessionInfo? s) => s is not null && s.Title.Length > 0 && Store.Find(FavouriteKey.For(s.Title, s.Artist)) is not null;
 
     /// <summary>The heart: saves the song, or removes it again when it was already a favourite. Returns true when it is now a favourite. Downloaded files stay on disk.</summary>
-    public bool Toggle(MediaSessionInfo s)
+    public bool Toggle(MediaSessionInfo s, string lyrics = "")
     {
         if (s.Title.Length == 0) return false;
         FavouriteEntry? existing = Store.Find(FavouriteKey.For(s.Title, s.Artist));
@@ -48,8 +51,58 @@ internal sealed class FavouriteService
         }
 
         (FavouriteEntry entry, bool added) = Store.Add(FavouriteEntry.From(s));
-        if (added && Store.Settings.AutoDownload) StartDownload(entry.Id);
+        if (added)
+        {
+            // Sorted at once from the words we already have, then refined in the background with online tags. Both are guesses the user can change.
+            (string mood, string genre) = SongClassifier.FromText(entry.Title, entry.Album, lyrics);
+            Store.Update(entry.Id, x => { x.Mood = mood; x.Genre = genre; x.SortedBy = "auto"; });
+            if (_tags is not null) StartTask(() => RefineAsync(entry.Id, lyrics));
+            if (Store.Settings.AutoDownload) StartDownload(entry.Id);
+        }
+
         return true;
+    }
+
+    /// <summary>The user picks the mood: it is kept for good (the automatic sorting never touches it again).</summary>
+    public void SetMood(string id, string mood) => Store.Update(id, x => { x.Mood = FavouriteMoods.Normalize(mood); x.SortedBy = "you"; });
+
+    /// <summary>The user picks (or clears) the genre.</summary>
+    public void SetGenre(string id, string genre) => Store.Update(id, x => { x.Genre = (genre ?? "").Trim(); x.SortedBy = "you"; });
+
+    /// <summary>"Sort again": runs the automatic sorting again for songs the user did not sort by hand.</summary>
+    public void Resort(string id)
+    {
+        FavouriteEntry? e = Store.FindById(id);
+        if (e is null || e.SortedBy == "you") return;
+        (string mood, string genre) = SongClassifier.FromText(e.Title, e.Album);
+        Store.Update(id, x => { x.Mood = mood; x.Genre = genre; x.SortedBy = "auto"; });
+        if (_tags is not null) StartTask(() => RefineAsync(id, ""));
+    }
+
+    private async Task RefineAsync(string id, string lyrics)
+    {
+        FavouriteEntry? e = Store.FindById(id);
+        if (e is null || _tags is null) return;
+        IReadOnlyList<string> tags;
+        try
+        {
+            tags = await _tags.TagsAsync(e.Title, e.Artist, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            AppLog.Error("Could not read online tags for " + e.DisplayName, ex);
+            return;
+        }
+
+        if (tags.Count == 0) return;
+        (string mood, string genre) = SongClassifier.FromText(e.Title, e.Album, lyrics, string.Join(" ", tags));
+        Store.Update(id, x =>
+        {
+            if (x.SortedBy == "you") return;
+            if (mood != FavouriteMoods.Other) x.Mood = mood;
+            if (genre.Length > 0) x.Genre = genre;
+            x.SortedBy = "auto";
+        });
     }
 
     /// <summary>One line about a song's favourite status for the heart's tooltip (empty when it is not a favourite).</summary>
@@ -85,9 +138,11 @@ internal sealed class FavouriteService
     /// <summary>"Find a copy" / "Try again" from the Favourites list.</summary>
     public void Retry(string id) => StartDownload(id);
 
-    private void StartDownload(string id)
+    private void StartDownload(string id) => StartTask(() => ProcessAsync(id));
+
+    private void StartTask(Func<Task> work)
     {
-        Task t = Task.Run(() => ProcessAsync(id));
+        Task t = Task.Run(work);
         lock (_lock)
         {
             _running.RemoveAll(x => x.IsCompleted);
@@ -100,6 +155,9 @@ internal sealed class FavouriteService
     {
         lock (_lock) return Task.WhenAll(_running.ToArray());
     }
+
+    private static string HostOf(IFreeCopySource source) =>
+        source.Name.Contains("Wikimedia", StringComparison.OrdinalIgnoreCase) ? "commons.wikimedia.org" : source.Name.Contains("Archive", StringComparison.OrdinalIgnoreCase) ? "archive.org" : source.Name;
 
     private async Task ProcessAsync(string id)
     {
@@ -120,7 +178,7 @@ internal sealed class FavouriteService
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
                 {
-                    trouble = $"{source.Name} could not be reached ({ex.Message}).";
+                    trouble = $"{source.Name}: " + NetworkErrorText.Describe(ex, HostOf(source));
                     AppLog.Error("Favourite search failed", ex);
                 }
             }

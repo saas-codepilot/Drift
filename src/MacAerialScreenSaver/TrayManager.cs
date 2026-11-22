@@ -39,7 +39,7 @@ internal sealed class TrayManager : IDisposable
         _icon = new System.Windows.Forms.NotifyIcon
         {
             Icon = LoadIcon(),
-            Text = Truncate("AeroScape" + (paused ? " (screensaver paused)" : "")),
+            Text = Truncate("Drift" + (paused ? " (screensaver paused)" : "")),
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -56,7 +56,7 @@ internal sealed class TrayManager : IDisposable
     public void SetPaused(bool paused)
     {
         _pause.Text = PauseText(paused);
-        _icon.Text = Truncate("AeroScape" + (paused ? " (screensaver paused)" : ""));
+        _icon.Text = Truncate("Drift" + (paused ? " (screensaver paused)" : ""));
     }
 
     public void ShowBalloon(string title, string text)

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace MacAerialScreenSaver;
 
-/// <summary>Gives the process an explicit Windows identity so the taskbar, Alt+Tab and pinned shortcuts group under "AeroScape".</summary>
+/// <summary>Gives the process an explicit Windows identity so the taskbar, Alt+Tab and pinned shortcuts group under "Drift".</summary>
 internal static class AppIdentity
 {
     public const string AppUserModelId = "AeroScape.App";

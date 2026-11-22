@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace MacAerialScreenSaver.Dynamic;
 
 /// <summary>
-/// Lyrics the user imported from a local .lrc (or .txt) file for one song. They are copied (as UTF-8) into AeroScape's own folder, keyed by the song, and
+/// Lyrics the user imported from a local .lrc (or .txt) file for one song. They are copied (as UTF-8) into Drift's own folder, keyed by the song, and
 /// shown instead of any online result for that song, so a song no online source has can still have lyrics, synchronised when the file has timestamps.
 /// Nothing is sent anywhere, and the file is only read when the user picks it.
 /// </summary>
@@ -131,7 +131,7 @@ internal static class LyricsImportDialog
         };
         if (dialog.ShowDialog() != true) return false;
         if (LyricsService.Shared.ImportLocal(track, dialog.FileName, out string message)) return true;
-        System.Windows.MessageBox.Show(message, "AeroScape lyrics", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        System.Windows.MessageBox.Show(message, "Drift lyrics", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
         return false;
     }
 }

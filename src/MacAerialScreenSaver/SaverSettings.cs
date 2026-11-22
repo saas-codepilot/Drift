@@ -48,10 +48,10 @@ internal sealed class SaverSettings
     /// <summary>When true the screen saver does not start (Windows idle start or tray "Start screensaver" still works manually).</summary>
     public bool Paused { get; set; }
 
-    /// <summary>Closing the window keeps AeroScape running in the notification area (tray). Downloads continue.</summary>
+    /// <summary>Closing the window keeps Drift running in the notification area (tray). Downloads continue.</summary>
     public bool CloseToTray { get; set; } = true;
 
-    /// <summary>Start AeroScape hidden in the tray when you sign in to Windows.</summary>
+    /// <summary>Start Drift hidden in the tray when you sign in to Windows.</summary>
     public bool StartWithWindows { get; set; }
 
     /// <summary>"Dark" (default) or "Light". Applied instantly when changed and restored on the next start.</summary>

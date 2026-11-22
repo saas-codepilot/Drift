@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MacAerialScreenSaver"
-        Title="AeroScape - Cinematic Worlds for Windows"
+        Title="Drift - Cinematic Worlds for Windows"
         Icon="Assets/AeroScape.ico"
         Width="1240"
         Height="820"
@@ -284,7 +284,7 @@
                     </Grid>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="AeroScape" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+                    <TextBlock Text="Drift" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
                     <TextBlock Text="Cinematic Worlds for Windows" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
                 </StackPanel>
                 <Border Grid.Column="2" CornerRadius="11" Padding="2" Background="{DynamicResource TrackFill}" BorderBrush="{DynamicResource InputRim}" BorderThickness="1" VerticalAlignment="Center"
@@ -471,7 +471,7 @@
                         </ListBox>
                         <StackPanel x:Name="EmptyCustom" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
                             <TextBlock Text="No personal videos yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                            <TextBlock Text="Click Add videos to pick MP4 or MOV files from your PC. They stay where they are; AeroScape only remembers the path." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                            <TextBlock Text="Click Add videos to pick MP4 or MOV files from your PC. They stay where they are; Drift only remembers the path." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
                         </StackPanel>
                     </Grid>
 
@@ -493,9 +493,9 @@
             <TabItem Header="Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ContentControl Style="{StaticResource GlassPanel}" Padding="28" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,36"><StackPanel>
-                        <TextBlock Text="AeroScape" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="Drift" FontWeight="SemiBold" FontSize="15" />
                         <CheckBox x:Name="CloseToTrayCheck" Content="Keep running in the notification area when the window is closed (downloads continue)" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
-                        <CheckBox x:Name="StartWithWindowsCheck" Content="Start AeroScape in the tray when I sign in to Windows" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
+                        <CheckBox x:Name="StartWithWindowsCheck" Content="Start Drift in the tray when I sign in to Windows" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
                         <CheckBox x:Name="PausedCheck" Content="Pause the screen saver (it will not start by itself until you resume it)" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
 
                     </StackPanel></ContentControl>
@@ -573,7 +573,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"
-                                   Text="Resolution, frame rate and codec come from the catalogue measurements or from the video once it has played here. A video counts as 'played on this PC' only after it really has. Whether 4K plays smoothly depends on your graphics card; AeroScape cannot promise it in advance." />
+                                   Text="Resolution, frame rate and codec come from the catalogue measurements or from the video once it has played here. A video counts as 'played on this PC' only after it really has. Whether 4K plays smoothly depends on your graphics card; Drift cannot promise it in advance." />
                 </StackPanel></ContentControl>
                 <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Audio" /></StackPanel>
@@ -695,7 +695,7 @@
                         <TextBlock x:Name="ScrResultText" TextWrapping="Wrap" Margin="0,12,0,0" />
 
                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,20,0,0"
-                                   Text="Install saves your settings, copies this program to your user folder as AeroScape.scr and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The small preview box in Windows' own dialog shows the AeroScape icon (not the video); the Settings button there opens this window. Your own copy stays where it is." />
+                                   Text="Install saves your settings, copies this program to your user folder as AeroScape.scr and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The small preview box in Windows' own dialog shows the Drift icon (not the video); the Settings button there opens this window. Your own copy stays where it is." />
                     </StackPanel></ContentControl>
                 </ScrollViewer>
             </TabItem>

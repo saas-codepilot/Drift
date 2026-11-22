@@ -441,7 +441,7 @@ internal sealed class LrclibProvider : ILyricsProvider
     public string Name => _name;
 
     public static string UserAgent =>
-        "AeroScape/" + (typeof(LrclibProvider).Assembly.GetName().Version?.ToString(3) ?? "1.0.0") + " (https://github.com/saas-codepilot/MacAerialScreenSaver)";
+        "Drift/" + (typeof(LrclibProvider).Assembly.GetName().Version?.ToString(3) ?? "1.0.0") + " (https://github.com/saas-codepilot/MacAerialScreenSaver)";
 
     public static HttpClient CreateClient()
     {

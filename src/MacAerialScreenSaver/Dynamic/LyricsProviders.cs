@@ -94,7 +94,7 @@ internal sealed class ChainProvider : ILyricsProvider
 }
 
 /// <summary>
-/// Musixmatch's official API (api.musixmatch.com). It needs the user's own API key (a free developer key exists; a key is never built into AeroScape).
+/// Musixmatch's official API (api.musixmatch.com). It needs the user's own API key (a free developer key exists; a key is never built into Drift).
 /// The song is matched with matcher.track.get and scored like every other source, then its lyrics are fetched with track.lyrics.get.
 /// Musixmatch returns plain text only (no timestamps through this call), shows the copyright line it sends, and its terms do not allow keeping the text,
 /// so these lyrics are never written to disk. Its free plan is understood to return only part of each lyric and to forbid commercial use; I could not read

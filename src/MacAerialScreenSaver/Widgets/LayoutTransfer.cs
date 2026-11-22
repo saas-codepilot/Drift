@@ -39,7 +39,7 @@ internal static class LayoutTransfer
 
         if (text.Length > MaxFileBytes)
         {
-            error = "The file is too large to be an AeroScape layout.";
+            error = "The file is too large to be an Drift layout.";
             return false;
         }
 
@@ -50,19 +50,19 @@ internal static class LayoutTransfer
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            error = "This is not an AeroScape layout file.";
+            error = "This is not an Drift layout file.";
             return false;
         }
 
         if (env is null || !string.Equals(env.Format, Format, StringComparison.Ordinal) || env.Layout is null)
         {
-            error = "This is not an AeroScape layout file.";
+            error = "This is not an Drift layout file.";
             return false;
         }
 
         if (env.Version > WidgetSettings.CurrentVersion)
         {
-            error = "This layout was made by a newer version of AeroScape. Update AeroScape to import it.";
+            error = "This layout was made by a newer version of Drift. Update Drift to import it.";
             return false;
         }
 

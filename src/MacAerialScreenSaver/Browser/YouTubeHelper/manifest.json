@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AeroScape YouTube Ad Helper",
+  "name": "Drift YouTube Ad Helper",
   "version": "1.0.0",
-  "description": "Tells the AeroScape Dynamic Island when a YouTube ad is playing and lets its Skip ad button press YouTube's own Skip button. Talks only to AeroScape on this computer.",
+  "description": "Tells the Drift Dynamic Island when a YouTube ad is playing and lets its Skip ad button press YouTube's own Skip button. Talks only to Drift on this computer.",
   "permissions": [],
   "host_permissions": ["http://127.0.0.1:47631/*"],
   "background": { "service_worker": "background.js" },

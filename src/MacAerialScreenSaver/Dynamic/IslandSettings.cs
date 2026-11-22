@@ -100,7 +100,7 @@ internal sealed class IslandSettings
 
     // ---- operating modes: Enabled above is Screensaver Mode ----
 
-    /// <summary>Desktop Mode: the Island floats on the normal Windows desktop while AeroScape runs in the tray.</summary>
+    /// <summary>Desktop Mode: the Island floats on the normal Windows desktop while Drift runs in the tray.</summary>
     public bool DesktopEnabled { get; set; }
 
     public double DesktopX { get; set; } = 0.5;
@@ -298,7 +298,7 @@ internal static class IslandStore
 
     private static string Folder => FolderOverride ?? SettingsStore.FolderPath;
 
-    /// <summary>Where AeroScape keeps the Island's own files (settings, saved lyrics, the protected API-key file). Tests redirect it with FolderOverride.</summary>
+    /// <summary>Where Drift keeps the Island's own files (settings, saved lyrics, the protected API-key file). Tests redirect it with FolderOverride.</summary>
     public static string DataFolder => Folder;
 
     public static string FilePath => Path.Combine(Folder, "dynamic-island.json");

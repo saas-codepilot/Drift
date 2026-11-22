@@ -199,7 +199,7 @@ public partial class SettingsWindow : Window
             if (!_shownTrayHint)
             {
                 _shownTrayHint = true;
-                ((App)Application.Current).NotifyTray("AeroScape is still running in the notification area. Right-click the icon for options or to exit.");
+                ((App)Application.Current).NotifyTray("Drift is still running in the notification area. Right-click the icon for options or to exit.");
             }
 
             return;
@@ -236,7 +236,7 @@ public partial class SettingsWindow : Window
         if (!StartupRegistration.Set(startup, Environment.ProcessPath))
         {
             StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
-            MessageBox.Show(this, "Windows would not let AeroScape change its start-up entry. Check the log file for details.", "Start with Windows",
+            MessageBox.Show(this, "Windows would not let Drift change its start-up entry. Check the log file for details.", "Start with Windows",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 

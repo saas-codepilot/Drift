@@ -9,11 +9,11 @@
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
     <AssemblyName>AeroScape</AssemblyName>
     <ApplicationIcon>Assets\AeroScape.ico</ApplicationIcon>
-    <Product>AeroScape</Product>
-    <AssemblyTitle>AeroScape</AssemblyTitle>
-    <Description>AeroScape - Cinematic Worlds for Windows</Description>
-    <Company>AeroScape</Company>
-    <Copyright>AeroScape</Copyright>
+    <Product>Drift</Product>
+    <AssemblyTitle>Drift</AssemblyTitle>
+    <Description>Drift - Cinematic Worlds for Windows</Description>
+    <Company>Drift</Company>
+    <Copyright>Drift</Copyright>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>0.6.0</Version>

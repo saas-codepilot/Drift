@@ -57,7 +57,7 @@ public partial class App : Application
                 break;
 
             case LaunchMode.Preview:
-                // Windows' own preview box: a small child window with the AeroScape icon. Without a real window handle
+                // Windows' own preview box: a small child window with the Drift icon. Without a real window handle
                 // (the CI smoke test passes 0) or if drawing fails, exit quietly.
                 _previewPane = PreviewPane.TryOpen(options.ParentWindow, () => Dispatcher.BeginInvoke(new Action(Shutdown)));
                 if (_previewPane is null)
@@ -111,8 +111,8 @@ public partial class App : Application
     {
         if (_problemsShown++ >= 3) return;
         MessageBox.Show(
-            "Something went wrong in this window, but AeroScape is still running and your settings are unchanged.\n\n" + ex.Message + "\n\nThe details are in the log (Settings > Diagnostics).",
-            "AeroScape", MessageBoxButton.OK, MessageBoxImage.Warning);
+            "Something went wrong in this window, but Drift is still running and your settings are unchanged.\n\n" + ex.Message + "\n\nThe details are in the log (Settings > Diagnostics).",
+            "Drift", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     /// <summary>
@@ -513,7 +513,7 @@ public partial class App : Application
 
     /// <summary>
     /// Opens the gallery (or hands over to the copy that is already running) and puts the icon in the tray.
-    /// Starting AeroScape a second time never opens a second window: it asks the first copy to show itself and exits.
+    /// Starting Drift a second time never opens a second window: it asks the first copy to show itself and exits.
     /// </summary>
     private void StartGalleryMode(bool startHidden)
     {
@@ -521,7 +521,7 @@ public partial class App : Application
         _galleryMutex = new Mutex(initiallyOwned: true, @"Local\AeroScape.Gallery", out bool isFirst);
         if (!isFirst)
         {
-            AppLog.Info("AeroScape is already running; asking it to show its window.");
+            AppLog.Info("Drift is already running; asking it to show its window.");
             try
             {
                 _showSignal.Set();
@@ -548,7 +548,7 @@ public partial class App : Application
 
                 Dispatcher.BeginInvoke(new Action(OpenGallery));
             }
-        }) { IsBackground = true, Name = "AeroScape show-window signal" };
+        }) { IsBackground = true, Name = "Drift show-window signal" };
         waiter.Start();
 
         SaverSettings settings = SettingsStore.Load();
@@ -632,7 +632,7 @@ public partial class App : Application
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             AppLog.Error("Could not start the screen saver from the tray", ex);
-            _tray?.ShowBalloon("AeroScape", "The screen saver could not be started: " + ex.Message);
+            _tray?.ShowBalloon("Drift", "The screen saver could not be started: " + ex.Message);
         }
     }
 
@@ -646,7 +646,7 @@ public partial class App : Application
 
     internal void SyncTrayPaused(bool paused) => _tray?.SetPaused(paused);
 
-    internal void NotifyTray(string text) => _tray?.ShowBalloon("AeroScape", text);
+    internal void NotifyTray(string text) => _tray?.ShowBalloon("Drift", text);
 
     internal void ExitApp()
     {

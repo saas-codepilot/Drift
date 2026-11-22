@@ -326,7 +326,7 @@ internal static class IslandShortcut
 
         settings.ToggleShortcut = spec.ToString();
         IslandStore.Save(settings);
-        return s_trayStarted ? LastResult : new ShortcutResult(true, $"Saved {spec}. It starts working when AeroScape runs in the tray.");
+        return s_trayStarted ? LastResult : new ShortcutResult(true, $"Saved {spec}. It starts working when Drift runs in the tray.");
     }
 
     public static ShortcutResult SetEnabled(IslandSettings settings, bool enabled)

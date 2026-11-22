@@ -311,7 +311,7 @@ internal sealed class DynamicStudioView : Grid
         _desktopNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
         _desktopNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         root.Children.Add(_desktopNote);
-        _startup = new CheckBox { Content = new TextBlock { Text = "Start AeroScape with Windows", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(18, 0, 0, 3) };
+        _startup = new CheckBox { Content = new TextBlock { Text = "Start Drift with Windows", TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(18, 0, 0, 3) };
         _startup.SetResourceReference(Control.ForegroundProperty, "Text");
         _startup.Checked += (_, _) => { if (!_loading) StartupRequested?.Invoke(true); };
         _startup.Unchecked += (_, _) => { if (!_loading) StartupRequested?.Invoke(false); };
@@ -403,7 +403,7 @@ internal sealed class DynamicStudioView : Grid
         _shortcutNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 4) };
         _shortcutNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         root.Children.Add(_shortcutNote);
-        root.Children.Add(Muted("Works while AeroScape runs in the tray (Desktop Mode on or off) and during the screen saver. It only shows or hides the Island; it never stops the saver or the music. It needs Ctrl, Alt or the Windows key in it."));
+        root.Children.Add(Muted("Works while Drift runs in the tray (Desktop Mode on or off) and during the screen saver. It only shows or hides the Island; it never stops the saver or the music. It needs Ctrl, Alt or the Windows key in it."));
 
         root.Children.Add(Section("Gradient"));
         _artTheme = Check("Automatic artwork theme: colours follow the artwork of the song playing", v => _s.AutoArtworkTheme = v);
@@ -520,7 +520,7 @@ internal sealed class DynamicStudioView : Grid
         _keyNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         root.Children.Add(_keyNote);
         UpdateKeyNote();
-        root.Children.Add(Muted("Musixmatch is not built in with a key: you create a developer account at developer.musixmatch.com and paste your own key. Their plans decide how much of each lyric is returned and whether commercial use is allowed (AeroScape could not check those terms from here - please read them). Its lyrics carry its copyright line, are shown as plain text and are never saved to disk. Until a key is saved this source is skipped and is not reported as a failure."));
+        root.Children.Add(Muted("Musixmatch is not built in with a key: you create a developer account at developer.musixmatch.com and paste your own key. Their plans decide how much of each lyric is returned and whether commercial use is allowed (Drift could not check those terms from here - please read them). Its lyrics carry its copyright line, are shown as plain text and are never saved to disk. Until a key is saved this source is skipped and is not reported as a failure."));
         var serverRow = new StackPanel { Margin = new Thickness(0, 4, 0, 2) };
         serverRow.Children.Add(new TextBlock { Text = "Another LRCLIB-compatible server (optional, https)" });
         _customServer = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "For example your own LRCLIB server" };
@@ -543,7 +543,7 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(_serverNote);
 
         root.Children.Add(Section("Correct the song"));
-        root.Children.Add(Muted("If lyrics are wrong or missing because the player reports an odd title (YouTube titles often do), tell AeroScape which song it is. This is remembered for that track."));
+        root.Children.Add(Muted("If lyrics are wrong or missing because the player reports an odd title (YouTube titles often do), tell Drift which song it is. This is remembered for that track."));
         _fixTitle = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Song title" };
         _fixArtist = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), ToolTip = "Artist" };
         root.Children.Add(new TextBlock { Text = "Song title" });
@@ -557,7 +557,7 @@ internal sealed class DynamicStudioView : Grid
         fixRow.Children.Add(SmallButton("Search again", "Ask every source again", RetryNow));
         fixRow.Children.Add(SmallButton("Import .lrc…", "Use a lyrics file (.lrc or .txt) from this computer for the song playing now", ImportLrc));
         fixRow.Children.Add(SmallButton("Remove imported", "Forget the imported file for the song playing now and search online again", RemoveLrc));
-        fixRow.Children.Add(SmallButton("Clear saved lyrics", "Delete the lyrics AeroScape saved on this computer", ClearCache));
+        fixRow.Children.Add(SmallButton("Clear saved lyrics", "Delete the lyrics Drift saved on this computer", ClearCache));
         root.Children.Add(fixRow);
         _fixNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 2, 0, 4) };
         _fixNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -834,7 +834,7 @@ internal sealed class DynamicStudioView : Grid
         bool running = DesktopIslandController.Shared.IsRunning;
         bool tray = !SettingsStore.Load().CloseToTray;
         _desktopNote.Text = (running ? "Running now. It only shows while something is playing (see \"Hide while nothing is playing\")." : "Not running.")
-            + (tray ? " Note: 'Close to tray' is off in Settings, so closing AeroScape's window also stops the desktop Island." : " Closing this window keeps AeroScape (and the Island) running in the tray.");
+            + (tray ? " Note: 'Close to tray' is off in Settings, so closing Drift's window also stops the desktop Island." : " Closing this window keeps Drift (and the Island) running in the tray.");
     }
 
     private void BuildStyleControls(StackPanel root)
@@ -1083,7 +1083,7 @@ internal sealed class DynamicStudioView : Grid
         });
         install.HorizontalAlignment = HorizontalAlignment.Left;
         root.Children.Add(install);
-        root.Children.Add(Muted("When an ad plays the Island shows \"Advertisement\" and a Skip ad button, so you do not have to switch back to the YouTube tab. The helper can only press YouTube's own Skip button: it cannot skip ads that YouTube does not allow you to skip (YouTube Premium removes those), and it does not block ads. It only talks to AeroScape on this computer."));
+        root.Children.Add(Muted("When an ad plays the Island shows \"Advertisement\" and a Skip ad button, so you do not have to switch back to the YouTube tab. The helper can only press YouTube's own Skip button: it cannot skip ads that YouTube does not allow you to skip (YouTube Premium removes those), and it does not block ads. It only talks to Drift on this computer."));
     }
 
     private void UpdateAdStatus()

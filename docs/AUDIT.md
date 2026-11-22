@@ -283,3 +283,10 @@ Root causes found by reading the code:
 - **Collapsed lyric line** has its own settings in Dynamic Studio > Lyrics: size (11-30, default 17, was the title's 13), font, weight, italic, colour. The song title keeps its normal look.
 - **Empty lyrics.** With *Close the lyrics area when a song has no lyrics* (default on) the lyrics area closes for songs where every source found nothing (or instrumentals) and reopens on the next song with lyrics. It stays open while searching and on errors (Retry).
 - **Verified by CI:** compiled, unit tests, layout audit. **Not verified:** real Internet Archive downloads and how the new sizes look on your PC.
+
+## Drift (new name), Favourites tabs by mood and genre, clearer connection errors
+
+- **Name.** The product is now called **Drift** everywhere a person can see it (window titles, header, tray, messages, file dialogs, extension name, file properties). The internal names were deliberately kept for now so nothing already set up on a PC breaks: the file names `AeroScape.exe` / `.scr`, the Start-with-Windows entry, the installer, the single-instance names and the repository name. They can be renamed in one separate step with a migration.
+- **Favourites tabs.** Tabs All, Sad, Romantic, Happy, Party, Chill, Energetic, Devotional, Unsorted (each with a count) and a Genre filter. Each song is sorted when the heart is pressed: first from its title, album and lyrics (English, Roman Urdu/Hindi, Urdu and Hindi script words, whole words only), then refined with tags from MusicBrainz (free, strict title/artist match, one request a second). It is a guess; every card has Mood and Genre pickers, and a choice made by the user is never overwritten.
+- **Connection errors.** A failed search now says the real reason (DNS, TLS, proxy, timeout...) and what to check, and the Favourites tab has a **Test connection** button (the same report as in Settings).
+- **Not verified:** MusicBrainz and the free sources against the live sites, and how the mood guesses fare on real songs.

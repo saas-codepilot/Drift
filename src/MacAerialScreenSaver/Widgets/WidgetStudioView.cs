@@ -695,7 +695,7 @@ internal sealed class WidgetStudioView : UserControl
 
     private void ExportLayout()
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export this layout", Filter = "AeroScape layout (*.aeroscape-layout.json)|*.aeroscape-layout.json", FileName = CurrentLayout.Name + ".aeroscape-layout.json" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export this layout", Filter = "Drift layout (*.aeroscape-layout.json)|*.aeroscape-layout.json", FileName = CurrentLayout.Name + ".aeroscape-layout.json" };
         if (dialog.ShowDialog() != true) return;
         try
         {
@@ -710,14 +710,14 @@ internal sealed class WidgetStudioView : UserControl
 
     private void ImportLayout()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import a layout", Filter = "AeroScape layout (*.json)|*.json|All files|*.*" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import a layout", Filter = "Drift layout (*.json)|*.json|All files|*.*" };
         if (dialog.ShowDialog() != true) return;
         string text;
         try
         {
             if (new System.IO.FileInfo(dialog.FileName).Length > LayoutTransfer.MaxFileBytes)
             {
-                _status.Text = "The file is too large to be an AeroScape layout.";
+                _status.Text = "The file is too large to be an Drift layout.";
                 return;
             }
 

@@ -827,7 +827,7 @@ internal sealed class IslandView : Border
             string key = LyricsService.KeyFor(s);
             _lyrics.Show(state, key, s.PositionNow(utcNow));
             // A song with no lyrics: close the lyrics area instead of leaving an empty box (the next song that has lyrics opens it again).
-            bool empty = state.Key == key && state.Status is LyricsStatus.NotFound or LyricsStatus.Instrumental;
+            bool empty = state.Key == key && state.Status is LyricsStatus.NotFound or LyricsStatus.Instrumental && state.Candidates.Count == 0; // possible matches to confirm keep it open
             if (empty && _settings.AutoHideEmptyLyrics) _lyrics.Visibility = Visibility.Collapsed;
         }
     }

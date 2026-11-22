@@ -10,7 +10,7 @@ namespace MacAerialScreenSaver;
 
 /// <summary>
 /// The small preview box in Windows' own Screen Saver dialog (started as "/p handle"). It is a child window of that dialog showing
-/// the AeroScape icon on a dark background, not the video: decoding video in a box that size would cost memory for no benefit,
+/// the Drift icon on a dark background, not the video: decoding video in a box that size would cost memory for no benefit,
 /// and a second WebView2 inside another program's window is fragile. It closes the program when the dialog goes away.
 /// If anything fails the program just exits, as it did before this existed.
 /// </summary>

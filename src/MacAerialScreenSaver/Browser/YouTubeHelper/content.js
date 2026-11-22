@@ -1,4 +1,4 @@
-// Runs on youtube.com pages. Every 700 ms it tells the background script whether an ad is playing, and when AeroScape asks
+// Runs on youtube.com pages. Every 700 ms it tells the background script whether an ad is playing, and when Drift asks
 // (or "skip automatically" is on) it presses YouTube's own Skip button once that button is on screen.
 (function () {
   'use strict';

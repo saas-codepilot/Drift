@@ -106,7 +106,7 @@ internal sealed class IslandWindow : Window
         _view.HideRequested += () => _hiddenByUser = true;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
         _view.FavouriteState = s => Favourites.FavouriteService.Shared.IsFavourite(s);
-        _view.FavouriteToggle = s => Favourites.FavouriteService.Shared.Toggle(s);
+        _view.FavouriteToggle = s => Favourites.FavouriteService.Shared.Toggle(s, LyricsTextFor(s));
         _view.FavouriteNote = s => Favourites.FavouriteService.Shared.StatusFor(s);
         _view.AdSource = utc => _settings.AdHelper ? AdMonitor.Shared.Current(utc) : null;
         _view.AdSkip = () => AdMonitor.Shared.RequestSkip();
@@ -318,6 +318,15 @@ internal sealed class IslandWindow : Window
     }
 
     private MediaSessionInfo? Selected(IReadOnlyList<MediaSessionInfo> sessions) => SourceChooser.Pick(sessions, _settings.PreferredSourceId);
+
+    /// <summary>The lyrics already found for the playing song (empty when none): they help sort a favourite by mood.</summary>
+    private string LyricsTextFor(MediaSessionInfo s)
+    {
+        if (!_settings.ShowLyrics) return "";
+        LyricsState state = LyricsService.Shared.Request(s, true, DateTime.UtcNow);
+        if (state.Status != LyricsStatus.Found || state.Key != LyricsService.KeyFor(s)) return "";
+        return state.Plain.Length > 0 ? state.Plain : string.Join("\n", state.Synced.Select(l => l.Text));
+    }
 
     private void Touch() => _lastActivityUtc = DateTime.UtcNow;
 

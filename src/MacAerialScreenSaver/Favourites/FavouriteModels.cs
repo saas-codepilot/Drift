@@ -27,6 +27,15 @@ internal sealed class FavouriteEntry
     public string Author { get; set; } = "";
     public int Attempts { get; set; }
 
+    /// <summary>One of <see cref="FavouriteMoods"/> keys ("sad", "romantic", ... or "other" when nothing was recognised).</summary>
+    public string Mood { get; set; } = FavouriteMoods.Other;
+
+    /// <summary>A genre such as "Pop" or "Qawwali"; empty when unknown.</summary>
+    public string Genre { get; set; } = "";
+
+    /// <summary>"" = not sorted yet, "auto" = sorted by Drift from the title, the lyrics and online tags, "you" = chosen by the user (never overwritten).</summary>
+    public string SortedBy { get; set; } = "";
+
     public string DisplayName => Artist.Length > 0 ? Artist + " - " + Title : Title;
 
     public static FavouriteEntry From(MediaSessionInfo s) => new()
@@ -38,6 +47,22 @@ internal sealed class FavouriteEntry
         Source = s.Source,
         DurationSeconds = s.Duration.TotalSeconds,
     };
+}
+
+/// <summary>The moods the Favourites tabs are made of. The key is what is saved; the label is what is shown.</summary>
+internal static class FavouriteMoods
+{
+    public const string Other = "other";
+
+    public static readonly (string Key, string Label)[] All =
+    {
+        ("sad", "Sad"), ("romantic", "Romantic"), ("happy", "Happy"), ("party", "Party"),
+        ("chill", "Chill"), ("energetic", "Energetic"), ("devotional", "Devotional"), (Other, "Unsorted"),
+    };
+
+    public static string Label(string key) => All.FirstOrDefault(m => m.Key == key).Label ?? "Unsorted";
+
+    public static string Normalize(string? key) => All.Any(m => m.Key == key) ? key! : Other;
 }
 
 internal static class FavouriteKey
@@ -59,7 +84,7 @@ internal sealed class FavouriteSettings
     /// <summary>When no free copy exists in the chosen format, take another format instead of nothing.</summary>
     public bool FallbackToAnyFormat { get; set; } = true;
 
-    /// <summary>Empty = the Music folder's "AeroScape Favourites".</summary>
+    /// <summary>Empty = the Music folder's "Drift Favourites".</summary>
     public string Folder { get; set; } = "";
 
     public void Normalize()
@@ -70,7 +95,7 @@ internal sealed class FavouriteSettings
     }
 
     public string ResolvedFolder() =>
-        Folder.Length > 0 ? Folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "AeroScape Favourites");
+        Folder.Length > 0 ? Folder : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Drift Favourites");
 }
 
 internal sealed class FavouriteFile
@@ -95,6 +120,8 @@ internal sealed class FavouriteStore
     }
 
     public event Action? Changed;
+
+    internal string FilePath => _path;
 
     public FavouriteSettings Settings
     {
