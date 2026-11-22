@@ -657,6 +657,7 @@
             <TabItem Header="Monitors" x:Name="MonitorsTab" />
             <TabItem Header="Widgets" x:Name="WidgetsTab" />
             <TabItem Header="Dynamic Studio" x:Name="DynamicTab" />
+            <TabItem Header="Favourites" x:Name="FavouritesTab" />
 
             <TabItem Header="Windows screen saver">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

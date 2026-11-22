@@ -1,0 +1,137 @@
+using System.Net.Http;
+using MacAerialScreenSaver.Dynamic;
+using MacAerialScreenSaver.Library;
+
+namespace MacAerialScreenSaver.Favourites;
+
+/// <summary>
+/// The heart button's brain: saves the song, then (when asked) looks for a free copy and downloads it in the chosen format, one at a time in the background.
+/// It never touches YouTube, Spotify or any other streaming service, and it only downloads files whose licence <see cref="LicensePolicy"/> allows.
+/// </summary>
+internal sealed class FavouriteService
+{
+    private static readonly Lazy<FavouriteService> SharedLazy = new(() =>
+    {
+        HttpClient http = NetClient.Create(TimeSpan.FromMinutes(10));
+        return new FavouriteService(new FavouriteStore(), new IFreeCopySource[] { new CommonsFreeCopySource(http) }, new FavouriteDownloader(http));
+    });
+
+    public static FavouriteService Shared => SharedLazy.Value;
+
+    private readonly IReadOnlyList<IFreeCopySource> _sources;
+    private readonly FavouriteDownloader _downloader;
+    private readonly SemaphoreSlim _one = new(1, 1);
+    private readonly object _lock = new();
+    private readonly List<Task> _running = new();
+
+    public FavouriteService(FavouriteStore store, IReadOnlyList<IFreeCopySource> sources, FavouriteDownloader downloader)
+    {
+        Store = store;
+        _sources = sources;
+        _downloader = downloader;
+    }
+
+    public FavouriteStore Store { get; }
+
+    public bool IsFavourite(MediaSessionInfo? s) => s is not null && s.Title.Length > 0 && Store.Find(FavouriteKey.For(s.Title, s.Artist)) is not null;
+
+    /// <summary>The heart: saves the song, or removes it again when it was already a favourite. Returns true when it is now a favourite. Downloaded files stay on disk.</summary>
+    public bool Toggle(MediaSessionInfo s)
+    {
+        if (s.Title.Length == 0) return false;
+        FavouriteEntry? existing = Store.Find(FavouriteKey.For(s.Title, s.Artist));
+        if (existing is not null)
+        {
+            Store.Remove(existing.Id);
+            return false;
+        }
+
+        (FavouriteEntry entry, bool added) = Store.Add(FavouriteEntry.From(s));
+        if (added && Store.Settings.AutoDownload) StartDownload(entry.Id);
+        return true;
+    }
+
+    /// <summary>"Find a copy" / "Try again" from the Favourites list.</summary>
+    public void Retry(string id) => StartDownload(id);
+
+    private void StartDownload(string id)
+    {
+        Task t = Task.Run(() => ProcessAsync(id));
+        lock (_lock)
+        {
+            _running.RemoveAll(x => x.IsCompleted);
+            _running.Add(t);
+        }
+    }
+
+    /// <summary>Completes when every started download has finished (for tests and for closing the app cleanly).</summary>
+    public Task WhenIdleAsync()
+    {
+        lock (_lock) return Task.WhenAll(_running.ToArray());
+    }
+
+    private async Task ProcessAsync(string id)
+    {
+        await _one.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            FavouriteEntry? e = Store.FindById(id);
+            if (e is null) return;
+            Store.Update(id, x => { x.Status = FavouriteStatus.Searching; x.Note = "Looking for a free copy..."; x.Attempts++; });
+            var asked = new TrackQuery(e.Title, e.Artist, e.Album, e.DurationSeconds);
+            var copies = new List<FreeCopy>();
+            string trouble = "";
+            foreach (IFreeCopySource source in _sources)
+            {
+                try
+                {
+                    copies.AddRange(await source.SearchAsync(asked, CancellationToken.None).ConfigureAwait(false));
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+                {
+                    trouble = $"{source.Name} could not be reached ({ex.Message}).";
+                    AppLog.Error("Favourite search failed", ex);
+                }
+            }
+
+            if (copies.Count == 0 && trouble.Length > 0)
+            {
+                Store.Update(id, x => { x.Status = FavouriteStatus.Error; x.Note = trouble + " Press Try again."; });
+                return;
+            }
+
+            (FreeCopy? pick, string note) = FormatPicker.Choose(copies, Store.Settings);
+            if (pick is null)
+            {
+                Store.Update(id, x => { x.Status = FavouriteStatus.NoFreeCopy; x.Note = note + " The song stays in your favourites."; });
+                return;
+            }
+
+            Store.Update(id, x => { x.Status = FavouriteStatus.Downloading; x.Note = $"Downloading {pick.Format} from {pick.SourceName}..."; });
+            try
+            {
+                string path = await _downloader.DownloadAsync(e, pick, Store.Settings.ResolvedFolder(), CancellationToken.None).ConfigureAwait(false);
+                Store.Update(id, x =>
+                {
+                    x.Status = FavouriteStatus.Downloaded;
+                    x.FilePath = path;
+                    x.Format = pick.Format;
+                    x.SourceUrl = pick.Info.PageUrl;
+                    x.LicenseName = pick.Info.LicenseName;
+                    x.LicenseUrl = pick.Info.LicenseUrl;
+                    x.Author = pick.Info.Author;
+                    x.Note = note;
+                });
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException or TaskCanceledException)
+            {
+                AppLog.Error("Favourite download failed", ex);
+                Store.Update(id, x => { x.Status = FavouriteStatus.Error; x.Note = "The download failed: " + ex.Message + " Press Try again."; });
+            }
+        }
+        finally
+        {
+            _one.Release();
+        }
+    }
+}

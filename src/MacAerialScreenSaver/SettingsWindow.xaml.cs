@@ -55,6 +55,15 @@ public partial class SettingsWindow : Window
                 AppLog.Error("Dynamic Studio could not be built", ex);
             }
         }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        try
+        {
+            FavouritesTab.Content = new Favourites.FavouritesView();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The Favourites tab could not be built", ex);
+        }
+
         ThemeManager.Attach(this);
 
         _settings = SettingsStore.Load();

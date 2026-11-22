@@ -34,6 +34,8 @@ jobs:
       - name: Run page tests
         working-directory: tools/page-tests
         run: npm test
+      - name: Run the YouTube helper extension logic tests
+        run: node tests/extension/adlogic.test.js
 
   build:
     runs-on: windows-latest

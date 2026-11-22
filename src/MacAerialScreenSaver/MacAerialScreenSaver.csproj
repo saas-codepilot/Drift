@@ -44,6 +44,7 @@
     <EmbeddedResource Include="Library\catalog.quality.json" LogicalName="catalog.quality.json" Condition="Exists('Library\catalog.quality.json')" />
     <EmbeddedResource Include="Library\catalog.curation.json" LogicalName="catalog.curation.json" Condition="Exists('Library\catalog.curation.json')" />
     <EmbeddedResource Include="Library\thumbs\*.jpg" LogicalName="thumbs/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Browser\YouTubeHelper\*" LogicalName="YouTubeHelper/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

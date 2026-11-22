@@ -99,6 +99,29 @@ internal sealed class IslandView : Border
     public Button PlayPauseButton { get; private set; } = new();
     public Button PreviousButton { get; private set; } = new();
     public Button NextButton { get; private set; } = new();
+
+    /// <summary>The heart that saves the playing song to Favourites.</summary>
+    public Button FavouriteButton { get; private set; } = new();
+
+    /// <summary>Shown only while the browser helper reports a YouTube ad.</summary>
+    public Button AdSkipButton { get; private set; } = new();
+
+    /// <summary>Is this song already a favourite?</summary>
+    public Func<MediaSessionInfo, bool>? FavouriteState { get; set; }
+
+    /// <summary>Saves the song, or removes it again; returns whether it is now a favourite.</summary>
+    public Func<MediaSessionInfo, bool>? FavouriteToggle { get; set; }
+
+    /// <summary>The ad the browser helper reports right now, if any.</summary>
+    public Func<DateTime, AdInfo?>? AdSource { get; set; }
+
+    /// <summary>The Skip ad button was pressed.</summary>
+    public Action? AdSkip { get; set; }
+
+    private Border _adBanner = new();
+    private TextBlock _adText = new();
+    private AdInfo? _ad;
+    private static readonly Brush FavouriteRed = MakeFrozen(Color.FromRgb(0xFF, 0x5D, 0x7A));
     public IslandSlider SeekBar => _bar;
     public IslandSlider VolumeBar => _volume;
     public Button BackButton { get; private set; } = new();
@@ -142,6 +165,7 @@ internal sealed class IslandView : Border
             ["title"] = _title, ["artist"] = _artist, ["play"] = PlayPauseButton, ["next"] = NextButton,
         };
         if (_settings.ShowArtwork) d["art"] = _artHolder;
+        if (_settings.ShowFavouriteButton) d["favourite"] = FavouriteButton;
         if (_expanded)
         {
             d["prev"] = PreviousButton; d["back"] = BackButton; d["fwd"] = ForwardButton; d["collapse"] = CollapseButton; d["hide"] = HideButton;
@@ -252,6 +276,26 @@ internal sealed class IslandView : Border
         ForwardButton = Skip("\uE7A6", "Forward 10 seconds", SeekMath.SkipStep);
         CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false, 28);
         HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke(), 28);
+        FavouriteButton = Glyph("\u2661", _expanded ? 16 : 14, "Save this song to Favourites", ToggleFavourite, _expanded ? 32 : 28);
+        ((TextBlock)FavouriteButton.Content).FontFamily = new FontFamily("Segoe UI Symbol");
+        AdSkipButton = new Button
+        {
+            Content = new TextBlock { Text = "Skip ad", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = _fg },
+            Template = Template(),
+            Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xB0, 0x20)),
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(6, 0, 0, 0),
+            Cursor = Cursors.Hand,
+            Focusable = false,
+            Visibility = Visibility.Collapsed,
+            Tag = "Skip ad",
+        };
+        AdSkipButton.Click += (_, _) =>
+        {
+            Interacted?.Invoke();
+            AdSkip?.Invoke();
+        };
+        _adText = new TextBlock { Text = "Advertisement playing", FontSize = 11.5, Foreground = _fg, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         ResizeGrip = null;
         _bar = new IslandSlider(_fg);
         _bar.Committed += f =>
@@ -359,11 +403,13 @@ internal sealed class IslandView : Border
     {
         var grid = new Grid { Width = IslandSizes.CompactWidth(_settings, preset), Margin = CompactMargin(preset) };
         _compactGrid = grid;
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 0 artwork
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });     // 1 text
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 2 Skip ad (only during an ad)
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 3 heart
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 4 equaliser
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 5 play
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });                           // 6 next
         _artHolder.Margin = new Thickness(0, 0, 10, 0);
         Grid.SetColumn(_artHolder, 0);
         grid.Children.Add(_artHolder);
@@ -373,12 +419,20 @@ internal sealed class IslandView : Border
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
+        Grid.SetColumn(AdSkipButton, 2);
+        grid.Children.Add(AdSkipButton);
+        if (_settings.ShowFavouriteButton)
+        {
+            Grid.SetColumn(FavouriteButton, 3);
+            grid.Children.Add(FavouriteButton);
+        }
+
         _equalizer = MakeEqualizer();
-        Grid.SetColumn(_equalizer, 2);
+        Grid.SetColumn(_equalizer, 4);
         grid.Children.Add(_equalizer);
-        Grid.SetColumn(PlayPauseButton, 3);
+        Grid.SetColumn(PlayPauseButton, 5);
         grid.Children.Add(PlayPauseButton);
-        Grid.SetColumn(NextButton, 4);
+        Grid.SetColumn(NextButton, 6);
         grid.Children.Add(NextButton);
 
         if (_settings.ShowProgress && preset.Layout == IslandPreset.Bar)
@@ -430,6 +484,20 @@ internal sealed class IslandView : Border
         top.Children.Add(corner);
         root.Children.Add(top);
 
+        var adRow = new Grid();
+        adRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        adRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_adText, 0);
+        Grid.SetColumn(AdSkipButton, 1);
+        adRow.Children.Add(_adText);
+        adRow.Children.Add(AdSkipButton);
+        _adBanner = new Border
+        {
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 6, 6, 6), Margin = new Thickness(0, 12, 0, 0),
+            Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xB0, 0x20)), Visibility = Visibility.Collapsed, Child = adRow,
+        };
+        root.Children.Add(_adBanner);
+
         _chips = new StackPanel { Orientation = Orientation.Horizontal };
         _chipScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _chips, Focusable = false, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         root.Children.Add(_chipScroll);
@@ -457,13 +525,16 @@ internal sealed class IslandView : Border
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var speaker = new TextBlock { Text = "\uE767", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         SetColumn(speaker, 0);
         SetColumn(_volume, 1);
         _volume.Margin = new Thickness(0, 0, 12, 0);
-        SetColumn(LyricsButton, 2);
+        SetColumn(FavouriteButton, 2);
+        SetColumn(LyricsButton, 3);
         volumeRow.Children.Add(speaker);
         volumeRow.Children.Add(_volume);
+        if (_settings.ShowFavouriteButton) volumeRow.Children.Add(FavouriteButton);
         volumeRow.Children.Add(LyricsButton);
         root.Children.Add(volumeRow);
 
@@ -498,6 +569,36 @@ internal sealed class IslandView : Border
     }
 
     private static void SetColumn(UIElement e, int c) => Grid.SetColumn(e, c);
+
+    private void ToggleFavourite()
+    {
+        if (_session is not { } s || FavouriteToggle is null) return;
+        FavouriteToggle(s);
+        UpdateFavourite(s);
+    }
+
+    private void UpdateFavourite(MediaSessionInfo? s)
+    {
+        bool usable = s is not null && s.Title.Length > 0 && FavouriteToggle is not null && !_sample;
+        bool on = usable && FavouriteState?.Invoke(s!) == true;
+        var t = (TextBlock)FavouriteButton.Content;
+        string glyph = on ? "\u2665" : "\u2661";
+        if (t.Text != glyph) t.Text = glyph;
+        t.Foreground = on ? FavouriteRed : _fg;
+        FavouriteButton.IsEnabled = usable;
+        FavouriteButton.Opacity = usable ? 1 : 0.45;
+        FavouriteButton.ToolTip = !usable ? "Play a song to save it to Favourites" : on ? "In your Favourites (click to remove it from the list)" : "Save this song to Favourites";
+    }
+
+    private void ApplyAd(AdInfo? ad)
+    {
+        _adBanner.Visibility = ad is not null && _expanded ? Visibility.Visible : Visibility.Collapsed;
+        AdSkipButton.Visibility = ad is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (ad is null) return;
+        ((TextBlock)AdSkipButton.Content).Text = ad.SkipPending ? "Skipping..." : ad.Outcome == "not-available" ? "Can't skip yet" : "Skip ad";
+        AdSkipButton.ToolTip = ad.CanSkip ? "Press YouTube's own Skip button" : "YouTube shows its Skip button after a few seconds, and some ads cannot be skipped";
+        _adText.Text = ad.CanSkip ? "Advertisement - it can be skipped" : "Advertisement playing";
+    }
 
     /// <summary>The three little bars that move while something is playing.</summary>
     private Panel MakeEqualizer()
@@ -582,7 +683,8 @@ internal sealed class IslandView : Border
         if (!SameTheme(theme, _theme)) SetTheme(theme);
         MediaSessionInfo? s = selected;
 
-        _title.Text = s is null ? "Nothing playing" : CompactLyricLine(s, utcNow, sample) ?? s.Display;
+        _ad = sample ? null : AdSource?.Invoke(utcNow);
+        _title.Text = s is null ? "Nothing playing" : _ad is not null && !_expanded ? "Advertisement" : CompactLyricLine(s, utcNow, sample) ?? s.Display;
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;
         _source.Text = s is null ? "" : note is not null ? note : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
         if (s is not null && note is not null && !_expanded) _artist.Text = note; // the compact pill has no source line
@@ -596,6 +698,8 @@ internal sealed class IslandView : Border
         _dot.Fill = s?.Status == MediaStatus.Playing ? PlayingGreen : _fgDim;
         _chipScroll.Visibility = _sessions.Count > 1 && _settings.ShowSource ? Visibility.Visible : Visibility.Collapsed;
         UpdateLyrics(s, utcNow);
+        UpdateFavourite(s);
+        ApplyAd(_ad);
         Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         _bar.Interactive = c.Seek;

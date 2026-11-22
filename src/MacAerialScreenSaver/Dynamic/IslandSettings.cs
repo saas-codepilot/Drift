@@ -116,6 +116,15 @@ internal sealed class IslandSettings
     /// <summary>When the Island is collapsed, the line being sung is shown in place of the song title (the title returns when there is no synced line).</summary>
     public bool LyricsInCompact { get; set; } = true;
 
+    /// <summary>A heart button on the Island that saves the playing song to Favourites.</summary>
+    public bool ShowFavouriteButton { get; set; } = true;
+
+    /// <summary>Lets the optional browser helper tell the Island about YouTube ads (a local-only listener; off until switched on).</summary>
+    public bool AdHelper { get; set; }
+
+    /// <summary>With the helper: press YouTube's own Skip button as soon as YouTube shows it.</summary>
+    public bool AdAutoSkip { get; set; } = true;
+
     /// <summary>How the lyrics text looks (font, size, colours, alignment, lines shown...).</summary>
     public LyricsStyle LyricsText { get; set; } = new();
 

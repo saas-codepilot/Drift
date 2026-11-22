@@ -105,6 +105,11 @@ internal sealed class IslandWindow : Window
         _view.Interacted += Touch;
         _view.HideRequested += () => _hiddenByUser = true;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
+        _view.FavouriteState = s => Favourites.FavouriteService.Shared.IsFavourite(s);
+        _view.FavouriteToggle = s => Favourites.FavouriteService.Shared.Toggle(s);
+        _view.AdSource = utc => _settings.AdHelper ? AdMonitor.Shared.Current(utc) : null;
+        _view.AdSkip = () => AdMonitor.Shared.RequestSkip();
+        AdBridge.Apply(_settings);
         _view.LyricsRetry = s => LyricsService.Shared.Retry(s);
         _view.LyricsImport = s => LyricsImportDialog.Pick(s);
         _view.LyricsChoose = (s, pick) => LyricsService.Shared.Choose(s, pick);

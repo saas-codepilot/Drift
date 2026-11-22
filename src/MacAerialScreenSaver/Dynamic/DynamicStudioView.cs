@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -264,6 +265,7 @@ internal sealed class DynamicStudioView : Grid
         try
         {
             DateTime now = DateTime.UtcNow;
+            UpdateAdStatus();
             IReadOnlyList<MediaSessionInfo> sessions = _service.Poll(now);
             MediaSessionInfo? selected = SourceChooser.Pick(sessions, _s.PreferredSourceId);
             _usingSample = selected is null;
@@ -344,6 +346,8 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(_autoHide);
         _seconds = SliderRow(root, "Auto-hide after", 3, 60, 1, v => _s.AutoHideSeconds = (int)v, v => v + " s");
         root.Children.Add(Muted("A new track, or moving the mouse, brings it back. Moving the mouse never ends the screen saver."));
+
+        BuildFavouriteAndAdControls(root);
 
         root.Children.Add(Section("Look"));
         _scale = SliderRow(root, "Size", IslandSettings.MinScale, IslandSettings.MaxScale, 0.05, v => _s.Scale = v, v => (int)Math.Round(v * 100) + "%");
@@ -751,6 +755,10 @@ internal sealed class DynamicStudioView : Grid
             _src.IsChecked = _s.ShowSource;
             _lyricsCheck.IsChecked = _s.ShowLyrics;
             _compactLyricsCheck.IsChecked = _s.LyricsInCompact;
+            _favCheck.IsChecked = _s.ShowFavouriteButton;
+            _adCheck.IsChecked = _s.AdHelper;
+            _adAutoCheck.IsChecked = _s.AdAutoSkip;
+            UpdateAdStatus();
             _artTheme.IsChecked = _s.ArtworkThemeActive;
             _script.SelectedIndex = _s.ScriptMode == LyricsScript.Urdu ? 1 : _s.ScriptMode == LyricsScript.Roman ? 2 : 0;
             _lrclib.IsChecked = _s.LyricsLrclib;
@@ -1003,6 +1011,66 @@ internal sealed class DynamicStudioView : Grid
     }
 
     /// <summary>A look setting changed: repaint the preview and the running desktop Island, and save shortly.</summary>
+    // ---- favourites and ads ----
+
+    private CheckBox _favCheck = new(), _adCheck = new(), _adAutoCheck = new();
+    private TextBlock _adStatus = new();
+
+    private void BuildFavouriteAndAdControls(StackPanel root)
+    {
+        root.Children.Add(Section("Favourites"));
+        _favCheck = Check("Show a heart button on the Island", v => _s.ShowFavouriteButton = v);
+        root.Children.Add(_favCheck);
+        root.Children.Add(Muted("The heart saves the playing song in the Favourites tab, where you choose the download format. Only freely licensed songs can be downloaded; nothing is taken from YouTube or Spotify."));
+
+        root.Children.Add(Section("Ads on YouTube"));
+        _adCheck = Check("Ad helper: let the browser extension tell the Island when a YouTube ad plays", v =>
+        {
+            _s.AdHelper = v;
+            AdBridge.Apply(_s);
+        });
+        root.Children.Add(_adCheck);
+        _adAutoCheck = Check("Press YouTube's own Skip button automatically as soon as it appears", v =>
+        {
+            _s.AdAutoSkip = v;
+            AdBridge.Apply(_s);
+        });
+        root.Children.Add(_adAutoCheck);
+        _adStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
+        _adStatus.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_adStatus);
+        var install = SmallButton("Install the Chrome extension", "Unpacks the helper and opens its folder", () =>
+        {
+            try
+            {
+                string folder = ExtensionInstaller.Extract();
+                ExtensionInstaller.OpenFolder(folder);
+                _adStatus.Text = "Helper unpacked to " + folder + ". Now open chrome://extensions (Edge: edge://extensions), switch on Developer mode, press Load unpacked and choose that folder, then reload your YouTube tab.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException)
+            {
+                _adStatus.Text = "The helper could not be unpacked: " + ex.Message;
+            }
+        });
+        install.HorizontalAlignment = HorizontalAlignment.Left;
+        root.Children.Add(install);
+        root.Children.Add(Muted("When an ad plays the Island shows \"Advertisement\" and a Skip ad button, so you do not have to switch back to the YouTube tab. The helper can only press YouTube's own Skip button: it cannot skip ads that YouTube does not allow you to skip (YouTube Premium removes those), and it does not block ads. It only talks to AeroScape on this computer."));
+    }
+
+    private void UpdateAdStatus()
+    {
+        if (!_s.AdHelper)
+        {
+            _adStatus.Text = "The ad helper is off.";
+            return;
+        }
+
+        AdBridgeServer? server = AdBridge.Server;
+        if (server is { IsRunning: false, Problem: { } problem}) _adStatus.Text = problem;
+        else if (AdMonitor.Shared.Connected(DateTime.UtcNow)) _adStatus.Text = "The browser extension is connected" + (AdMonitor.Shared.Current(DateTime.UtcNow) is not null ? " - an ad is playing now." : ".");
+        else _adStatus.Text = "Waiting for the browser extension. Install it with the button below and reload your YouTube tab.";
+    }
+
     // ---- lyrics text style ----
 
     private ComboBox _lFont = new(), _lUrduFont = new(), _lWeight = new(), _lAlign = new();
