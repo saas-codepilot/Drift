@@ -155,7 +155,7 @@ jobs:
           $exe = Join-Path $PWD "dist/AeroScape.exe"
           $vi = (Get-Item $exe).VersionInfo
           Write-Host "ProductName=$($vi.ProductName) FileDescription=$($vi.FileDescription) Version=$($vi.ProductVersion)"
-          if ($vi.ProductName -ne "AeroScape") { throw "ProductName is '$($vi.ProductName)', expected AeroScape" }
+          if ($vi.ProductName -ne "Drift") { throw "ProductName is '$($vi.ProductName)', expected Drift" }
           Add-Type -AssemblyName System.Drawing
           $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
           if ($null -eq $icon -or $icon.Width -lt 16) { throw "no icon could be extracted from the exe" }
