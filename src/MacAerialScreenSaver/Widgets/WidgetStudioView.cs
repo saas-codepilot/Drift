@@ -533,7 +533,7 @@ internal sealed class WidgetStudioView : UserControl
         AddSlider("Corner radius", 0, 60, w => w.CornerRadius, (w, v) => w.CornerRadius = v, "0", " px");
         AddCheck("Fade in when the screen saver starts", w => w.Animation, (w, v) => w.Animation = v);
 
-        _props.Children.Add(new Expander { Header = "Layout profiles, displays and Clean Mode", Content = layoutPanel, IsExpanded = false, Margin = new Thickness(0, 18, 0, 0) });
+        _props.Children.Add(new Expander { Header = Wrapped("Layout profiles, displays and Clean Mode"), Content = layoutPanel, IsExpanded = false, Margin = new Thickness(0, 18, 0, 0) });
 
         var note = new TextBlock
         {
@@ -791,9 +791,12 @@ internal sealed class WidgetStudioView : UserControl
         AddRow(label, box, enabled);
     }
 
+    /// <summary>Text that wraps onto a second line in a narrow panel instead of running off its edge.</summary>
+    private static TextBlock Wrapped(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
     private static Button MakeButton(string text, Action click)
     {
-        var b = new Button { Content = text, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(10, 4, 10, 4) };
+        var b = new Button { Content = Wrapped(text), Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(10, 4, 10, 4) };
         b.Click += (_, _) => click();
         return b;
     }
@@ -885,7 +888,7 @@ internal sealed class WidgetStudioView : UserControl
 
     private void AddCheck(string text, Func<WidgetConfig, bool> get, Action<WidgetConfig, bool> set, Func<WidgetConfig, bool>? enabled = null, bool always = false)
     {
-        var check = new CheckBox { Content = text, Margin = new Thickness(0, 8, 0, 0) };
+        var check = new CheckBox { Content = Wrapped(text), Margin = new Thickness(0, 8, 0, 0) };
         check.Click += (_, _) =>
         {
             if (!_loading) Apply(w => set(w, check.IsChecked == true), null);
