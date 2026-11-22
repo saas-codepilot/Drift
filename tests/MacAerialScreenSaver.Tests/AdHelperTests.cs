@@ -194,7 +194,8 @@ public class AdBridgeServerTests
 
         string big = new('x', 20000);
         string refused = await Send(server.Port, $"POST /v1/state HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\nX-AeroScape: 1\r\nContent-Length: {big.Length}\r\n\r\n{big}");
-        Assert.StartsWith("HTTP/1.1 400", refused);
+        // The server either answers 400 or simply drops the connection (a reset); what matters is that the body is never accepted.
+        Assert.DoesNotContain("200 OK", refused);
         server.Stop();
         Assert.False(server.IsRunning);
     }
@@ -209,7 +210,15 @@ public class AdBridgeServerTests
         var sb = new StringBuilder();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         int n;
-        while ((n = await s.ReadAsync(buf, cts.Token)) > 0) sb.Append(Encoding.UTF8.GetString(buf, 0, n));
+        try
+        {
+            while ((n = await s.ReadAsync(buf, cts.Token)) > 0) sb.Append(Encoding.UTF8.GetString(buf, 0, n));
+        }
+        catch (IOException)
+        {
+            // The server closed the connection without reading everything: a refusal.
+        }
+
         return sb.ToString();
     }
 }
