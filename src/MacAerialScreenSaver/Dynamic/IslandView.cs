@@ -797,7 +797,7 @@ internal sealed class IslandView : Border
         FontStyle style = lyric && _settings.CompactLyricsItalic ? FontStyles.Italic : FontStyles.Normal;
         if (_title.FontStyle != style) _title.FontStyle = style;
         string font = lyric ? _settings.CompactLyricsFont : "";
-        FontFamily family = font.Length > 0 ? new FontFamily(font) : TextElement.GetFontFamily(this);
+        FontFamily family = font.Length > 0 ? new FontFamily(font) : System.Windows.Documents.TextElement.GetFontFamily(this);
         if (!Equals(_title.FontFamily?.Source, family.Source)) _title.FontFamily = family;
         Brush brush = _fg;
         if (lyric && ColorMath.TryParse(_settings.CompactLyricsColor, out Color c))
