@@ -51,8 +51,9 @@ internal static class LayoutAudit
 
         if (fe is TextBlock tb && tb.TextWrapping == TextWrapping.NoWrap && tb.TextTrimming == TextTrimming.None && !string.IsNullOrEmpty(tb.Text) && !tb.Text.Contains('\n'))
         {
+            // a little slack: the measuring routine and the real text renderer differ by a pixel or two
             double natural = NaturalWidth(tb) + tb.Padding.Left + tb.Padding.Right;
-            if (natural > tb.ActualWidth * 1.03 + 2) // a little slack: the measuring routine and the real text renderer differ by a pixel or two issues.Add($"text cut off: {Describe(fe)} needs {natural:0} has {tb.ActualWidth:0}");
+            if (natural > tb.ActualWidth * 1.03 + 2) issues.Add($"text cut off: {Describe(fe)} needs {natural:0} has {tb.ActualWidth:0}");
         }
     }
 
