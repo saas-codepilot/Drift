@@ -903,7 +903,7 @@ internal sealed class WidgetStudioView : UserControl
         var text = new TextBox { Width = 110, HorizontalAlignment = HorizontalAlignment.Left };
         var swatch = new Border { Width = 26, Height = 26, Margin = new Thickness(8, 0, 8, 0), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
         var pick = new Button { Content = "Pick...", Padding = new Thickness(10, 3, 10, 3) };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var row = new WrapPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(text);
         row.Children.Add(swatch);
         row.Children.Add(pick);
