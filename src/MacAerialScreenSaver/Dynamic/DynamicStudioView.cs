@@ -465,6 +465,29 @@ internal sealed class DynamicStudioView : Grid
         root.Children.Add(_lyricsCheck);
         _compactLyricsCheck = Check("Show the current lyric line instead of the title when collapsed", v => _s.LyricsInCompact = v);
         root.Children.Add(_compactLyricsCheck);
+        _autoHideLyricsCheck = Check("Close the lyrics area when a song has no lyrics", v => _s.AutoHideEmptyLyrics = v);
+        root.Children.Add(_autoHideLyricsCheck);
+        root.Children.Add(Muted("Collapsed Island: how the lyric line looks (the song title keeps its normal look)."));
+        _cSize = SliderRow(root, "Collapsed lyric size", IslandSettings.MinCompactLyricsSize, IslandSettings.MaxCompactLyricsSize, 1, v => _s.CompactLyricsSize = Math.Round(v), v => (int)Math.Round(v) + " px");
+        _cFont = FontBox(v => _s.CompactLyricsFont = v);
+        var fontRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        fontRow.Children.Add(new TextBlock { Text = "Collapsed font", Width = 124, VerticalAlignment = VerticalAlignment.Center });
+        fontRow.Children.Add(_cFont);
+        root.Children.Add(fontRow);
+        _cWeight = new ComboBox { MinWidth = 140, Items = { "Light", "Normal", "Semibold", "Bold" } };
+        _cWeight.SelectionChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _s.CompactLyricsWeight = new[] { "light", "normal", "semibold", "bold" }[Math.Max(0, _cWeight.SelectedIndex)];
+            Edited();
+        };
+        var weightRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        weightRow.Children.Add(new TextBlock { Text = "Collapsed weight", Width = 124, VerticalAlignment = VerticalAlignment.Center });
+        weightRow.Children.Add(_cWeight);
+        root.Children.Add(weightRow);
+        _cItalic = Check("Italic collapsed lyric line", v => _s.CompactLyricsItalic = v);
+        root.Children.Add(_cItalic);
+        root.Children.Add(ColourRow("Collapsed colour", v => _s.CompactLyricsColor = v, out _cColor, out _cColorSwatch));
 
         var scriptRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
         scriptRow.Children.Add(new TextBlock { Text = "Show lyrics as", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
@@ -755,6 +778,12 @@ internal sealed class DynamicStudioView : Grid
             _src.IsChecked = _s.ShowSource;
             _lyricsCheck.IsChecked = _s.ShowLyrics;
             _compactLyricsCheck.IsChecked = _s.LyricsInCompact;
+            _autoHideLyricsCheck.IsChecked = _s.AutoHideEmptyLyrics;
+            _cSize.Value = _s.CompactLyricsSize;
+            SelectFont(_cFont, _s.CompactLyricsFont);
+            _cWeight.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "light", "normal", "semibold", "bold" }, _s.CompactLyricsWeight));
+            _cItalic.IsChecked = _s.CompactLyricsItalic;
+            _cColor.Text = _s.CompactLyricsColor;
             _favCheck.IsChecked = _s.ShowFavouriteButton;
             _adCheck.IsChecked = _s.AdHelper;
             _adAutoCheck.IsChecked = _s.AdAutoSkip;
@@ -1073,6 +1102,11 @@ internal sealed class DynamicStudioView : Grid
 
     // ---- lyrics text style ----
 
+    private CheckBox _autoHideLyricsCheck = new(), _cItalic = new();
+    private Slider _cSize = new();
+    private ComboBox _cFont = new(), _cWeight = new();
+    private TextBox _cColor = new();
+    private Border _cColorSwatch = new();
     private ComboBox _lFont = new(), _lUrduFont = new(), _lWeight = new(), _lAlign = new();
     private Slider _lSize = new(), _lSpacing = new(), _lContext = new(), _lOtherOpacity = new(), _lPanel = new();
     private CheckBox _lItalic = new(), _lShadow = new(), _lAnimate = new();

@@ -130,6 +130,11 @@ internal sealed class FavouritesView : Grid
             buttons.Children.Add(Btn(e.Status == FavouriteStatus.Error ? "Try again" : "Find a free copy", () => _service.Retry(e.Id)));
         }
 
+        if (e.Status != FavouriteStatus.Downloaded)
+        {
+            buttons.Children.Add(Btn("I have this file...", () => AttachOwnFile(e)));
+        }
+
         if (e.Status == FavouriteStatus.Downloaded && File.Exists(e.FilePath))
         {
             buttons.Children.Add(Btn("Open", () => Open(e.FilePath)));
@@ -154,6 +159,14 @@ internal sealed class FavouritesView : Grid
         FavouriteStatus.NoFreeCopy => e.Note,
         _ => e.Note,
     };
+
+    private void AttachOwnFile(FavouriteEntry e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Pick the music file you already have for " + e.DisplayName, Filter = "Audio and video|*.mp3;*.flac;*.wav;*.ogg;*.opus;*.m4a;*.aac;*.mp4;*.webm|All files|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        try { _service.AttachFile(e.Id, dialog.FileName); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Error("Could not add your file", ex); }
+    }
 
     private static void Open(string target)
     {

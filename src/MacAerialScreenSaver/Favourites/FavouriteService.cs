@@ -14,7 +14,7 @@ internal sealed class FavouriteService
     private static readonly Lazy<FavouriteService> SharedLazy = new(() =>
     {
         HttpClient http = NetClient.Create(TimeSpan.FromMinutes(10));
-        return new FavouriteService(new FavouriteStore(), new IFreeCopySource[] { new CommonsFreeCopySource(http) }, new FavouriteDownloader(http));
+        return new FavouriteService(new FavouriteStore(), new IFreeCopySource[] { new CommonsFreeCopySource(http), new InternetArchiveFreeCopySource(http) }, new FavouriteDownloader(http));
     });
 
     public static FavouriteService Shared => SharedLazy.Value;
@@ -49,6 +49,36 @@ internal sealed class FavouriteService
 
         (FavouriteEntry entry, bool added) = Store.Add(FavouriteEntry.From(s));
         if (added && Store.Settings.AutoDownload) StartDownload(entry.Id);
+        return true;
+    }
+
+    /// <summary>One line about a song's favourite status for the heart's tooltip (empty when it is not a favourite).</summary>
+    public string StatusFor(MediaSessionInfo? s)
+    {
+        FavouriteEntry? e = s is null || s.Title.Length == 0 ? null : Store.Find(FavouriteKey.For(s.Title, s.Artist));
+        return e is null ? "" : FavouritesView.StatusText(e);
+    }
+
+    /// <summary>"I already have this song": copies a file the user owns into the favourites folder and links it to the favourite.</summary>
+    public bool AttachFile(string id, string sourceFile)
+    {
+        FavouriteEntry? e = Store.FindById(id);
+        if (e is null || !File.Exists(sourceFile)) return false;
+        string folder = Store.Settings.ResolvedFolder();
+        Directory.CreateDirectory(folder);
+        string ext = Path.GetExtension(sourceFile);
+        string target = Path.Combine(folder, FavouriteDownloader.SafeName(e.DisplayName) + ext);
+        for (int n = 2; File.Exists(target); n++) target = Path.Combine(folder, $"{FavouriteDownloader.SafeName(e.DisplayName)} ({n}){ext}");
+        File.Copy(sourceFile, target);
+        Store.Update(id, x =>
+        {
+            x.Status = FavouriteStatus.Downloaded;
+            x.FilePath = target;
+            x.Format = ext.TrimStart('.').ToLowerInvariant();
+            x.Note = "Your own file.";
+            x.LicenseName = "";
+            x.SourceUrl = "";
+        });
         return true;
     }
 

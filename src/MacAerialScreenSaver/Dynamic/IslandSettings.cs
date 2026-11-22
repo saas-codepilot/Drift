@@ -116,6 +116,16 @@ internal sealed class IslandSettings
     /// <summary>When the Island is collapsed, the line being sung is shown in place of the song title (the title returns when there is no synced line).</summary>
     public bool LyricsInCompact { get; set; } = true;
 
+    /// <summary>Size, weight, style, font and colour of the lyric line shown in the collapsed Island (the title keeps its own look).</summary>
+    public double CompactLyricsSize { get; set; } = 17;
+    public string CompactLyricsWeight { get; set; } = "semibold";
+    public bool CompactLyricsItalic { get; set; }
+    public string CompactLyricsFont { get; set; } = "";
+    public string CompactLyricsColor { get; set; } = "";
+
+    /// <summary>Close the lyrics area of the expanded Island on a song that has no lyrics (it comes back by itself on the next song that has some).</summary>
+    public bool AutoHideEmptyLyrics { get; set; } = true;
+
     /// <summary>A heart button on the Island that saves the playing song to Favourites.</summary>
     public bool ShowFavouriteButton { get; set; } = true;
 
@@ -181,6 +191,10 @@ internal sealed class IslandSettings
         CompactExtraHeight = Clamp(CompactExtraHeight, 0, IslandSizes.MaxCompactExtra, 0);
         LyricsText ??= new LyricsStyle();
         LyricsText.Normalize();
+        CompactLyricsSize = Clamp(CompactLyricsSize, MinCompactLyricsSize, MaxCompactLyricsSize, 17);
+        CompactLyricsWeight = CompactLyricsWeight is "light" or "normal" or "bold" ? CompactLyricsWeight : "semibold";
+        CompactLyricsFont = (CompactLyricsFont ?? "").Trim();
+        CompactLyricsColor = string.IsNullOrWhiteSpace(CompactLyricsColor) ? "" : ColorMath.Normalize(CompactLyricsColor, "");
         Opacity = Clamp(Opacity, 0.4, 1.0, 0.92);
         CornerRadius = Clamp(CornerRadius, 6, 40, 26);
         AutoHideSeconds = Math.Clamp(AutoHideSeconds, 3, 120);
@@ -269,6 +283,8 @@ internal sealed class IslandSettings
         if (!GradientChosenByUser && IslandGradients.Find(p.Gradient) is { } g) ApplyGradient(g); // a gradient the user picked is theirs to keep
         Normalize();
     }
+
+    public const double MinCompactLyricsSize = 11, MaxCompactLyricsSize = 30;
 
     public IslandSettings Clone() => JsonSerializer.Deserialize<IslandSettings>(JsonSerializer.Serialize(this)) ?? new IslandSettings();
 }

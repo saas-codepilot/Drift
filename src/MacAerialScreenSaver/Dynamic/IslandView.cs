@@ -112,6 +112,9 @@ internal sealed class IslandView : Border
     /// <summary>Saves the song, or removes it again; returns whether it is now a favourite.</summary>
     public Func<MediaSessionInfo, bool>? FavouriteToggle { get; set; }
 
+    /// <summary>What happened to the saved song (looking for a copy, downloaded, none found...), shown in the heart's tooltip.</summary>
+    public Func<MediaSessionInfo, string>? FavouriteNote { get; set; }
+
     /// <summary>The ad the browser helper reports right now, if any.</summary>
     public Func<DateTime, AdInfo?>? AdSource { get; set; }
 
@@ -121,6 +124,8 @@ internal sealed class IslandView : Border
     private Border _adBanner = new();
     private TextBlock _adText = new();
     private AdInfo? _ad;
+    private Brush? _lyricBrush;
+    private string _lyricBrushKey = "";
     private static readonly Brush FavouriteRed = MakeFrozen(Color.FromRgb(0xFF, 0x5D, 0x7A));
     public IslandSlider SeekBar => _bar;
     public IslandSlider VolumeBar => _volume;
@@ -195,6 +200,8 @@ internal sealed class IslandView : Border
     }
 
     public string TitleText => _title.Text;
+
+    internal TextBlock CompactTitle => _title;
 
     /// <summary>The artwork picture shown, or null when the source gave none (then a plain placeholder is drawn).</summary>
     internal ImageSource? ArtSource => _art.Source;
@@ -276,7 +283,7 @@ internal sealed class IslandView : Border
         ForwardButton = Skip("\uE7A6", "Forward 10 seconds", SeekMath.SkipStep);
         CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false, 28);
         HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke(), 28);
-        FavouriteButton = Glyph("\u2661", _expanded ? 16 : 14, "Save this song to Favourites", ToggleFavourite, _expanded ? 32 : 28);
+        FavouriteButton = Glyph("\u2661", _expanded ? 24 : 21, "Save this song to Favourites", ToggleFavourite, _expanded ? 40 : 34);
         ((TextBlock)FavouriteButton.Content).FontFamily = new FontFamily("Segoe UI Symbol");
         AdSkipButton = new Button
         {
@@ -587,7 +594,7 @@ internal sealed class IslandView : Border
         t.Foreground = on ? FavouriteRed : _fg;
         FavouriteButton.IsEnabled = usable;
         FavouriteButton.Opacity = usable ? 1 : 0.45;
-        FavouriteButton.ToolTip = !usable ? "Play a song to save it to Favourites" : on ? "In your Favourites (click to remove it from the list)" : "Save this song to Favourites";
+        FavouriteButton.ToolTip = !usable ? "Play a song to save it to Favourites" : on ? "In your Favourites (click to remove it from the list)" + (FavouriteNote?.Invoke(s!) is { Length: > 0 } note ? "\n" + note : "") : "Save this song to Favourites";
     }
 
     private void ApplyAd(AdInfo? ad)
@@ -684,7 +691,9 @@ internal sealed class IslandView : Border
         MediaSessionInfo? s = selected;
 
         _ad = sample ? null : AdSource?.Invoke(utcNow);
-        _title.Text = s is null ? "Nothing playing" : _ad is not null && !_expanded ? "Advertisement" : CompactLyricLine(s, utcNow, sample) ?? s.Display;
+        string? lyricLine = s is null || (_ad is not null && !_expanded) ? null : CompactLyricLine(s, utcNow, sample);
+        _title.Text = s is null ? "Nothing playing" : _ad is not null && !_expanded ? "Advertisement" : lyricLine ?? s.Display;
+        StyleCompactTitle(lyricLine is not null);
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;
         _source.Text = s is null ? "" : note is not null ? note : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
         if (s is not null && note is not null && !_expanded) _artist.Text = note; // the compact pill has no source line
@@ -777,13 +786,50 @@ internal sealed class IslandView : Border
         return _lineText.Length > 0 ? _lineText : null;
     }
 
+    /// <summary>The collapsed lyric line has its own look (Dynamic Studio > Lyrics); the song title keeps the normal one.</summary>
+    private void StyleCompactTitle(bool lyric)
+    {
+        if (_expanded) return;
+        double size = lyric ? _settings.CompactLyricsSize : 13;
+        if (_title.FontSize != size) _title.FontSize = size;
+        FontWeight weight = !lyric ? FontWeights.SemiBold : _settings.CompactLyricsWeight switch { "light" => FontWeights.Light, "normal" => FontWeights.Normal, "bold" => FontWeights.Bold, _ => FontWeights.SemiBold };
+        if (_title.FontWeight != weight) _title.FontWeight = weight;
+        FontStyle style = lyric && _settings.CompactLyricsItalic ? FontStyles.Italic : FontStyles.Normal;
+        if (_title.FontStyle != style) _title.FontStyle = style;
+        string font = lyric ? _settings.CompactLyricsFont : "";
+        FontFamily family = font.Length > 0 ? new FontFamily(font) : TextElement.GetFontFamily(this);
+        if (!Equals(_title.FontFamily?.Source, family.Source)) _title.FontFamily = family;
+        Brush brush = _fg;
+        if (lyric && ColorMath.TryParse(_settings.CompactLyricsColor, out Color c))
+        {
+            if (_lyricBrush is null || _lyricBrushKey != _settings.CompactLyricsColor)
+            {
+                _lyricBrush = MakeFrozen(c);
+                _lyricBrushKey = _settings.CompactLyricsColor;
+            }
+
+            brush = _lyricBrush;
+        }
+
+        if (!ReferenceEquals(_title.Foreground, brush)) _title.Foreground = brush;
+    }
+
     private void UpdateLyrics(MediaSessionInfo? s, DateTime utcNow)
     {
         if (_lyrics is null) return;
+        _lyrics.Visibility = Visibility.Visible;
         if (s is null) _lyrics.ShowMessage("Nothing playing");
         else if (_sample) _lyrics.ShowMessage("Sample track - lyrics are looked up for real songs");
         else if (LyricsSource is null) _lyrics.ShowMessage("Lyrics are not available here");
-        else _lyrics.Show(LyricsSource(s), LyricsService.KeyFor(s), s.PositionNow(utcNow));
+        else
+        {
+            LyricsState state = LyricsSource(s);
+            string key = LyricsService.KeyFor(s);
+            _lyrics.Show(state, key, s.PositionNow(utcNow));
+            // A song with no lyrics: close the lyrics area instead of leaving an empty box (the next song that has lyrics opens it again).
+            bool empty = state.Key == key && state.Status is LyricsStatus.NotFound or LyricsStatus.Instrumental;
+            if (empty && _settings.AutoHideEmptyLyrics) _lyrics.Visibility = Visibility.Collapsed;
+        }
     }
 
     private static bool SameTheme(ArtworkTheme? a, ArtworkTheme? b) =>
