@@ -185,14 +185,14 @@ internal sealed class FavouriteService
 
             if (copies.Count == 0 && trouble.Length > 0)
             {
-                Store.Update(id, x => { x.Status = FavouriteStatus.Error; x.Note = trouble + " Press Try again."; });
+                Store.Update(id, x => { if (x.Status == FavouriteStatus.Downloaded) return; x.Status = FavouriteStatus.Error; x.Note = trouble + " Press Try again."; });
                 return;
             }
 
             (FreeCopy? pick, string note) = FormatPicker.Choose(copies, Store.Settings);
             if (pick is null)
             {
-                Store.Update(id, x => { x.Status = FavouriteStatus.NoFreeCopy; x.Note = note + " The song stays in your favourites."; });
+                Store.Update(id, x => { if (x.Status == FavouriteStatus.Downloaded) return; x.Status = FavouriteStatus.NoFreeCopy; x.Note = note + " The song stays in your favourites."; });
                 return;
             }
 
@@ -215,7 +215,7 @@ internal sealed class FavouriteService
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException or TaskCanceledException)
             {
                 AppLog.Error("Favourite download failed", ex);
-                Store.Update(id, x => { x.Status = FavouriteStatus.Error; x.Note = "The download failed: " + ex.Message + " Press Try again."; });
+                Store.Update(id, x => { if (x.Status == FavouriteStatus.Downloaded) return; x.Status = FavouriteStatus.Error; x.Note = "The download failed: " + ex.Message + " Press Try again."; });
             }
         }
         finally

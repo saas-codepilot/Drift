@@ -70,6 +70,7 @@ public class AttachOwnFileTests
         string dir = FavFixtures.TempFolder();
         var store = new FavouriteStore(Path.Combine(dir, "favourites.json"));
         store.Settings.Folder = Path.Combine(dir, "music");
+        store.Settings.AutoDownload = false;
         var svc = new FavouriteService(store, Array.Empty<IFreeCopySource>(), new FavouriteDownloader(new HttpClient(new FakeHttp())));
         svc.Toggle(FavFixtures.Song());
         string mine = Path.Combine(dir, "mine.mp3");
