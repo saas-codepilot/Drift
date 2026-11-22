@@ -226,7 +226,7 @@ public sealed class LrclibProviderTests
     public void TheClient_IdentifiesAeroScape_AsTheServiceAsks()
     {
         using HttpClient client = LrclibProvider.CreateClient();
-        Assert.StartsWith("AeroScape/", client.DefaultRequestHeaders.UserAgent.ToString());
+        Assert.StartsWith("Drift/", client.DefaultRequestHeaders.UserAgent.ToString());
         Assert.StartsWith("https://", LrclibProvider.BaseUrl);
     }
 
