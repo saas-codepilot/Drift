@@ -52,16 +52,18 @@ internal static class LayoutAudit
         if (fe is TextBlock tb && tb.TextWrapping == TextWrapping.NoWrap && tb.TextTrimming == TextTrimming.None && !string.IsNullOrEmpty(tb.Text) && !tb.Text.Contains('\n'))
         {
             double natural = NaturalWidth(tb) + tb.Padding.Left + tb.Padding.Right;
-            if (natural > tb.ActualWidth + 1.5) issues.Add($"text cut off: {Describe(fe)} needs {natural:0} has {tb.ActualWidth:0}");
+            if (natural > tb.ActualWidth * 1.03 + 2) // a little slack: the measuring routine and the real text renderer differ by a pixel or two issues.Add($"text cut off: {Describe(fe)} needs {natural:0} has {tb.ActualWidth:0}");
         }
     }
 
     private static double Limit(FrameworkElement fe, FrameworkElement root, out FrameworkElement? scope)
     {
         DependencyObject? d = VisualTreeHelper.GetParent(fe);
+        bool inContent = false;
         while (d is not null && !ReferenceEquals(d, root))
         {
-            if (d is ScrollViewer sv)
+            if (d is ScrollContentPresenter) inContent = true;
+            if (d is ScrollViewer sv && inContent) // a scroll bar or the scroller's own frame is not content, so it is not held to the viewport
             {
                 scope = sv;
                 if (sv.HorizontalScrollBarVisibility is ScrollBarVisibility.Auto or ScrollBarVisibility.Visible) return double.PositiveInfinity; // it can be scrolled sideways

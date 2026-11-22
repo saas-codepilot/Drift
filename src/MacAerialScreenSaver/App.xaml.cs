@@ -172,6 +172,7 @@ public partial class App : Application
             }
 
             report.AppendLine($"layout audit: {layoutIssues} issue(s) in total");
+            if (layoutIssues > 0) ok = false; // something is cut off at the edge on at least one tab
 
             if (window.DynamicStudio is null)
             {
