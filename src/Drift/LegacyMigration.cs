@@ -2,7 +2,7 @@ using System.IO;
 using Drift.Library;
 using Microsoft.Win32;
 
-namespace MacAerialScreenSaver;
+namespace Drift;
 
 /// <summary>
 /// One-time tidy-up for people who used the program under its old names (AeroScape / MacAerialScreenSaver): the settings folder is moved to
