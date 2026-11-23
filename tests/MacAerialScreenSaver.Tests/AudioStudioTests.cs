@@ -222,8 +222,8 @@ public class BandMapperTests
         AudioFrame kick = AudioFixtures.FrameOf(80, 0.8);
         m.Update(AudioFixtures.At(kick, now + 600), S(), 1 / 60.0, now + 600);
         Assert.True(m.Beat > 0.9);
-        for (int i = 1; i <= 30; i++) m.Update(AudioFixtures.At(kick, now + 600 + i * 16), S(), 1 / 60.0, now + 600 + i * 16);
-        Assert.True(m.Beat < 0.5);
+        for (int i = 1; i <= 30; i++) m.Update(null, S(), 1 / 60.0, now + 600 + i * 16); // the kick ends
+        Assert.True(m.Beat < 0.2);
     }
 }
 
