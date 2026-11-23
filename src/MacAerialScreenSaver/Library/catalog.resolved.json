@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-11-16",
+  "generatedUtc": "2026-11-23",
   "items": {
     "neowise-from-the-international-space-station": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8a/NEOWISE_from_the_International_space_station.webm",
@@ -143,7 +143,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 14626158,
-      "thumbSeconds": 184
+      "thumbSeconds": 111
     },
     "night-view-chicago": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/85/Night_view_of_Chicago.webm",
@@ -175,10 +175,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Galveston_Beach_Seawall_and_Pleasure_Pier_4k_Drone_Video_Summer_2021.webm",
       "sha1": "066959ca1d9579eff88030cce1294305fedd00e1",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/90/Galveston_Beach_Seawall_and_Pleasure_Pier_4k_Drone_Video_Summer_2021.webm/Galveston_Beach_Seawall_and_Pleasure_Pier_4k_Drone_Video_Summer_2021.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3195517,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 33
     },
     "doringbaai-lighthouse": {
@@ -197,7 +197,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 7164918,
-      "thumbSeconds": 74
+      "thumbSeconds": 44
     },
     "aerial-views-of-windang-island-and-lake-illa": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm",
@@ -251,7 +251,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 2161367,
-      "thumbSeconds": 28
+      "thumbSeconds": 17
     },
     "drone-flight-cape-kiwanda-pacific-city-orego": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/3/32/Drone_Flight-_Cape_Kiwanda%2C_Pacific_City%2C_Oregon.webm",
@@ -265,10 +265,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Drone_Flight-_Cape_Kiwanda,_Pacific_City,_Oregon.webm",
       "sha1": "93e43ff50e581b06e33220f03b4d228df27d0caf",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/32/Drone_Flight-_Cape_Kiwanda%2C_Pacific_City%2C_Oregon.webm/Drone_Flight-_Cape_Kiwanda%2C_Pacific_City%2C_Oregon.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 4286591,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 35
     },
     "destination-oregon-coast-perfect-for-cinemat": {
@@ -341,7 +341,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 9686106,
-      "thumbSeconds": 128
+      "thumbSeconds": 77
     },
     "wallis-et-futuna-16-ans-apres": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/fd/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm",
@@ -355,10 +355,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm",
       "sha1": "a11c0389821154e6dfba566cc0ec50b559bc20cd",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fd/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 15912484,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 92
     },
     "aerial-views-of-green-sea-turtle-chelonia-my": {
@@ -395,7 +395,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 8211907,
-      "thumbSeconds": 95
+      "thumbSeconds": 57
     },
     "aerial-view-of-a-blacktip-reef-shark-carchar": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/87/Aerial_view_of_a_blacktip_reef_shark_%28Carcharhinus_melanopterus%29_at_Lady_Musgrave_Island%2C_Queensland%2C_Australia.webm",
@@ -535,11 +535,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:%C3%84lplihorn_(Albula_Range),_aerial_video.webm",
       "sha1": "6158f88acff4666e8672e8d18cf5700787e94220",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3018033,
-      "thumbSeconds": 38
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 22
     },
     "test-area-of-wsl-institute-for-snow-and-aval": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/0/05/Test_area_of_WSL_Institute_for_Snow_and_Avalanche_Research_SLF%2C_Weissfluhjoch%2C_aerial_video.webm",
@@ -611,7 +611,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 7240458,
-      "thumbSeconds": 106
+      "thumbSeconds": 64
     },
     "snow-forest-drive": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Aerial_views_of_a_car_driving_in_snow_through_a_forest.webm",
@@ -625,10 +625,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_a_car_driving_in_snow_through_a_forest.webm",
       "sha1": "65e5f9074b555d4f1028d43977b83c8dfab681ae",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/ea/Aerial_views_of_a_car_driving_in_snow_through_a_forest.webm/Aerial_views_of_a_car_driving_in_snow_through_a_forest.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1915902,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 15
     },
     "molalla-river-in-autumn-45228879031": {
@@ -665,7 +665,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 12837612,
-      "thumbSeconds": 264
+      "thumbSeconds": 158
     },
     "the-slufter-from-above": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/12/The_Slufter_from_above.webm",
@@ -733,11 +733,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Landwasserviadukt,_aerial_video.webm",
       "sha1": "2fe22231cc77640e29c923590691858e88121062",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/72/Landwasserviadukt%2C_aerial_video.webm/Landwasserviadukt%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 11697700,
-      "thumbSeconds": 84
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 50
     },
     "monte-bre-aerial-recording": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/68/Monte_Br%C3%A8%2C_aerial_recording.webm",
@@ -791,7 +791,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 1787304,
-      "thumbSeconds": 16
+      "thumbSeconds": 10
     },
     "aerial-views-of-vineyards-in-autumn-in-the-a": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Aerial_views_of_vineyards_in_Autumn_in_the_Alsace_wine_region_of_France.webm",
@@ -809,7 +809,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 8983459,
-      "thumbSeconds": 66
+      "thumbSeconds": 110
     },
     "zajeci-vineyards": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/25/Wineyards_at_Zaje%C4%8D%C3%AD.webm",
@@ -1187,7 +1187,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 4653232,
-      "thumbSeconds": 54
+      "thumbSeconds": 33
     },
     "rhaeadr-ewynnol-wales": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm",
@@ -1205,7 +1205,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 6656110,
-      "thumbSeconds": 37
+      "thumbSeconds": 61
     },
     "hong-kong-island-at-night": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Hong_Kong_Island_Night_Cityscape_2020.webm",
@@ -1219,10 +1219,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Island_Night_Cityscape_2020.webm",
       "sha1": "1fe903938faf208e6ffdd839f782e93c30d7632c",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8d/Hong_Kong_Island_Night_Cityscape_2020.webm/Hong_Kong_Island_Night_Cityscape_2020.webm.480p.vp9.webm",
-      "previewWidth": 854,
-      "previewHeight": 450,
-      "previewSizeBytes": 8244171,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 16
     }
   }
