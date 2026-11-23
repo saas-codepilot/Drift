@@ -7,6 +7,8 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Drift.Widgets;
 
+using Drift.Appearance;
+
 namespace Drift.Dynamic;
 
 /// <summary>
@@ -871,37 +873,34 @@ internal sealed class DynamicStudioView : Grid
 
         root.Children.Add(swatches);
 
-        TextBox Hex(Action<string> set, out Border swatch)
+        ColorField Hex(Action<string> set, string defaultValue)
         {
-            var box = new TextBox { Width = 84, MaxLength = 7, Margin = new Thickness(0, 0, 6, 0), VerticalContentAlignment = VerticalAlignment.Center };
-            var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 14, 0), BorderThickness = new Thickness(1) };
-            sw.SetResourceReference(Border.BorderBrushProperty, "Line");
-            swatch = sw;
-            box.TextChanged += (_, _) =>
+            var field = new ColorField("", defaultValue);
+            field.HexBox.TextChanged += (_, _) =>
             {
-                bool ok = ColorMath.TryParse(box.Text, out Color c);
-                if (ok) sw.Background = new SolidColorBrush(c);
-                box.BorderBrush = ok ? null : Brushes.IndianRed;
+                bool ok = ColorMath.TryParse(field.HexBox.Text, out Color c);
                 if (_loading || !ok) return;
                 set(ColorMath.ToHex(c));
                 _s.GradientKey = IslandGradients.Custom;
                 { _s.GradientChosenByUser = true; _s.AutoArtworkTheme = false; }
                 Edited();
             };
-            return box;
+            return field;
         }
 
         var colours = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        colours.Children.Add(new TextBlock { Text = "From", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = Brushes.Gray });
-        _startHex = Hex(v => _s.GradientStart = v, out _startSwatch);
-        colours.Children.Add(_startHex);
-        colours.Children.Add(_startSwatch);
-        colours.Children.Add(new TextBlock { Text = "To", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = Brushes.Gray });
-        _endHex = Hex(v => _s.GradientEnd = v, out _endSwatch);
-        colours.Children.Add(_endHex);
-        colours.Children.Add(_endSwatch);
+        colours.Children.Add(MutedLabel("From"));
+        ColorField startField = Hex(v => _s.GradientStart = v, "#7A5CFF");
+        _startHex = startField.HexBox;
+        _startSwatch = startField.Swatch;
+        colours.Children.Add(startField);
+        colours.Children.Add(MutedLabel("To"));
+        ColorField endField = Hex(v => _s.GradientEnd = v, "#2BA7FF");
+        _endHex = endField.HexBox;
+        _endSwatch = endField.Swatch;
+        colours.Children.Add(endField);
         root.Children.Add(colours);
-        root.Children.Add(Muted("Type a colour such as #FF7A59. Text, artwork and buttons switch between light and dark automatically so they stay readable on any gradient."));
+        root.Children.Add(Muted("Click a swatch to open the colour picker, or type a colour such as #FF7A59. Text, artwork and buttons switch between light and dark automatically so they stay readable on any gradient."));
 
         _angle = SliderRow(root, "Direction", 0, 360, 5, v =>
         {
@@ -1138,31 +1137,34 @@ internal sealed class DynamicStudioView : Grid
         box.SelectedIndex = i;
     }
 
+    private static TextBlock MutedLabel(string text)
+    {
+        var t = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        return t;
+    }
+
     private Panel ColourRow(string label, Action<string> set, out TextBox box, out Border swatch)
     {
         var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 124, VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        var tb = new TextBox { Width = 84, MaxLength = 7, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "A colour such as #FFD166. Empty = automatic (follows the Island's colours)." };
-        var sw = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0) };
-        sw.SetResourceReference(Border.BorderBrushProperty, "Line");
-        tb.TextChanged += (_, _) =>
+        var field = new ColorField("", "", allowEmpty: true);
+        field.HexBox.ToolTip = "A colour such as #FFD166. Empty = automatic (follows the Island's colours).";
+        field.HexBox.TextChanged += (_, _) =>
         {
-            bool empty = tb.Text.Trim().Length == 0;
-            bool ok = ColorMath.TryParse(tb.Text, out System.Windows.Media.Color c);
-            sw.Background = ok ? new SolidColorBrush(c) : Brushes.Transparent;
-            tb.BorderBrush = ok || empty ? null : Brushes.IndianRed;
+            bool empty = field.HexBox.Text.Trim().Length == 0;
+            bool ok = ColorMath.TryParse(field.HexBox.Text, out System.Windows.Media.Color c);
             if (_loading || !(ok || empty)) return;
             set(empty ? "" : ColorMath.ToHex(c));
             Edited();
         };
-        var auto = SmallButton("Automatic", "Follow the Island's own text colours", () => tb.Text = "");
+        var auto = SmallButton("Automatic", "Follow the Island's own text colours", () => field.HexBox.Text = "");
         row.Children.Add(name);
-        row.Children.Add(tb);
-        row.Children.Add(sw);
+        row.Children.Add(field);
         row.Children.Add(auto);
-        box = tb;
-        swatch = sw;
+        box = field.HexBox;
+        swatch = field.Swatch;
         return row;
     }
 

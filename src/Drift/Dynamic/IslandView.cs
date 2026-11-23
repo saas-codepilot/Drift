@@ -84,7 +84,17 @@ internal sealed class IslandView : Border
         InputRules.SetKeepAlive(this, true);
         System.Windows.Documents.TextElement.SetFontFamily(this, new FontFamily("Segoe UI Variable Display, Segoe UI"));
         Rebuild();
+        // The Favourites icon follows Theme & Appearance live: it restyles as soon as the settings change, and stops listening when the Island goes away.
+        Loaded += (_, _) => Appearance.AppearanceService.Shared.Changed += OnAppearanceChanged;
+        Unloaded += (_, _) => Appearance.AppearanceService.Shared.Changed -= OnAppearanceChanged;
     }
+
+    /// <summary>The Favourites icon look. Defaults to the shared Theme &amp; Appearance setting; tests give a view its own.</summary>
+    internal Appearance.HeartSettings? HeartOverride { get; set; }
+
+    private Appearance.HeartSettings Heart => HeartOverride ?? Appearance.AppearanceService.Shared.Heart;
+
+    private void OnAppearanceChanged() => Dispatcher.BeginInvoke(new Action(() => UpdateFavourite(_session)));
 
     /// <summary>Raised for any click on the Island, so the host can restart the auto-hide timer.</summary>
     public event Action? Interacted;
@@ -127,7 +137,6 @@ internal sealed class IslandView : Border
     private Audio.VisualizerControl? _miniViz;
     private Brush? _lyricBrush;
     private string _lyricBrushKey = "";
-    private static readonly Brush FavouriteRed = MakeFrozen(Color.FromRgb(0xFF, 0x5D, 0x7A));
     public IslandSlider SeekBar => _bar;
     public IslandSlider VolumeBar => _volume;
     public Button BackButton { get; private set; } = new();
@@ -284,8 +293,8 @@ internal sealed class IslandView : Border
         ForwardButton = Skip("\uE7A6", "Forward 10 seconds", SeekMath.SkipStep);
         CollapseButton = Glyph("\uE70D", 11, "Collapse", () => Expanded = false, 28);
         HideButton = Glyph("\uE711", 11, "Hide the Island", () => HideRequested?.Invoke(), 28);
-        FavouriteButton = Glyph("\u2661", _expanded ? 24 : 21, "Save this song to Favourites", ToggleFavourite, _expanded ? 40 : 34);
-        ((TextBlock)FavouriteButton.Content).FontFamily = new FontFamily("Segoe UI Symbol");
+        FavouriteButton = Glyph("\u2661", _expanded ? 24 : 21, "Save this song to Favourites", ToggleFavourite, Appearance.HeartIcon.ButtonSide(_expanded ? 40 : 34, Heart));
+        Appearance.HeartIcon.Apply((TextBlock)FavouriteButton.Content, Heart, false, _fg, _expanded ? 24 : 21);
         AdSkipButton = new Button
         {
             Content = new TextBlock { Text = "Skip ad", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = _fg },
@@ -593,9 +602,10 @@ internal sealed class IslandView : Border
         bool usable = s is not null && s.Title.Length > 0 && FavouriteToggle is not null && !_sample;
         bool on = usable && FavouriteState?.Invoke(s!) == true;
         var t = (TextBlock)FavouriteButton.Content;
-        string glyph = on ? "\u2665" : "\u2661";
-        if (t.Text != glyph) t.Text = glyph;
-        t.Foreground = on ? FavouriteRed : _fg;
+        Appearance.HeartSettings heart = Heart;
+        Appearance.HeartIcon.Apply(t, heart, on, _fg, _expanded ? 24 : 21);
+        double side = Appearance.HeartIcon.ButtonSide(_expanded ? 40 : 34, heart);
+        if (Math.Abs(FavouriteButton.Width - side) > 0.5) FavouriteButton.Width = FavouriteButton.Height = side;
         FavouriteButton.IsEnabled = usable;
         FavouriteButton.Opacity = usable ? 1 : 0.45;
         FavouriteButton.ToolTip = !usable ? "Play a song to save it to Favourites" : on ? "In your Favourites (click to remove it from the list)" + (FavouriteNote?.Invoke(s!) is { Length: > 0 } note ? "\n" + note : "") : "Save this song to Favourites";

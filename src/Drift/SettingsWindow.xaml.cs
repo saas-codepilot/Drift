@@ -66,6 +66,15 @@ public partial class SettingsWindow : Window
 
         try
         {
+            AppearanceTab.Content = new Appearance.AppearanceView();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The Theme & Appearance tab could not be built", ex);
+        }
+
+        try
+        {
             FavouritesTab.Content = new Favourites.FavouritesView();
         }
         catch (Exception ex)
@@ -77,7 +86,9 @@ public partial class SettingsWindow : Window
 
         _settings = SettingsStore.Load();
         // Set before the window is shown, so the handler (which ignores changes until loaded) does not run.
-        (_settings.Theme == ThemeManager.Light ? ThemeLightRadio : ThemeDarkRadio).IsChecked = true;
+        SyncThemeRadios();
+        Loaded += (_, _) => Appearance.AppearanceService.Shared.Changed += SyncThemeRadios;
+        Closed += (_, _) => Appearance.AppearanceService.Shared.Changed -= SyncThemeRadios;
         _library = LibraryService.CreateDefault(_settings.LibraryVideoIds, _settings.FavoriteIds);
         var localFavorites = new HashSet<string>(_settings.FavoriteLocalPaths, StringComparer.OrdinalIgnoreCase);
         _custom = new ObservableCollection<LocalVideoItem>(_settings.VideoPaths.Select(p => new LocalVideoItem(p, localFavorites.Contains(p))));
@@ -145,14 +156,38 @@ public partial class SettingsWindow : Window
     private bool _widenedForWidgets;
 
     /// <summary>The tabs, for the check that opens every tab of the real window.</summary>
-    internal IReadOnlyList<TabItem> Tabs => MainTabs.Items.OfType<TabItem>().ToList();
+    internal IReadOnlyList<TabItem> Tabs
+    {
+        get
+        {
+            // The top-level tabs, followed by the sections inside Settings, so the check that opens every screen reaches those too.
+            var all = new List<TabItem>();
+            foreach (TabItem tab in MainTabs.Items.OfType<TabItem>())
+            {
+                all.Add(tab);
+                if (ReferenceEquals(tab, SettingsTab)) all.AddRange(SettingsSections.Items.OfType<TabItem>());
+            }
+
+            return all;
+        }
+    }
 
     internal Widgets.WidgetStudioView? Studio => _studio;
 
     /// <summary>Null when the Dynamic Studio could not be built (the /tabtest run reports that as a failure).</summary>
     internal Dynamic.DynamicStudioView? DynamicStudio { get; private set; }
 
-    internal void SelectTab(TabItem tab) => MainTabs.SelectedItem = tab;
+    internal void SelectTab(TabItem tab)
+    {
+        if (SettingsSections.Items.Contains(tab))
+        {
+            MainTabs.SelectedItem = SettingsTab;
+            SettingsSections.SelectedItem = tab;
+            return;
+        }
+
+        MainTabs.SelectedItem = tab;
+    }
 
     /// <summary>
     /// Only chooses which tab is shown. (SelectionChanged also bubbles up from combo boxes and lists inside the tabs, so only the tab strip itself counts.)
@@ -456,19 +491,34 @@ public partial class SettingsWindow : Window
         LibraryList.ItemsPanel = (ItemsPanelTemplate)FindResource(list ? "ListPanel" : "GridPanel");
     }
 
-    /// <summary>Dark/Light switch: restyles the whole app at once and remembers the choice without touching other unsaved edits.</summary>
+    private bool _syncingTheme;
+
+    /// <summary>The header's Dark/Light switch shows the plain choice; when a custom theme is active neither side is lit.</summary>
+    private void SyncThemeRadios()
+    {
+        _syncingTheme = true;
+        try
+        {
+            bool custom = Appearance.AppearanceService.Shared.Active is not null;
+            ThemeDarkRadio.IsChecked = !custom && _settings.Theme != ThemeManager.Light;
+            ThemeLightRadio.IsChecked = !custom && _settings.Theme == ThemeManager.Light;
+        }
+        finally
+        {
+            _syncingTheme = false;
+        }
+    }
+
+    /// <summary>Dark/Light switch: restyles the whole app at once and remembers the choice without touching other unsaved edits. Choosing one leaves any custom theme.</summary>
     private void OnThemeChecked(object sender, RoutedEventArgs e)
     {
-        if (!IsLoaded || sender is not RadioButton { Tag: string name })
+        if (!IsLoaded || _syncingTheme || sender is not RadioButton { Tag: string name })
         {
             return;
         }
 
-        ThemeManager.Apply(name);
-        _settings.Theme = ThemeManager.Current;
-        SaverSettings stored = SettingsStore.Load();
-        stored.Theme = ThemeManager.Current;
-        SettingsStore.Save(stored);
+        Appearance.AppearanceService.Shared.UseBuiltIn(name);
+        _settings.Theme = ThemeManager.Normalize(name);
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)

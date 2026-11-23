@@ -900,45 +900,19 @@ internal sealed class WidgetStudioView : UserControl
 
     private void AddColor(string label, Func<WidgetConfig, string> get, Action<WidgetConfig, string> set)
     {
-        var text = new TextBox { Width = 110, HorizontalAlignment = HorizontalAlignment.Left };
-        var swatch = new Border { Width = 26, Height = 26, Margin = new Thickness(8, 0, 8, 0), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
-        var pick = new Button { Content = "Pick...", Padding = new Thickness(10, 3, 10, 3) };
-        var row = new WrapPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(text);
-        row.Children.Add(swatch);
-        row.Children.Add(pick);
+        var field = new Appearance.ColorField("", "#FFFFFF") { HorizontalAlignment = HorizontalAlignment.Left };
+        TextBox text = field.HexBox;
 
-        void Show(string hex) => swatch.Background = WidgetVisual.Ink(hex);
         void Commit(string hex)
         {
             if (_loading || !ColorText.TryParse(hex, out _, out _, out _, out _)) return;
             string normalized = ColorText.OrDefault(hex, "#FFFFFF");
-            Show(normalized);
             Apply(w => set(w, normalized), null);
         }
 
-        text.LostFocus += (_, _) => Commit(text.Text);
-        text.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) Commit(text.Text);
-        };
-        pick.Click += (_, _) =>
-        {
-            ColorText.TryParse(text.Text, out byte a, out byte r, out byte g, out byte b);
-            using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(r, g, b) };
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                string hex = $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
-                text.Text = hex;
-                Commit(hex);
-            }
-        };
-        _sync.Add(w =>
-        {
-            text.Text = get(w);
-            Show(get(w));
-        });
-        AddRow(label, row, null);
+        text.TextChanged += (_, _) => Commit(text.Text);
+        _sync.Add(w => text.Text = get(w));
+        AddRow(label, field, null);
     }
 
     // ---------------------------------------------------------------- editing

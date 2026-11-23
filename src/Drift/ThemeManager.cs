@@ -16,9 +16,11 @@ internal static class ThemeManager
     public static string Normalize(string? name) => string.Equals(name?.Trim(), Light, StringComparison.OrdinalIgnoreCase) ? Light : Dark;
 
     /// <summary>Loads the theme dictionary into the application resources. Every DynamicResource updates immediately.</summary>
-    public static void Apply(string? name)
+    public static void Apply(string? name, Appearance.AppearanceService? appearance = null)
     {
-        Current = Normalize(name);
+        Appearance.AppearanceService service = appearance ?? Appearance.AppearanceService.Shared;
+        // A custom theme sits on the Dark or Light dictionary that suits its background; otherwise the plain choice decides.
+        Current = service.BaseFor() ?? Normalize(name);
         Application? app = Application.Current;
         if (app is null)
         {
@@ -36,6 +38,8 @@ internal static class ThemeManager
         }
 
         merged.Insert(0, new ResourceDictionary { Source = new Uri($"pack://application:,,,/Drift;component/Themes/{Current}.xaml", UriKind.Absolute) });
+
+        service.ApplyTo(app);
 
         foreach (Window window in app.Windows)
         {

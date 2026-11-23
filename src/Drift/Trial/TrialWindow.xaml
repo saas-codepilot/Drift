@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Playback trial - MediaElement vs WebView2"
         Width="1360" Height="820" MinWidth="900" MinHeight="560"
-        Background="#FF1E1E1E"
+        Background="{DynamicResource WindowBg}"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <!-- The trial is a test tool with its own dark look: keep it dark even when the app is in the Light theme. -->
@@ -15,19 +15,19 @@
     </Window.Resources>
     <DockPanel>
 
-        <Border x:Name="TopBar" DockPanel.Dock="Top" Background="#FF2B2B2B" Padding="10,8,10,4">
+        <Border x:Name="TopBar" DockPanel.Dock="Top" Background="{DynamicResource Panel}" Padding="10,8,10,4">
             <WrapPanel Orientation="Horizontal">
                 <Button Content="Choose video..." Padding="12,4" Margin="0,0,10,4" Click="OnChooseVideo" />
                 <TextBlock x:Name="VideoNameText" Foreground="White" VerticalAlignment="Center"
                            Margin="0,0,24,4" MaxWidth="260" TextTrimming="CharacterEllipsis" />
 
-                <TextBlock Text="Engine:" Foreground="#FFAAAAAA" VerticalAlignment="Center" Margin="0,0,8,4" />
+                <TextBlock Text="Engine:" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,4" />
                 <RadioButton x:Name="EngineMedia" Content="MediaElement (current)" GroupName="engine" IsChecked="True"
                              Foreground="White" VerticalAlignment="Center" Margin="0,0,12,4" Checked="OnOptionChanged" />
                 <RadioButton x:Name="EngineWeb" Content="WebView2" GroupName="engine"
                              Foreground="White" VerticalAlignment="Center" Margin="0,0,24,4" Checked="OnOptionChanged" />
 
-                <TextBlock Text="Show:" Foreground="#FFAAAAAA" VerticalAlignment="Center" Margin="0,0,8,4" />
+                <TextBlock Text="Show:" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,4" />
                 <RadioButton x:Name="ScaleFit" Content="Fit screen" GroupName="scale" IsChecked="True"
                              Foreground="White" VerticalAlignment="Center" Margin="0,0,12,4" Checked="OnOptionChanged" />
                 <RadioButton x:Name="ScaleNative" Content="1:1 pixels" GroupName="scale"
@@ -41,14 +41,14 @@
             </WrapPanel>
         </Border>
 
-        <Border x:Name="BottomBar" DockPanel.Dock="Bottom" Background="#FF2B2B2B" Padding="10,6">
-            <TextBlock x:Name="HintText" Foreground="#FFAAAAAA" TextWrapping="Wrap" />
+        <Border x:Name="BottomBar" DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" Padding="10,6">
+            <TextBlock x:Name="HintText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
         </Border>
 
-        <Border x:Name="ReportPanel" DockPanel.Dock="Right" Width="480" Background="#FF252526">
+        <Border x:Name="ReportPanel" DockPanel.Dock="Right" Width="480" Background="{DynamicResource Panel}">
             <TextBox x:Name="ReportBox" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
                      TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                     Background="Transparent" Foreground="#FFE0E0E0" BorderThickness="0" Padding="12" />
+                     Background="Transparent" Foreground="{DynamicResource Text}" BorderThickness="0" Padding="12" />
         </Border>
 
         <Grid x:Name="VideoHost" Background="Black" ClipToBounds="True">
@@ -66,7 +66,7 @@
                        HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="900"
                        IsHitTestVisible="False" />
 
-            <TextBlock x:Name="MessageText" Visibility="Collapsed" Foreground="#FFDDDDDD" FontSize="18"
+            <TextBlock x:Name="MessageText" Visibility="Collapsed" Foreground="{DynamicResource Text}" FontSize="18"
                        TextWrapping="Wrap" TextAlignment="Center" MaxWidth="700" Margin="30"
                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
         </Grid>
