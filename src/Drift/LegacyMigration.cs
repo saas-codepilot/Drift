@@ -1,5 +1,5 @@
 using System.IO;
-using MacAerialScreenSaver.Library;
+using Drift.Library;
 using Microsoft.Win32;
 
 namespace MacAerialScreenSaver;
