@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs MacAerialScreenSaver as your Windows screen saver.
+  Installs Drift as your Windows screen saver.
 
 .DESCRIPTION
   Default (no administrator needed): copies Drift.scr to %LOCALAPPDATA%\Drift and tells

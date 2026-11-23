@@ -17,10 +17,10 @@ Download the **Drift-win** artifact of the latest green run in GitHub Actions. R
 
 ## Run the playback trial
 
-1. In GitHub, open the **Actions** tab, open the latest green run, and download the **MacAerialScreenSaver-win**
+1. In GitHub, open the **Actions** tab, open the latest green run, and download the **Drift-win**
    artifact. Unzip it to a normal folder (for example `C:\Trial`).
-2. Run `MacAerialScreenSaver.exe`. In the settings window click **Playback trial (compare video engines)...**
-   (or run `MacAerialScreenSaver.exe /trial`).
+2. Run `Drift.exe`. In the settings window click **Playback trial (compare video engines)...**
+   (or run `Drift.exe /trial`).
 3. The trial opens with the video you already chose in settings, which is the file that looked poor.
    Use **Choose video...** to test another file. The same file must be used for both engines.
 4. **Engine 1, MediaElement (current), Fit screen**
