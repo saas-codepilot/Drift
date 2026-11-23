@@ -89,7 +89,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 8464154,
-      "thumbSeconds": 96
+      "thumbSeconds": 58
     },
     "aerial-views-over-brisbane-queensland-austra": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/85/Aerial_views_over_Brisbane%2C_Queensland%2C_Australia.webm",
@@ -211,10 +211,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance,_NSW,_Australia.webm",
       "sha1": "cc90b279b37ad15f46a77f230ccd3a79d2de77d8",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0d/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3588134,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 28
     },
     "ocean-shores-wa-drone-footage-2024": {
@@ -265,10 +265,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Drone_Flight-_Cape_Kiwanda,_Pacific_City,_Oregon.webm",
       "sha1": "93e43ff50e581b06e33220f03b4d228df27d0caf",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/32/Drone_Flight-_Cape_Kiwanda%2C_Pacific_City%2C_Oregon.webm/Drone_Flight-_Cape_Kiwanda%2C_Pacific_City%2C_Oregon.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 4286591,
       "thumbSeconds": 35
     },
     "destination-oregon-coast-perfect-for-cinemat": {
@@ -287,7 +287,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 6665011,
-      "thumbSeconds": 54
+      "thumbSeconds": 90
     },
     "ynys-aberteifi-recently-translate-to-cardiga": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Ynys_Aberteifi_%28recently_translate_to_Cardigan_Island%29%2C_Y_Ferwig%2C_Ceredigion%2C_Cymru_-_Wales_-_01.webm",
@@ -481,11 +481,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Piz_Surgonda,_aerial_video.webm",
       "sha1": "b1c3400a74db6068fcc242d9a84f12cc44ef6df2",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/82/Piz_Surgonda%2C_aerial_video.webm/Piz_Surgonda%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3708816,
-      "thumbSeconds": 46
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 28
     },
     "buelenhorn-monstein-aerial-video": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/94/B%C3%BCelenhorn_%28Monstein%29%2C_aerial_video.webm",
@@ -535,10 +535,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:%C3%84lplihorn_(Albula_Range),_aerial_video.webm",
       "sha1": "6158f88acff4666e8672e8d18cf5700787e94220",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 3018033,
       "thumbSeconds": 22
     },
     "test-area-of-wsl-institute-for-snow-and-aval": {
@@ -553,10 +553,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Test_area_of_WSL_Institute_for_Snow_and_Avalanche_Research_SLF,_Weissfluhjoch,_aerial_video.webm",
       "sha1": "c24f938eda6d0c61a00ff9afc5e029cddafe45ea",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/05/Test_area_of_WSL_Institute_for_Snow_and_Avalanche_Research_SLF%2C_Weissfluhjoch%2C_aerial_video.webm/Test_area_of_WSL_Institute_for_Snow_and_Avalanche_Research_SLF%2C_Weissfluhjoch%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3279099,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 25
     },
     "aerial-views-of-the-swiss-alps": {
@@ -719,7 +719,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 4009929,
-      "thumbSeconds": 30
+      "thumbSeconds": 50
     },
     "landwasserviadukt-aerial-video": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/72/Landwasserviadukt%2C_aerial_video.webm",
@@ -733,10 +733,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Landwasserviadukt,_aerial_video.webm",
       "sha1": "2fe22231cc77640e29c923590691858e88121062",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/72/Landwasserviadukt%2C_aerial_video.webm/Landwasserviadukt%2C_aerial_video.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 11697700,
       "thumbSeconds": 50
     },
     "monte-bre-aerial-recording": {
@@ -769,10 +769,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Drone_footage_from_Matka_Canyon,_Skopje,_Macedonia..webm",
       "sha1": "a1f094e5dc369a55acdedefc26c471f83f4f7ae9",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3a/Drone_footage_from_Matka_Canyon%2C_Skopje%2C_Macedonia..webm/Drone_footage_from_Matka_Canyon%2C_Skopje%2C_Macedonia..webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 10774911,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 103
     },
     "drone-video-above-yakima-river-canyon-369637": {
@@ -809,7 +809,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 8983459,
-      "thumbSeconds": 110
+      "thumbSeconds": 66
     },
     "zajeci-vineyards": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/25/Wineyards_at_Zaje%C4%8D%C3%AD.webm",
@@ -845,7 +845,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 5084123,
-      "thumbSeconds": 29
+      "thumbSeconds": 48
     },
     "pine-island-bay-antarctica": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Pine_Island_Bay%2C_Antarctica.webm",
@@ -913,10 +913,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:ISS_4K_Crew_Earth_Observations.webm",
       "sha1": "bee167796a5e93c1a5cbf21ade4aa230ffa340b7",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/04/ISS_4K_Crew_Earth_Observations.webm/ISS_4K_Crew_Earth_Observations.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1565633,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 18
     },
     "cape-neddick-nubble-lighthouse-maine": {
@@ -935,7 +935,7 @@
       "previewWidth": 854,
       "previewHeight": 450,
       "previewSizeBytes": 24829278,
-      "thumbSeconds": 67
+      "thumbSeconds": 40
     },
     "bells-beach-from-above": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/21/Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm",
