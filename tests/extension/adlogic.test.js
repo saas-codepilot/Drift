@@ -1,6 +1,6 @@
 // Run with: node tests/extension/adlogic.test.js  (no packages needed)
 const assert = require('assert');
-const { readAdState, pressSkip } = require('../../src/MacAerialScreenSaver/Browser/YouTubeHelper/adlogic.js');
+const { readAdState, pressSkip } = require('../../src/Drift/Browser/YouTubeHelper/adlogic.js');
 
 function el(opts) {
   opts = opts || {};

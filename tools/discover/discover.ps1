@@ -2,7 +2,7 @@
 # match the quality rules (real width/height from the API, allowed licence). Run by .github/workflows/discover.yml.
 param([string[]]$Queries, [int]$MinHeight = 1080, [int]$MaxMB = 700, [int]$MinSeconds = 15)
 
-$ua = "MacAerialScreenSaver-discover/0.4 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
+$ua = "Drift-discover/0.4 (https://github.com/saas-codepilot/Drift)"
 $allowed = '^(Public domain|CC0|CC BY( |-)|CC BY-SA|PD)'
 $n = 0
 foreach ($q in $Queries) {

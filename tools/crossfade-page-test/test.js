@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const dir = process.env.CLIPS_DIR || __dirname; // folder with red.webm, green.webm, blue.webm
-const cs = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'MacAerialScreenSaver', 'Playback', 'PlayerHtml.cs'), 'utf8');
+const cs = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'Drift', 'Playback', 'PlayerHtml.cs'), 'utf8');
 const m = cs.match(/Page = """\r?\n([\s\S]*?)\r?\n""";/);
 const template = m[1];
 const scenario = process.argv[2] || 'fade';

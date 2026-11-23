@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 trap { $m = ($_ | Out-String) + ($_.ScriptStackTrace); Write-Host "::error title=REVIEW FAILED::$($m -replace "`r?`n",' | ')"; exit 1 }
 Add-Type -AssemblyName System.Drawing
-$ua = "MacAerialScreenSaver-review/0.6 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
+$ua = "Drift-review/0.6 (https://github.com/saas-codepilot/Drift)"
 $allowed = '^(Public domain|CC0|CC BY( |-)|CC BY-SA|PD)'
 $skipWords = 'interview|lecture|talk|presentation|screencast|tutorial|logo|simulation|animation|tutorial|lesson|news|press conference|webinar|trailer|reel'
 $thumbW = 330   # a standard Wikimedia thumbnail width
@@ -62,7 +62,7 @@ function Consider($p) {
 
 $trims = @{}
 if ($Mode -eq "catalog") {
-  $cat = Get-Content "src/MacAerialScreenSaver/Library/catalog.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+  $cat = Get-Content "src/Drift/Library/catalog.json" -Raw -Encoding UTF8 | ConvertFrom-Json
   $titlesFromCatalog = @()
   foreach ($it in @($cat.items | Where-Object { $_.sourceId -eq 'commons' })) {
     $nt = Norm $it.sourceKey

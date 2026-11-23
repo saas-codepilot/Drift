@@ -1,0 +1,36 @@
+<Window x:Class="Drift.ScreenSaverWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Drift"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Black"
+        Cursor="None"
+        WindowStartupLocation="Manual"
+        Left="0" Top="0" Width="400" Height="300">
+    <Grid x:Name="Root">
+        <!-- The crossfade player (WebView2) is added here in code. This MediaElement is only the fallback engine
+             that is used when WebView2 is not available. Stretch="Uniform" keeps the aspect ratio. -->
+        <MediaElement x:Name="Player"
+                      Visibility="Collapsed"
+                      LoadedBehavior="Manual"
+                      UnloadedBehavior="Manual"
+                      Stretch="Uniform"
+                      StretchDirection="Both"
+                      ScrubbingEnabled="False" />
+
+        <!-- Shown only when something goes wrong, so a failure is never a silent black screen. -->
+        <TextBlock x:Name="StatusText"
+                   Visibility="Collapsed"
+                   Foreground="#B0FFFFFF"
+                   FontSize="20"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   MaxWidth="900"
+                   Margin="40"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

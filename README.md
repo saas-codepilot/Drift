@@ -1,7 +1,7 @@
 # Drift - Cinematic Worlds for Windows
 
 A Windows screen saver and offline gallery of slow, cinematic aerial videos. Built with .NET 8 (WPF + WebView2).
-Formerly "MacAerialScreenSaver" (your settings and downloads in `%AppData%\MacAerialScreenSaver` are kept).
+Formerly "AeroScape" / "MacAerialScreenSaver": on first start Drift moves your old settings and downloads from `%AppData%\MacAerialScreenSaver` into `%AppData%\Drift` (nothing is overwritten or deleted).
 
 ## What it does
 - **Discover** a catalogue of clips with real thumbnails, source, licence, resolution and duration; search, category and status filters, favourites, multi-select download.
@@ -96,11 +96,11 @@ the playback engine is the problem.
 ## Build and run
 
 ```powershell
-dotnet build MacAerialScreenSaver.sln -c Release
-dotnet test MacAerialScreenSaver.sln -c Release
-dotnet run --project src/MacAerialScreenSaver              # opens settings
-dotnet run --project src/MacAerialScreenSaver -- /s        # runs the saver
-dotnet run --project src/MacAerialScreenSaver -- /trial    # opens the playback trial
+dotnet build Drift.sln -c Release
+dotnet test Drift.sln -c Release
+dotnet run --project src/Drift              # opens settings
+dotnet run --project src/Drift -- /s        # runs the saver
+dotnet run --project src/Drift -- /trial    # opens the playback trial
 ```
 
 ## Using the screen saver
@@ -134,11 +134,11 @@ dotnet run --project src/MacAerialScreenSaver -- /trial    # opens the playback 
 
 ## Files the app creates
 
-- Settings: `%AppData%\MacAerialScreenSaver\settings.json`
-- Downloaded videos and their index: `%AppData%\MacAerialScreenSaver\library\`
-- Optional extra catalog: `%AppData%\MacAerialScreenSaver\catalog.user.json`
-- Log: `%AppData%\MacAerialScreenSaver\app.log` (trimmed automatically when it grows large)
-- WebView2 working data: `%AppData%\MacAerialScreenSaver\webview2\`
+- Settings: `%AppData%\Drift\settings.json`
+- Downloaded videos and their index: `%AppData%\Drift\library\`
+- Optional extra catalog: `%AppData%\Drift\catalog.user.json`
+- Log: `%AppData%\Drift\app.log` (trimmed automatically when it grows large)
+- WebView2 working data: `%AppData%\Drift\webview2\`
   (safe to delete)
 
 The trial never changes `settings.json`.

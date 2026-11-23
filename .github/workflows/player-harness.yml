@@ -5,7 +5,7 @@ name: Player page harness
 on:
   push:
     paths:
-      - src/MacAerialScreenSaver/Playback/PlayerHtml.cs
+      - src/Drift/Playback/PlayerHtml.cs
       - tools/player-harness/**
       - .github/workflows/player-harness.yml
   workflow_dispatch:

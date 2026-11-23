@@ -1,6 +1,6 @@
 """Builds docs/CATALOGUE_REVIEW.md: every catalogue clip with its final verdict (visual review on top of the CI measurements)."""
 import json
-base = "src/MacAerialScreenSaver/Library/"
+base = "src/Drift/Library/"
 cat = {c["id"]: c for c in json.load(open(base + "catalog.json", encoding="utf-8"))["items"]}
 m = json.load(open(base + "catalog.quality.json", encoding="utf-8"))["items"]
 cur = json.load(open(base + "catalog.curation.json", encoding="utf-8"))

@@ -1,4 +1,4 @@
-// Tests of the REAL player page (extracted from src/MacAerialScreenSaver/Playback/PlayerHtml.cs) in headless Chromium,
+// Tests of the REAL player page (extracted from src/Drift/Playback/PlayerHtml.cs) in headless Chromium,
 // the same engine WebView2 uses. Synthetic clips are generated with ffmpeg, so every result below is measured from
 // rendered pixels, not assumed:
 //   fit    : 'Fill the screen' covers every pixel without distortion for 16:9, 21:9, 4:3 and portrait sources,
@@ -11,7 +11,7 @@ const { PNG } = require('pngjs');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..', '..');
-const cs = fs.readFileSync(path.join(root, 'src', 'MacAerialScreenSaver', 'Playback', 'PlayerHtml.cs'), 'utf8');
+const cs = fs.readFileSync(path.join(root, 'src', 'Drift', 'Playback', 'PlayerHtml.cs'), 'utf8');
 const template = cs.match(/Page = """\r?\n([\s\S]*?)\r?\n""";/)[1];
 const out = process.env.OUT_DIR || path.join(__dirname, 'out');
 fs.mkdirSync(out, { recursive: true });

@@ -47,13 +47,13 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Restore
-        run: dotnet restore MacAerialScreenSaver.sln
+        run: dotnet restore Drift.sln
 
       - name: Build
-        run: dotnet build MacAerialScreenSaver.sln -c Release --no-restore
+        run: dotnet build Drift.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test MacAerialScreenSaver.sln -c Release --no-build --filter "Category!=Live" --logger "trx;LogFileName=results.trx"
+        run: dotnet test Drift.sln -c Release --no-build --filter "Category!=Live" --logger "trx;LogFileName=results.trx"
 
       # The tests render pictures of the Island. Print them into the log (base64) so the design can be reviewed without downloading artifacts.
       - name: Island preview pictures (base64 in the log)
@@ -83,7 +83,7 @@ jobs:
           MAS_LIVE_DIR: ${{ runner.temp }}\mas-live
         run: |
           New-Item -ItemType Directory -Force -Path $env:MAS_LIVE_DIR | Out-Null
-          dotnet test tests/MacAerialScreenSaver.Tests/MacAerialScreenSaver.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath (Join-Path $env:MAS_LIVE_DIR "0-testlog.txt")
+          dotnet test tests/Drift.Tests/Drift.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath (Join-Path $env:MAS_LIVE_DIR "0-testlog.txt")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload test results
@@ -97,7 +97,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish app
-        run: dotnet publish src/MacAerialScreenSaver/MacAerialScreenSaver.csproj -c Release -o publish
+        run: dotnet publish src/Drift/Drift.csproj -c Release -o publish
 
       - name: Check published output
         shell: pwsh
@@ -135,7 +135,7 @@ jobs:
 
       # ---- The deliverable: one file that works as the Windows screen saver ----
       - name: Publish single-file screen saver (win-x64)
-        run: dotnet publish src/MacAerialScreenSaver/MacAerialScreenSaver.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o scr-publish
+        run: dotnet publish src/Drift/Drift.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o scr-publish
 
       - name: Assemble the download folder
         shell: pwsh
@@ -202,7 +202,7 @@ jobs:
           $scr = Join-Path $PWD "dist/Drift.scr"
           $lines = @("file: $scr", "size: $((Get-Item $scr).Length)")
           try { $code = Run-Exe $scr "/p 0" 30000; $lines += "exit code in /p mode: $code" } catch { $code = -1; $lines += "could not start: $($_.Exception.Message)" }
-          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          $log = Join-Path $env:APPDATA "Drift\app.log"
           if (Test-Path $log) { $lines += "--- app.log tail ---"; $lines += (Get-Content $log -Tail 30) }
           $lines | Set-Content (Join-Path $env:MAS_LIVE_DIR "6-scr-smoke.txt")
           if ($code -ne 0) { throw "the .scr did not exit cleanly in /p mode (code $code)" }
@@ -266,7 +266,7 @@ jobs:
           $code = Run-Exe (Join-Path $PWD "dist/Drift.scr") "/selftest `"$list`"" 150000
           $result = "$list.result.txt"
           $text = if (Test-Path $result) { Get-Content $result -Raw } else { "no result file was written (exit code $code)" }
-          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          $log = Join-Path $env:APPDATA "Drift\app.log"
           $tail = if (Test-Path $log) { (Get-Content $log -Tail 60) -join "`n" } else { "no app.log" }
           "$text`n--- app.log (tail) ---`n$tail" | Set-Content (Join-Path $env:MAS_LIVE_DIR "4-selftest.txt")
           if ($code -ne 0) { exit 1 }
@@ -303,7 +303,7 @@ jobs:
           $psi.UseShellExecute = $false
           $proc = [System.Diagnostics.Process]::Start($psi)
           if (-not $proc.WaitForExit(120000)) { $proc.Kill(); "tab test timed out" | Set-Content $out; exit 1 }
-          $log = Join-Path $env:APPDATA "MacAerialScreenSaver\app.log"
+          $log = Join-Path $env:APPDATA "Drift\app.log"
           if (Test-Path $out) { $tail = if (Test-Path $log) { (Get-Content $log -Tail 40) -join "`n" } else { "no app.log" }; (Get-Content $out -Raw) + "`n--- app.log (tail) ---`n" + $tail | Set-Content $out }
           if ($proc.ExitCode -ne 0) { exit 1 }
 

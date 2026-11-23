@@ -6,10 +6,10 @@ It also counts hard cuts, and records codec, frame rate and size from ffprobe. I
 import json, subprocess, sys, time, datetime, statistics
 import numpy as np, cv2
 
-UA = "MacAerialScreenSaver-motion/0.6 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
-CAT = "src/MacAerialScreenSaver/Library/catalog.json"
-RES = "src/MacAerialScreenSaver/Library/catalog.resolved.json"
-OUT = "src/MacAerialScreenSaver/Library/catalog.quality.json"
+UA = "Drift-motion/0.6 (https://github.com/saas-codepilot/Drift)"
+CAT = "src/Drift/Library/catalog.json"
+RES = "src/Drift/Library/catalog.resolved.json"
+OUT = "src/Drift/Library/catalog.quality.json"
 W, H, FPS, WIN_S, WINDOWS = 320, 180, 4, 3.0, 6
 # Thresholds, % of frame width per second of median camera movement.
 APPROVE_MAX, REJECT_MIN = float(sys.argv[1]) if len(sys.argv) > 1 else 3.0, float(sys.argv[2]) if len(sys.argv) > 2 else 7.0

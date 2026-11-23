@@ -1,19 +1,19 @@
-# Asks the real Wikimedia Commons API about every catalogue item and writes src/MacAerialScreenSaver/Library/catalog.resolved.json:
+# Asks the real Wikimedia Commons API about every catalogue item and writes src/Drift/Library/catalog.resolved.json:
 # the real file URL, size, width/height, duration, SHA-1, licence and author as reported by the source on the day it ran.
 # It also records, for every item, the small streamable preview Commons itself offers (transcodes) and writes a REAL thumbnail
-# (a frame cut by ffmpeg from the actual video file) to src/MacAerialScreenSaver/Library/thumbs/<id>.jpg, which the app embeds.
+# (a frame cut by ffmpeg from the actual video file) to src/Drift/Library/thumbs/<id>.jpg, which the app embeds.
 # The app embeds this file so it can still download straight from upload.wikimedia.org when commons.wikimedia.org
 # (the API host) is unreachable on someone's network. Downloads are still checked against the size and SHA-1 in it.
 $ErrorActionPreference = "Stop"
 trap { $m = ($_ | Out-String) + ($_.ScriptStackTrace); Write-Host "::error title=SNAPSHOT FAILED::$($m -replace "`r?`n",' | ')"; exit 1 }
-$ua = "MacAerialScreenSaver-snapshot/0.5 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
-$catalogPath = "src/MacAerialScreenSaver/Library/catalog.json"
-$thumbDir = "src/MacAerialScreenSaver/Library/thumbs"
+$ua = "Drift-snapshot/0.5 (https://github.com/saas-codepilot/Drift)"
+$catalogPath = "src/Drift/Library/catalog.json"
+$thumbDir = "src/Drift/Library/thumbs"
 Add-Type -AssemblyName System.Drawing
 $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
 Write-Host "ffmpeg available: $([bool]$ffmpeg)"
 New-Item -ItemType Directory -Force -Path $thumbDir | Out-Null
-$outPath = "src/MacAerialScreenSaver/Library/catalog.resolved.json"
+$outPath = "src/Drift/Library/catalog.resolved.json"
 $allowed = '^(Public domain|CC0|CC BY( |-)|CC BY-SA|PD)'
 
 function Norm([string]$t) {

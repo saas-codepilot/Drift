@@ -3,10 +3,10 @@
 import json, os, subprocess, time, io
 from PIL import Image, ImageDraw, ImageFont
 
-UA = "MacAerialScreenSaver-frames/0.7 (https://github.com/saas-codepilot/MacAerialScreenSaver)"
-CAT = "src/MacAerialScreenSaver/Library/catalog.json"
-RES = "src/MacAerialScreenSaver/Library/catalog.resolved.json"
-QUA = "src/MacAerialScreenSaver/Library/catalog.quality.json"
+UA = "Drift-frames/0.7 (https://github.com/saas-codepilot/Drift)"
+CAT = "src/Drift/Library/catalog.json"
+RES = "src/Drift/Library/catalog.resolved.json"
+QUA = "src/Drift/Library/catalog.quality.json"
 OUT = "tools/review/catalogue-frames"
 os.makedirs(OUT, exist_ok=True)
 FW, FH, N, ROWS = 384, 216, 5, 5

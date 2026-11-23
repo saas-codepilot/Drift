@@ -1,0 +1,716 @@
+<Window x:Class="Drift.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Drift"
+        Title="Drift - Cinematic Worlds for Windows"
+        Icon="Assets/Drift.ico"
+        Width="1240"
+        Height="820"
+        MinWidth="900"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <local:ThumbnailConverter x:Key="Thumb" />
+        <local:RatioConverter x:Key="Ratio" />
+        <SolidColorBrush x:Key="Scrim70" Color="#B3000000" />
+        <LinearGradientBrush x:Key="Scrim" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0" />
+            <GradientStop Color="#B3000000" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- Items panels: the grid fills the width with equal cells; the list is one column. -->
+        <ItemsPanelTemplate x:Key="GridPanel">
+            <local:UniformWrapPanel MinItemWidth="268" Gap="22" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ListPanel">
+            <StackPanel />
+        </ItemsPanelTemplate>
+
+        <!-- ===== library card (grid view) =====
+             Three rows: thumbnail (16:9 of the card width), information (takes all spare height), actions (always the bottom row).
+             The panel gives every card in a row the same height, so the action rows line up whatever the text length. -->
+        <DataTemplate x:Key="CardTemplate">
+            <ContentControl Style="{StaticResource GlassCard}" Tag="{Binding MarkedForDownload}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="128" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- row 0: cinematic thumbnail with rounded upper corners, reflection and darkening at the base -->
+                    <Border Grid.Row="0" CornerRadius="15,15,0,0" Background="{DynamicResource ThumbBg}" Margin="1,1,1,0"
+                            Height="{Binding ItemWidth, RelativeSource={RelativeSource AncestorType=local:UniformWrapPanel}, Converter={StaticResource Ratio}, ConverterParameter=0.5625, FallbackValue=150}">
+                        <Grid>
+                            <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
+                            <Border CornerRadius="15,15,0,0">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Border Height="60" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" IsHitTestVisible="False" />
+                            <Path Data="M0,0 L100,0 L0,62 Z" Stretch="Fill" Width="150" Height="86" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+                                <Path.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#34FFFFFF" Offset="0" />
+                                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Path.Fill>
+                            </Path>
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
+                                    Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
+                            <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12"
+                                      Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Padding="8,3" CornerRadius="9" Background="#E0157A4C" BorderThickness="1" BorderBrush="#55FFFFFF"
+                                    Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="10" Foreground="White" />
+                                    <TextBlock Text="On this PC" Foreground="White" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Padding="8,3" CornerRadius="9" Background="#E09A5700" BorderThickness="1" BorderBrush="#55FFFFFF"
+                                    Visibility="{Binding HasCurationBadge, Converter={StaticResource BoolToVis}}" ToolTip="{Binding CurationReason}">
+                                <TextBlock Text="{Binding CurationBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <Border Padding="7,2" CornerRadius="7" Background="#70000000" BorderThickness="1" BorderBrush="#33FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,11"
+                                    Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="Medium" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,13,12" />
+                            <ProgressBar Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Background="#40FFFFFF"
+                                         Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- row 1: information on the same glass body (trimmed so nothing can push the actions) -->
+                    <StackPanel Grid.Row="1" Margin="16,14,16,12" ClipToBounds="True">
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="14.5" LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="38" Foreground="{DynamicResource Text}" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="  &#183;  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                        </TextBlock>
+                        <DockPanel Margin="0,2,0,0" LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding CodecText}" Margin="10,0,0,0" Foreground="{DynamicResource Subtle}" FontSize="11"
+                                       Visibility="{Binding HasCodecText, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding LicenseShort}" ToolTip="{Binding LicenseShort}" Foreground="{DynamicResource Subtle}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding QualityNote}" ToolTip="{Binding QualityNote}" Margin="0,6,0,0" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" MaxHeight="32" FontSize="11.5"
+                                   Visibility="{Binding HasQualityNote, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource StateLine}" />
+                        <TextBlock Text="{Binding ProgressText}" Margin="0,3,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding ErrorText}" ToolTip="{Binding ErrorText}" Margin="0,4,0,0" Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" MaxHeight="32" FontSize="12"
+                                   Visibility="{Binding ShowError, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+
+                    <!-- row 2: action strip, anchored to the bottom of every card -->
+                    <Border Grid.Row="2" Style="{StaticResource ActionStrip}" Margin="1,0,1,1">
+                        <DockPanel Height="32" LastChildFill="False">
+                            <Button DockPanel.Dock="Left" Style="{StaticResource PrimaryButton}" Click="OnDownloadClick"
+                                    Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="12" />
+                                    <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button DockPanel.Dock="Left" Content="Cancel" Click="OnCancelDownloadClick" ToolTip="Stops the download. What is already downloaded is kept, so you can resume later."
+                                    Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                            <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0"
+                                      Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnFavoriteClick" ToolTip="Favourite" Margin="6,0,0,0">
+                                <TextBlock Style="{StaticResource FavGlyph}" />
+                            </Button>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE71B;" Click="OnSourcePageClick" ToolTip="Open the source page (licence and author)" Margin="6,0,0,0"
+                                    Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="{Binding DeleteButtonText}" Margin="6,0,0,0"
+                                    Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </ContentControl>
+        </DataTemplate>
+
+        <!-- ===== library row (list view) ===== -->
+        <DataTemplate x:Key="RowTemplate">
+            <ContentControl Style="{StaticResource GlassCard}" Tag="{Binding MarkedForDownload}" Margin="0,0,14,16" Padding="12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="208" Height="117" CornerRadius="8" Background="{DynamicResource ThumbBg}">
+                        <Grid>
+                            <TextBlock Text="Thumbnail not available" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="8" />
+                            <Border CornerRadius="8">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0"
+                                    Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}" ToolTip="{Binding PreviewNote}" />
+                            <CheckBox IsChecked="{Binding MarkedForDownload, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                      Visibility="{Binding CanMark, Converter={StaticResource BoolToVis}}" ToolTip="Select for 'Download selected'" />
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,8" />
+                            <ProgressBar Height="3" VerticalAlignment="Bottom" Minimum="0" Maximum="1" Background="#40FFFFFF"
+                                         Value="{Binding Fraction, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="18,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap">
+                            <Run Text="{Binding Category, Mode=OneWay}" /><Run Text="   &#183;   " /><Run Text="{Binding DetailsText, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding QualityNote}" Margin="0,3,0,0" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasQualityNote, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding SourceLine}" Margin="0,3,0,0" Foreground="{DynamicResource Subtle}" FontSize="11" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding CodecText}" Margin="0,1,0,0" Foreground="{DynamicResource Subtle}" FontSize="11" Visibility="{Binding HasCodecText, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding StatusText}" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource Muted}" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding ErrorText}" Margin="0,4,0,0" Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowError, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" MinWidth="160" VerticalAlignment="Center">
+                        <Button Style="{StaticResource PrimaryButton}" Click="OnDownloadClick" Margin="0,0,0,6" Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="13" />
+                                <TextBlock Text="{Binding DownloadButtonText}" Margin="7,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Cancel" Click="OnCancelDownloadClick" Margin="0,0,0,6" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="{Binding DeleteButtonText}" Click="OnDeleteClick" Margin="0,0,0,6" Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="Source page" Click="OnSourcePageClick" Margin="0,0,0,6" Visibility="{Binding HasPageUrl, Converter={StaticResource BoolToVis}}" />
+                        <CheckBox Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" Visibility="{Binding CanSelect, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Grid>
+            </ContentControl>
+        </DataTemplate>
+
+        <!-- ===== downloaded videos card: same three-row structure as the catalogue card ===== -->
+        <DataTemplate x:Key="DownloadedTemplate">
+            <ContentControl Style="{StaticResource GlassCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="76" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" CornerRadius="15,15,0,0" Background="{DynamicResource ThumbBg}" Margin="1,1,1,0"
+                            Height="{Binding ItemWidth, RelativeSource={RelativeSource AncestorType=local:UniformWrapPanel}, Converter={StaticResource Ratio}, ConverterParameter=0.5625, FallbackValue=150}">
+                        <Grid>
+                            <Border CornerRadius="15,15,0,0">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Id, Converter={StaticResource Thumb}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                            <Border Height="60" VerticalAlignment="Bottom" Background="{StaticResource Scrim}" IsHitTestVisible="False" />
+                            <Path Data="M0,0 L100,0 L0,62 Z" Stretch="Fill" Width="150" Height="86" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+                                <Path.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#34FFFFFF" Offset="0" />
+                                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Path.Fill>
+                            </Path>
+                            <Button Style="{StaticResource ThumbButton}" Click="OnPreviewClick" Margin="0" ToolTip="Play the downloaded file" />
+                            <Border Padding="7,2" CornerRadius="7" Background="#70000000" BorderThickness="1" BorderBrush="#33FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,11"
+                                    Visibility="{Binding HasQualityBadge, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding QualityBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="12" FontWeight="Medium" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,13,12" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Row="1" Margin="16,14,16,12" ClipToBounds="True">
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="14.5" LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="38" />
+                        <TextBlock Text="{Binding DetailsText}" Margin="0,4,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="10" Foreground="{DynamicResource Ok}" />
+                            <TextBlock Text="On this PC, plays offline" Foreground="{DynamicResource Ok}" Margin="6,0,0,0" FontSize="12" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Grid.Row="2" Style="{StaticResource ActionStrip}" Margin="1,0,1,1">
+                        <DockPanel Height="32" LastChildFill="False">
+                            <CheckBox DockPanel.Dock="Left" Content="In screen saver" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnFavoriteClick" ToolTip="Favourite" Margin="6,0,0,0">
+                                <TextBlock Style="{StaticResource FavGlyph}" />
+                            </Button>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnDeleteClick" ToolTip="Remove from this PC" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Click="OnPreviewClick" ToolTip="Preview" Margin="6,0,0,0" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </ContentControl>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+    <!-- backdrop: soft coloured light behind the glass, so the translucent panels visibly pick it up -->
+    <Grid IsHitTestVisible="False" ClipToBounds="True">
+        <Ellipse Width="980" Height="860" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-320,-360,0,0" Fill="{DynamicResource GlowA}" />
+        <Ellipse Width="920" Height="820" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-300,-300" Fill="{DynamicResource GlowB}" />
+        <Ellipse Width="700" Height="620" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-180,-120,0" Fill="{DynamicResource GlowC}" />
+    </Grid>
+    <Grid Margin="28,20,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ============ header: floating glass bar, title left, Dark/Light switch right ============ -->
+        <ContentControl Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="18,12" Margin="0,0,0,20">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="12" Background="{DynamicResource AccentFill}" BorderThickness="1" BorderBrush="#55FFFFFF" VerticalAlignment="Center">
+                    <Grid>
+                        <Border CornerRadius="11,11,20,20" Margin="1,1,1,0" Height="17" VerticalAlignment="Top" Background="#40FFFFFF" />
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE714;" FontSize="18" Foreground="White" HorizontalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Drift" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+                    <TextBlock Text="Cinematic Worlds for Windows" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
+                </StackPanel>
+                <Border Grid.Column="2" CornerRadius="11" Padding="2" Background="{DynamicResource TrackFill}" BorderBrush="{DynamicResource InputRim}" BorderThickness="1" VerticalAlignment="Center"
+                        ToolTip="Switch between the Dark and Light look. Your choice is remembered.">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="ThemeDarkRadio" Style="{StaticResource SegmentButton}" GroupName="Theme" Checked="OnThemeChecked" Tag="Dark">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE708;" FontSize="13" />
+                                <TextBlock Text="Dark" Margin="7,0,0,0" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ThemeLightRadio" Style="{StaticResource SegmentButton}" GroupName="Theme" Checked="OnThemeChecked" Tag="Light">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE706;" FontSize="13" />
+                                <TextBlock Text="Light" Margin="7,0,0,0" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ContentControl>
+
+        <TabControl x:Name="MainTabs" Grid.Row="1" SelectionChanged="OnMainTabChanged">
+
+            <!-- ============ Discover / Library ============ -->
+            <TabItem Header="Discover">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="210" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <ContentControl Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" Style="{StaticResource GlassPanel}" Margin="0,0,22,0" Padding="10" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="CATEGORIES" Style="{StaticResource Eyebrow}" Margin="12,8,0,8" />
+                            <ListBox x:Name="CategoryList" Style="{StaticResource NavList}" DisplayMemberPath="Label" />
+                        </StackPanel>
+                    </ContentControl>
+
+                    <ContentControl Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" Style="{StaticResource GlassPanel}" Padding="16,14,16,8" Margin="0,0,0,18">
+                        <StackPanel>
+                            <!-- filters: one row of equal-height controls that wraps cleanly on a narrow window -->
+                    <WrapPanel>
+                        <TextBox x:Name="SearchBox" Width="260" Margin="0,0,10,8" Tag="Search videos, places, descriptions" ToolTip="Search titles, places and descriptions" />
+                        <ComboBox x:Name="ResolutionBox" Width="150" Margin="0,0,10,8" />
+                        <ComboBox x:Name="DurationBox" Width="150" Margin="0,0,10,8" />
+                        <ComboBox x:Name="StatusBox" Width="160" Margin="0,0,10,8" />
+                        <ComboBox x:Name="SortBox" Width="170" Margin="0,0,10,8" ToolTip="Sort order" />
+                        <ComboBox x:Name="ViewBox" Width="100" Margin="0,0,0,8" />
+                    </WrapPanel>
+
+                    <WrapPanel Margin="0,2,0,0">
+                        <Button x:Name="DownloadSelectedButton" Style="{StaticResource PrimaryButton}" Click="OnDownloadSelectedClick" Margin="0,0,8,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="13" />
+                                <TextBlock Text="Download selected" Margin="7,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Select all shown" Click="OnSelectAllClick" Margin="0,0,8,8" ToolTip="Ticks every video in the current list that can be downloaded" />
+                        <Button Content="Deselect all" Click="OnDeselectAllClick" Margin="0,0,8,8" />
+                        <Button Content="Retry failed" Click="OnRetryFailedClick" Margin="0,0,8,8" />
+                        <Button Content="Refresh info" Click="OnRefreshClick" Margin="0,0,8,8" />
+                        <Button Content="Test connection" Click="OnTestConnectionClick" Margin="0,0,14,8"
+                                ToolTip="Checks DNS, TLS, the Wikimedia API and the video server step by step and shows exactly where it fails." />
+                        <TextBlock x:Name="ResultCount" VerticalAlignment="Center" Margin="0,0,16,8" Foreground="{DynamicResource Text}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SelectionText" VerticalAlignment="Center" Margin="0,0,16,8" Foreground="{DynamicResource Muted}" />
+                        <CheckBox x:Name="ShowRejectedCheck" Content="Show clips not recommended" Margin="0,0,0,8" VerticalAlignment="Center"
+                                  ToolTip="Clips that CI measured as too fast, too short or cut up are hidden by default." />
+                    </WrapPanel>
+                        </StackPanel>
+                    </ContentControl>
+
+                    <Grid Grid.Column="1" Grid.Row="2">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,4">
+                            <ItemsControl x:Name="LibraryList" ItemTemplate="{StaticResource CardTemplate}" ItemsPanel="{StaticResource GridPanel}" Margin="8,4,14,40" />
+                        </ScrollViewer>
+                        <StackPanel x:Name="EmptyLibrary" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" FontSize="34" Foreground="{DynamicResource Subtle}" HorizontalAlignment="Center" />
+                            <TextBlock Text="No videos match" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                            <TextBlock Text="Try another category, clear the search box, or tick 'Show clips not recommended'." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <DockPanel Grid.Column="1" Grid.Row="3" Margin="0,10,0,0" TextElement.FontSize="12">
+                        <Button DockPanel.Dock="Right" Content="Open downloads folder" Click="OnOpenFolderClick" Margin="0" />
+                        <TextBlock x:Name="StorageText" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,16,0" />
+                        <TextBlock x:Name="RefreshNote" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Downloaded videos ============ -->
+            <TabItem Header="Downloads">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <ContentControl Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="18,14" Margin="0,0,0,22">
+                        <StackPanel>
+                            <TextBlock Text="Storage" Style="{StaticResource Eyebrow}" />
+                            <TextBlock x:Name="StorageSummary" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DownloadedNote" Style="{StaticResource BodyMuted}" Margin="0,4,0,10" />
+                            <WrapPanel>
+                                <Button Content="Open downloads folder" Click="OnOpenFolderClick" />
+                                <Button x:Name="ClearIncompleteButton" Content="Clear unfinished downloads" Click="OnClearIncompleteClick" ToolTip="Deletes partly downloaded files. Finished videos are kept." />
+                                <Button x:Name="DeleteAllButton" Content="Delete all downloads" Click="OnDeleteAllClick" ToolTip="Removes every downloaded video from this PC. Your own videos and settings are not touched." />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ContentControl>
+                    <Grid Grid.Row="1">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="DownloadedList" ItemTemplate="{StaticResource DownloadedTemplate}" Margin="8,4,14,40">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <local:UniformWrapPanel MinItemWidth="268" Gap="22" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <StackPanel x:Name="EmptyDownloaded" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="34" Foreground="{DynamicResource Subtle}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Nothing downloaded yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                            <TextBlock Text="Videos you download from Discover appear here and play offline." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ My videos ============ -->
+            <TabItem Header="My Library">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                               Text="Add your own video files. MP4 with H.264 video works everywhere; WebM, OGV and MKV need the WebView2 Runtime. They are mixed with your library videos. A low-resolution file is shown at its real size and is never enlarged and relabelled as HD." />
+
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <ListBox x:Name="CustomList" SelectionMode="Extended" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4,6" LastChildFill="True">
+                                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Click="OnLocalFavoriteClick" ToolTip="Favourite" Margin="0,0,10,0">
+                                            <TextBlock Style="{StaticResource FavGlyph}" />
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Content="Remove" Click="OnRemoveLocalRowClick" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                ToolTip="Takes the video out of this list. The file on your PC is not deleted." />
+                                        <Button DockPanel.Dock="Right" Content="Preview" Click="OnPreviewLocalClick" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                ToolTip="Plays the file here in a preview window. Nothing is uploaded." />
+                                        <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" MinWidth="120">
+                                            <TextBlock Text="Your file" FontSize="11" Foreground="{DynamicResource Muted}" TextAlignment="Right" />
+                                            <TextBlock Text="{Binding SizeText}" FontSize="11" Foreground="{DynamicResource Muted}" TextAlignment="Right" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="EmptyCustom" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
+                            <TextBlock Text="No personal videos yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Click Add videos to pick MP4 or MOV files from your PC. They stay where they are; Drift only remembers the path." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Add videos..." Style="{StaticResource PrimaryButton}" Click="OnAddCustomClick" />
+                        <Button Content="Remove selected" Click="OnRemoveCustomClick" />
+                        <Button x:Name="RemoveMissingButton" Content="Remove missing files" Click="OnRemoveMissingClick" Visibility="Collapsed"
+                                ToolTip="Takes every file that can no longer be found out of the list." />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                        <CheckBox x:Name="IncludeCustomCheck" Content="Include my videos in the screen saver" />
+                        <TextBlock x:Name="CustomStatus" Margin="0,6,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Playback settings ============ -->
+            <TabItem Header="Settings">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ContentControl Style="{StaticResource GlassPanel}" Padding="28" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,36"><StackPanel>
+                        <TextBlock Text="Drift" FontWeight="SemiBold" FontSize="15" />
+                        <CheckBox x:Name="CloseToTrayCheck" Content="Keep running in the notification area when the window is closed (downloads continue)" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
+                        <CheckBox x:Name="StartWithWindowsCheck" Content="Start Drift in the tray when I sign in to Windows" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
+                        <CheckBox x:Name="PausedCheck" Content="Pause the screen saver (it will not start by itself until you resume it)" Margin="0,8,0,0" Checked="OnAppOptionChanged" Unchecked="OnAppOptionChanged" />
+
+                    </StackPanel></ContentControl>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Playback">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid Margin="4,6,14,0" MaxWidth="1560" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="360" /><ColumnDefinition Width="22" /><ColumnDefinition Width="*" MinWidth="360" /></Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Playback behaviour" /></StackPanel>
+                        <TextBlock x:Name="AllMonitorsCheck" Margin="0,8,0,0" TextWrapping="Wrap" Opacity="0.75"
+                                   Text="Several monitors, panorama and per-monitor videos are set on the Monitors tab." />
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Playback speed" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="SpeedSlider" Minimum="0.5" Maximum="1.5" TickFrequency="0.05" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="SpeedLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Show each clip for at least" VerticalAlignment="Center" Margin="0,0,18,0" /><ComboBox Grid.Column="1" x:Name="MinClipBox">
+                                <ComboBoxItem Content="No minimum" Tag="0" /><ComboBoxItem Content="10 seconds" Tag="10" /><ComboBoxItem Content="20 seconds" Tag="20" />
+                                <ComboBoxItem Content="30 seconds" Tag="30" /><ComboBoxItem Content="1 minute" Tag="60" />
+                            </ComboBox></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Show each clip for at most" VerticalAlignment="Center" Margin="0,0,18,0" /><ComboBox Grid.Column="1" x:Name="MaxClipBox">
+                                <ComboBoxItem Content="The whole clip" Tag="0" /><ComboBoxItem Content="15 seconds" Tag="15" /><ComboBoxItem Content="30 seconds" Tag="30" />
+                                <ComboBoxItem Content="1 minute" Tag="60" /><ComboBoxItem Content="2 minutes" Tag="120" /><ComboBoxItem Content="5 minutes" Tag="300" />
+                            </ComboBox></Grid>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="A clip shorter than the minimum repeats until the time is up. A longer clip moves on at the maximum. Playback speed slows the footage down for a calmer feel (the speed also applies to the basic player)." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Transitions" /></StackPanel>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Style" VerticalAlignment="Center" Margin="0,0,18,0" /><ComboBox Grid.Column="1" x:Name="TransitionBox" /></Grid>
+                        <TextBlock x:Name="TransitionHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Length" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="FadeSlider" Minimum="0" Maximum="8" TickFrequency="0.5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="FadeLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Border Margin="0,14,0,0" Padding="12" CornerRadius="12" Background="{DynamicResource InputBg}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Play preview" VerticalAlignment="Bottom" Margin="16,0,0,0" Click="OnPreviewTransitionClick" />
+                                <ContentControl x:Name="PreviewHost" HorizontalAlignment="Left" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="The preview acts out the style and length on two painted scenes. The next video is always loaded in advance, so there is never a gap. A length of 0 is a plain cut." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Video display" /></StackPanel>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Picture size" VerticalAlignment="Center" Margin="0,0,18,0" /><ComboBox Grid.Column="1" x:Name="DisplayBox" /></Grid>
+                        <TextBlock x:Name="DisplayHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Crop: left to right" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="CropXSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="CropXLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Crop: top to bottom" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="CropYSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="CropYLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Brightness" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="BrightnessSlider" Minimum="60" Maximum="140" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="BrightnessLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Contrast" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="ContrastSlider" Minimum="60" Maximum="140" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="ContrastLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Colour strength" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="SaturationSlider" Minimum="0" Maximum="160" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="SaturationLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" SharedSizeGroup="RowValue" /></Grid.ColumnDefinitions><TextBlock Text="Warmth" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="WarmthSlider" Minimum="0" Maximum="30" TickFrequency="2" IsSnapToTickEnabled="True" VerticalAlignment="Center" /><Border Grid.Column="2" Style="{StaticResource ValuePill}"><TextBlock x:Name="WarmthLabel" HorizontalAlignment="Center" /></Border></Grid>
+                        <Button Content="Reset picture adjustments" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnResetLookClick" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="Footage is never stretched. Brightness, contrast, colour and warmth are applied by the graphics card, so they cost almost nothing. The basic player (used only if the web player cannot start) supports picture size and speed, not colour changes." />
+                </StackPanel></ContentControl>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Quality and compatibility" /></StackPanel>
+                        <TextBlock x:Name="VideoRowsEmpty" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0" Text="Add videos to your playlist to see their details here." />
+                        <ItemsControl x:Name="VideoRows" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="10" Background="{DynamicResource InputBg}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Right" Content="Keep silent" IsChecked="{Binding Silent, Mode=TwoWay}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                          ToolTip="This video never plays sound, even when sound is on." />
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding CompatibilityText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontStyle="Italic" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"
+                                   Text="Resolution, frame rate and codec come from the catalogue measurements or from the video once it has played here. A video counts as 'played on this PC' only after it really has. Whether 4K plays smoothly depends on your graphics card; Drift cannot promise it in advance." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Audio" /></StackPanel>
+                        <CheckBox x:Name="MuteCheck" Content="Mute audio (recommended)" Margin="0,8,0,0" />
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Volume" VerticalAlignment="Center" Margin="0,0,18,0" /><Slider Grid.Column="1" x:Name="VolumeSlider" Minimum="0" Maximum="1" TickFrequency="0.1" IsSnapToTickEnabled="False" VerticalAlignment="Center" /></Grid>
+                        <CheckBox x:Name="AudioFadeCheck" Content="Fade the sound out and in at each transition" Margin="0,8,0,0" />
+                        <TextBlock x:Name="AudioState" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,8,0,0" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="Sound comes only from the videos themselves, on the main monitor, and never from two clips at once. Videos without a sound track just play silently. To keep single videos silent, use the list under Quality and compatibility." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Shuffle and playlist behaviour" /></StackPanel>
+                        <CheckBox x:Name="ShuffleCheck" Content="Shuffle" Margin="0,8,0,0" />
+                        <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="RowLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Shuffle style" VerticalAlignment="Center" Margin="0,0,18,0" /><ComboBox Grid.Column="1" x:Name="OrderBox">
+                                <ComboBoxItem Content="Smart shuffle (recommended)" Tag="smart" /><ComboBoxItem Content="Random shuffle" Tag="random" />
+                            </ComboBox></Grid>
+                        <TextBlock x:Name="OrderHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" />
+                        <Button x:Name="ClearHistoryButton" Content="Forget what played recently" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnClearHistoryClick"
+                                ToolTip="Smart shuffle remembers the last videos shown, also between sessions. This clears that memory." />
+                </StackPanel></ContentControl>
+                <ContentControl Style="{StaticResource GlassPanel}" Padding="22,18,22,20" Margin="0,0,0,16" Grid.IsSharedSizeScope="True"><StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><Border Width="4" Height="18" CornerRadius="2" Margin="0,0,10,0" Background="{DynamicResource Accent}" /><TextBlock Style="{StaticResource CardTitle}" Text="Recovery and reliability" /></StackPanel>
+                        <CheckBox x:Name="AutoRecoverCheck" Content="Recover automatically" Margin="0,8,0,0" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"
+                                   Text="A video that cannot be opened is skipped; one that fails twice is left out for the rest of the session, and a missing file is passed over. If the web player stops working it is restarted up to three times (with growing pauses) before the basic player takes over. If the screen saver ended abnormally twice in a row, the next run starts in the basic player. Nothing retries forever; the log (Diagnostics) records every step." />
+                        <Button Content="Playback trial (compare video engines)..." HorizontalAlignment="Left"
+                                Margin="0,16,0,0" Click="OnTrialClick"
+                                ToolTip="A test tool that plays one of your videos with two different engines so we can compare quality. It does not change your settings." />
+                </StackPanel></ContentControl>
+                </StackPanel>
+                </Grid></ScrollViewer>
+            </TabItem>
+
+            <!-- ============ Windows screen saver ============ -->
+            <!-- ============ Screen saver playlist ============ -->
+            <TabItem Header="Playlist">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <ContentControl Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="18,14" Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock Text="Screen saver playlist" Style="{StaticResource Eyebrow}" />
+                            <TextBlock x:Name="PlaylistSummary" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,2" TextWrapping="Wrap" />
+                            <TextBlock Text="Tick the downloaded videos that should play. Use Move up / Move down to set the order used by Sequential play." Style="{StaticResource BodyMuted}" Margin="0,0,0,10" />
+                            <WrapPanel>
+                                <Button Content="Select all" Click="OnPlaylistSelectAll" Margin="0,0,8,8" />
+                                <Button Content="Select none" Click="OnPlaylistSelectNone" Margin="0,0,8,8" />
+                                <Button Content="Move up" Click="OnPlaylistMoveUp" Margin="0,0,8,8" />
+                                <Button Content="Move down" Click="OnPlaylistMoveDown" Margin="0,0,16,8" />
+                                <RadioButton x:Name="PlaylistSequential" Content="Sequential" GroupName="PlaylistOrder" VerticalAlignment="Center" Margin="0,0,12,8" Checked="OnPlaylistModeChecked" />
+                                <RadioButton x:Name="PlaylistShuffle" Content="Shuffle" GroupName="PlaylistOrder" VerticalAlignment="Center" Margin="0,0,16,8" Checked="OnPlaylistModeChecked" />
+                                <Button Style="{StaticResource PrimaryButton}" Content="Save playlist" Click="OnPlaylistSave" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ContentControl>
+                    <Grid Grid.Row="1">
+                        <ListBox x:Name="PlaylistList" SelectionMode="Single" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4,5" LastChildFill="True">
+                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <Run Text="{Binding DurationText, Mode=OneWay}" /><Run Text="  &#183;  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="EmptyPlaylist" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+                            <TextBlock Text="No downloaded videos yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Download videos on the Discover tab. They appear here and can be added to the playlist." Style="{StaticResource BodyMuted}" TextAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Widget Studio (content is created in code after the window opens) ============ -->
+            <TabItem Header="Monitors" x:Name="MonitorsTab" />
+            <TabItem Header="Widgets" x:Name="WidgetsTab" />
+            <TabItem Header="Dynamic Studio" x:Name="DynamicTab" />
+            <TabItem Header="Favourites" x:Name="FavouritesTab" />
+            <TabItem Header="Audio Studio" x:Name="AudioStudioTab" />
+
+            <TabItem Header="Windows screen saver">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ContentControl Style="{StaticResource GlassPanel}" Padding="28" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,2,16,36"><StackPanel>
+                        <TextBlock Text="Use this as my Windows screen saver" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="Windows starts a screen saver by itself after the PC has been idle. This is different from 'Save and test', which only runs a trial right now."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" />
+
+                        <TextBlock Text="Current state in Windows" FontWeight="SemiBold" Margin="0,16,0,0" />
+                        <TextBlock x:Name="ScrStatusText" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <TextBlock Text="Start after" VerticalAlignment="Center" />
+                            <ComboBox x:Name="IdleBox" Width="80" Margin="8,0,0,0" />
+                            <TextBlock Text="minutes without keyboard or mouse use" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+
+                        <TextBlock Text="Sleep the PC afterwards" FontWeight="SemiBold" Margin="0,20,0,0" />
+                        <CheckBox x:Name="SleepCheck" Margin="0,6,0,0" Content="Put the PC to sleep after the screen saver has been running without a break"
+                                  Checked="OnSleepOptionChanged" Unchecked="OnSleepOptionChanged" />
+                        <StackPanel Orientation="Horizontal" Margin="22,8,0,0">
+                            <TextBlock Text="Sleep after" VerticalAlignment="Center" />
+                            <ComboBox x:Name="SleepBox" Width="80" Margin="8,0,0,0" />
+                            <TextBlock Text="minutes of screen saver" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyMuted}" Margin="22,6,0,0"
+                                   Text="The count starts when the screen saver itself starts (from Windows after the idle time, or from Start Screensaver / Save and test), not when this window opens. Moving the mouse or pressing a key ends the saver and cancels the count. Windows' power settings still apply: if sleep is turned off there, or another program refuses it, nothing happens and the reason is written to the log. 1 minute is for testing only." />
+
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button Content="Install as my Windows screen saver" Style="{StaticResource PrimaryButton}" Click="OnInstallScrClick" Margin="0,0,8,8" />
+                            <Button Content="Open Windows Screen Saver Settings" Click="OnOpenWindowsSettingsClick" Margin="0,0,8,8" />
+                            <Button Content="Remove" Click="OnRemoveScrClick" Margin="0,0,8,8" />
+                        </WrapPanel>
+
+                        <TextBlock x:Name="ScrResultText" TextWrapping="Wrap" Margin="0,12,0,0" />
+
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,20,0,0"
+                                   Text="Install saves your settings, copies this program to your user folder as Drift.scr and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The small preview box in Windows' own dialog shows the Drift icon (not the video); the Settings button there opens this window. Your own copy stays where it is." />
+                    </StackPanel></ContentControl>
+                </ScrollViewer>
+            </TabItem>
+                </TabControl>
+
+        <!-- ============ footer ============ -->
+        <ContentControl Grid.Row="2" Style="{StaticResource GlassPanel}" Padding="14,10" Margin="0,20,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Save and test" Padding="16,0"
+                        Click="OnSaveAndTestClick" ToolTip="Saves, then starts the screen saver so you can try it. Move the mouse or press a key to stop it." />
+                <Button Content="Save" Style="{StaticResource PrimaryButton}" Padding="28,0" IsDefault="True" Click="OnSaveClick" />
+                <Button Content="Cancel" Padding="16,0" Margin="0" IsCancel="True" Click="OnCancelClick" />
+            </StackPanel>
+        </ContentControl>
+    </Grid>
+    </Grid>
+</Window>

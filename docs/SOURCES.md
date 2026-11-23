@@ -23,7 +23,7 @@ The card shows the author and licence, and **Source page** opens the original fi
 
 ### Known limits of the catalog
 
-- The catalog (`src/MacAerialScreenSaver/Library/catalog.json`) lists titles only. Size, resolution, duration and
+- The catalog (`src/Drift/Library/catalog.json`) lists titles only. Size, resolution, duration and
   licence are read live from the Commons API (**Refresh sizes and info**). The titles were found by searching Commons
   from a Windows CI machine, filtered to real 1080p or higher, an allowed licence and a sensible size, and CI resolves
   all of them against the real API on every push. Footage is not curated like Apple's: some drone clips are fast or
@@ -34,13 +34,13 @@ The card shows the author and licence, and **Source page** opens the original fi
 ## Adding more sources
 
 1. **A Commons file**: add an item to `catalog.json` with `"sourceId": "commons"` and the file title.
-2. **Your own list**: put a `catalog.user.json` next to `settings.json` in `%AppData%\MacAerialScreenSaver\`
+2. **Your own list**: put a `catalog.user.json` next to `settings.json` in `%AppData%\Drift\`
    using the same format. Items from `kind: "direct"` sources need a direct URL you are permitted to use.
 3. **A new kind of source**: implement `IVideoSource` (`ResolveAsync` returns the download URL, size, resolution,
    duration, licence and author) and register it in `SourceRegistry`. Downloads, progress, resume, verification,
    offline storage and the UI need no changes.
 
-Downloaded videos live in `%AppData%\MacAerialScreenSaver\library\videos\`.
+Downloaded videos live in `%AppData%\Drift\library\videos\`.
 
 ## Sources of the 17 clips added in the catalogue expansion
 All are from Wikimedia Commons with download URLs on `upload.wikimedia.org`. The CI snapshot (`catalog.resolved.json`) holds the real size, resolution, SHA-1, author and licence from the live Commons API. Licences: CC BY 3.0 (11), CC BY-SA 4.0 (5), public domain (1). CC BY and CC BY-SA need credit when you share footage. Authors: @shananphotos, Adam Fish, Bert Brothers, Category:Government of the United States, DJJ Adventure, Danny Rest, Dave Halter, G33K L7’D Productions, Giles Laurent, Jeff Folger (Jeff Foliage), Llywelyn2000, Mohammad Usaid Abbasi, Sustainable Living, WalkingKooka.

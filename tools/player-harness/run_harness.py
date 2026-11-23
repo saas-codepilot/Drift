@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Runs the real player page (src/MacAerialScreenSaver/Playback/PlayerHtml.cs) in headless Chromium with generated test
+Runs the real player page (src/Drift/Playback/PlayerHtml.cs) in headless Chromium with generated test
 clips and checks what it does over time: transitions, no black flashes, errors, minimum and maximum clip time, speed,
 picture placement, colour filter and audio levels.
 
@@ -15,7 +15,7 @@ from functools import partial
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HTML_SRC = os.path.join(ROOT, "src", "MacAerialScreenSaver", "Playback", "PlayerHtml.cs")
+HTML_SRC = os.path.join(ROOT, "src", "Drift", "Playback", "PlayerHtml.cs")
 work = tempfile.mkdtemp(prefix="player-harness-")
 results = []
 
