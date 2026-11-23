@@ -1,4 +1,5 @@
 using System.IO;
+using MacAerialScreenSaver.Library;
 using Microsoft.Win32;
 
 namespace MacAerialScreenSaver;
