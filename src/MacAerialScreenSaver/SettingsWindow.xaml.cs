@@ -57,6 +57,15 @@ public partial class SettingsWindow : Window
         }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         try
         {
+            AudioStudioTab.Content = new Audio.AudioStudioView();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The Audio Studio tab could not be built", ex);
+        }
+
+        try
+        {
             FavouritesTab.Content = new Favourites.FavouritesView();
         }
         catch (Exception ex)

@@ -124,6 +124,7 @@ internal sealed class IslandView : Border
     private Border _adBanner = new();
     private TextBlock _adText = new();
     private AdInfo? _ad;
+    private Audio.VisualizerControl? _miniViz;
     private Brush? _lyricBrush;
     private string _lyricBrushKey = "";
     private static readonly Brush FavouriteRed = MakeFrozen(Color.FromRgb(0xFF, 0x5D, 0x7A));
@@ -509,6 +510,9 @@ internal sealed class IslandView : Border
         _chipScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _chips, Focusable = false, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         root.Children.Add(_chipScroll);
 
+        _miniViz = new Audio.VisualizerControl(mini: true) { Height = 56, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        root.Children.Add(_miniViz);
+
         if (_settings.ShowProgress)
         {
             _bar.Margin = new Thickness(0, 14, 0, 2);
@@ -694,6 +698,12 @@ internal sealed class IslandView : Border
         string? lyricLine = s is null || (_ad is not null && !_expanded) ? null : CompactLyricLine(s, utcNow, sample);
         _title.Text = s is null ? "Nothing playing" : _ad is not null && !_expanded ? "Advertisement" : lyricLine ?? s.Display;
         StyleCompactTitle(lyricLine is not null);
+        if (_miniViz is not null)
+        {
+            // Only the real, expanded Island shows it, and only when switched on in Audio Studio; it listens to audio only while it is visible.
+            Visibility want = !_sample && Audio.AudioStudio.Shared.Settings.Visualizer.ShowInIsland ? Visibility.Visible : Visibility.Collapsed;
+            if (_miniViz.Visibility != want) _miniViz.Visibility = want;
+        }
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;
         _source.Text = s is null ? "" : note is not null ? note : (sample ? "SAMPLE - not a real source" : s.Source) + (s.Status == MediaStatus.Playing ? " · Playing" : s.Status == MediaStatus.Paused ? " · Paused" : " · Stopped");
         if (s is not null && note is not null && !_expanded) _artist.Text = note; // the compact pill has no source line
@@ -847,6 +857,7 @@ internal sealed class IslandView : Border
     private void SetTheme(ArtworkTheme? theme)
     {
         _theme = theme;
+        if (!_sample) Audio.AudioStudio.Shared.SetArtwork(theme?.Start, theme?.End);
         if (_style is null || _bg is null)
         {
             Rebuild();

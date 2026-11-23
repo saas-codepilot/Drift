@@ -34,6 +34,8 @@
     <!-- Web video engine: the trial window and the screen saver's crossfade player. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <!-- Audio Studio: WASAPI loopback (read-only analysis for the visualizer) and the equalizer player. Managed code only, no driver. -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
 
   <ItemGroup>
