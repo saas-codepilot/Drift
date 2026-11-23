@@ -714,6 +714,20 @@
     "sheet": 8
   },
   {
+    "title": "File:Aerial view of a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) with calves at Gordon's Bay, Sydney, 27 December 2020.webm",
+    "width": 3840,
+    "height": 2160,
+    "durationSeconds": 45.712,
+    "sizeMB": 90.9,
+    "license": "CC BY 3.0",
+    "author": "Adam Fish",
+    "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm/330px--Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
+    "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_(Tursiops_aduncus)_with_calves_at_Gordon%27s_Bay,_Sydney,_27_December_2020.webm",
+    "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm",
+    "n": 52,
+    "sheet": 8
+  },
+  {
     "title": "File:Aerial views of Bells Beach, Victoria, Australia.webm",
     "width": 3840,
     "height": 2160,
@@ -724,7 +738,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm/330px--Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Bells_Beach,_Victoria,_Australia.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/2/21/Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm",
-    "n": 52,
+    "n": 53,
     "sheet": 8
   },
   {
@@ -738,20 +752,6 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Aerial_views_of_Warilla_Beach%2C_NSW%2C_Australia.webm/330px--Aerial_views_of_Warilla_Beach%2C_NSW%2C_Australia.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Warilla_Beach,_NSW,_Australia.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/6/69/Aerial_views_of_Warilla_Beach%2C_NSW%2C_Australia.webm",
-    "n": 53,
-    "sheet": 8
-  },
-  {
-    "title": "File:Aerial views of St Andrews Beach, Mornington Peninsula, Victoria, Australia.webm",
-    "width": 3840,
-    "height": 2160,
-    "durationSeconds": 64.52,
-    "sizeMB": 124.8,
-    "license": "CC BY 3.0",
-    "author": "DronieUp",
-    "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Aerial_views_of_St_Andrews_Beach%2C_Mornington_Peninsula%2C_Victoria%2C_Australia.webm/330px--Aerial_views_of_St_Andrews_Beach%2C_Mornington_Peninsula%2C_Victoria%2C_Australia.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_St_Andrews_Beach,_Mornington_Peninsula,_Victoria,_Australia.webm",
-    "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/0/07/Aerial_views_of_St_Andrews_Beach%2C_Mornington_Peninsula%2C_Victoria%2C_Australia.webm",
     "n": 54,
     "sheet": 8
   },
@@ -840,20 +840,6 @@
     "sheet": 9
   },
   {
-    "title": "File:Solis Viaduct, Schinschlucht and Solis dam, aerial video.webm",
-    "width": 3840,
-    "height": 2160,
-    "durationSeconds": 182.552,
-    "sizeMB": 327.1,
-    "license": "CC BY-SA 4.0",
-    "author": "Video &amp; editing: Capricorn4049Audio: Silent Partner Kevin MacLeod",
-    "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Solis_Viaduct%2C_Schinschlucht_and_Solis_dam%2C_aerial_video.webm/330px--Solis_Viaduct%2C_Schinschlucht_and_Solis_dam%2C_aerial_video.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Solis_Viaduct,_Schinschlucht_and_Solis_dam,_aerial_video.webm",
-    "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Solis_Viaduct%2C_Schinschlucht_and_Solis_dam%2C_aerial_video.webm",
-    "n": 61,
-    "sheet": 9
-  },
-  {
     "title": "File:Hong Kong Island Night Cityscape 2020.webm",
     "width": 4096,
     "height": 2160,
@@ -864,7 +850,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Hong_Kong_Island_Night_Cityscape_2020.webm/330px--Hong_Kong_Island_Night_Cityscape_2020.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Island_Night_Cityscape_2020.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Hong_Kong_Island_Night_Cityscape_2020.webm",
-    "n": 62,
+    "n": 61,
     "sheet": 9
   },
   {
@@ -878,22 +864,8 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/LOFOTEN_ISLANDS_-_NORWAY_-_4K_FILM.webm/330px--LOFOTEN_ISLANDS_-_NORWAY_-_4K_FILM.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:LOFOTEN_ISLANDS_-_NORWAY_-_4K_FILM.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/3/30/LOFOTEN_ISLANDS_-_NORWAY_-_4K_FILM.webm",
-    "n": 63,
+    "n": 62,
     "sheet": 9
-  },
-  {
-    "title": "File:Aerial view of a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) with calves at Gordon's Bay, Sydney, 27 December 2020.webm",
-    "width": 3840,
-    "height": 2160,
-    "durationSeconds": 45.712,
-    "sizeMB": 90.9,
-    "license": "CC BY 3.0",
-    "author": "Adam Fish",
-    "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm/330px--Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_(Tursiops_aduncus)_with_calves_at_Gordon%27s_Bay,_Sydney,_27_December_2020.webm",
-    "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_view_of_a_pod_of_Indo-Pacific_bottlenose_dolphins_%28Tursiops_aduncus%29_with_calves_at_Gordon%27s_Bay%2C_Sydney%2C_27_December_2020.webm",
-    "n": 64,
-    "sheet": 10
   },
   {
     "title": "File:Aerial views of the The Burren, County Clare, Ireland.webm",
@@ -906,8 +878,8 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Aerial_views_of_the_The_Burren%2C_County_Clare%2C_Ireland.webm/330px--Aerial_views_of_the_The_Burren%2C_County_Clare%2C_Ireland.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_the_The_Burren,_County_Clare,_Ireland.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/4/41/Aerial_views_of_the_The_Burren%2C_County_Clare%2C_Ireland.webm",
-    "n": 65,
-    "sheet": 10
+    "n": 63,
+    "sheet": 9
   },
   {
     "title": "File:A Llyn Cwmorthin, llyn yn y Moelwynion yng Ngwynedd - a lake nr Blaenau Ffestiniog, Gwynedd, Wales 16.webm",
@@ -920,7 +892,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/A_Llyn_Cwmorthin%2C_llyn_yn_y_Moelwynion_yng_Ngwynedd_-_a_lake_nr_Blaenau_Ffestiniog%2C_Gwynedd%2C_Wales_16.webm/330px--A_Llyn_Cwmorthin%2C_llyn_yn_y_Moelwynion_yng_Ngwynedd_-_a_lake_nr_Blaenau_Ffestiniog%2C_Gwynedd%2C_Wales_16.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:A_Llyn_Cwmorthin,_llyn_yn_y_Moelwynion_yng_Ngwynedd_-_a_lake_nr_Blaenau_Ffestiniog,_Gwynedd,_Wales_16.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/3/3e/A_Llyn_Cwmorthin%2C_llyn_yn_y_Moelwynion_yng_Ngwynedd_-_a_lake_nr_Blaenau_Ffestiniog%2C_Gwynedd%2C_Wales_16.webm",
-    "n": 66,
+    "n": 64,
     "sheet": 10
   },
   {
@@ -934,7 +906,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm/330px--Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Rhaeadr_Ewynnol,_Betws-y-coed_-_waterfall_in_Wales.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm",
-    "n": 67,
+    "n": 65,
     "sheet": 10
   },
   {
@@ -948,7 +920,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Exploring_Maine_in_Autumn.webm/330px--Exploring_Maine_in_Autumn.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Exploring_Maine_in_Autumn.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Exploring_Maine_in_Autumn.webm",
-    "n": 68,
+    "n": 66,
     "sheet": 10
   },
   {
@@ -962,7 +934,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Aerial_shots_of_White_Mountain_Area_%28dji_phantom_4_advanced_footage%29_--_New_Hampshire.webm/330px--Aerial_shots_of_White_Mountain_Area_%28dji_phantom_4_advanced_footage%29_--_New_Hampshire.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_shots_of_White_Mountain_Area_(dji_phantom_4_advanced_footage)_--_New_Hampshire.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Aerial_shots_of_White_Mountain_Area_%28dji_phantom_4_advanced_footage%29_--_New_Hampshire.webm",
-    "n": 69,
+    "n": 67,
     "sheet": 10
   },
   {
@@ -976,7 +948,7 @@
     "thumbUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/DJI_0357_-_Aerial_view_of_a_coastal_town_nestled_among_lush_green_islands_with_turquoise_waters_and_white_buildings_under_a_partly_cloudy_sky.webm/330px--DJI_0357_-_Aerial_view_of_a_coastal_town_nestled_among_lush_green_islands_with_turquoise_waters_and_white_buildings_under_a_partly_cloudy_sky.webm.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:DJI_0357_-_Aerial_view_of_a_coastal_town_nestled_among_lush_green_islands_with_turquoise_waters_and_white_buildings_under_a_partly_cloudy_sky.webm",
     "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/7/79/DJI_0357_-_Aerial_view_of_a_coastal_town_nestled_among_lush_green_islands_with_turquoise_waters_and_white_buildings_under_a_partly_cloudy_sky.webm",
-    "n": 70,
+    "n": 68,
     "sheet": 10
   }
 ]
