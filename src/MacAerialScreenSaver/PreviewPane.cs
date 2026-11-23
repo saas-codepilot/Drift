@@ -52,7 +52,7 @@ internal sealed class PreviewPane : IDisposable
         try
         {
             GetClientRect(parent, out NativeRect r);
-            var parameters = new HwndSourceParameters("AeroScapePreview")
+            var parameters = new HwndSourceParameters("DriftPreview")
             {
                 ParentWindow = parent,
                 WindowStyle = WsChild | WsVisible | WsClipChildren,
@@ -91,7 +91,7 @@ internal sealed class PreviewPane : IDisposable
         };
         try
         {
-            var bitmap = new BitmapImage(new Uri("pack://application:,,,/AeroScape;component/Assets/AeroScape.png", UriKind.Absolute));
+            var bitmap = new BitmapImage(new Uri("pack://application:,,,/Drift;component/Assets/Drift.png", UriKind.Absolute));
             root.Children.Add(new Image { Source = bitmap, Stretch = Stretch.Uniform, Margin = new Thickness(14) });
         }
         catch (Exception ex)

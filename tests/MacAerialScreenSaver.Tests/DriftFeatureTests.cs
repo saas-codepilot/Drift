@@ -7,7 +7,7 @@ using Xunit;
 namespace MacAerialScreenSaver.Tests;
 
 [Collection("SettingsFolder")]
-public class AeroScapeFeatureTests
+public class DriftFeatureTests
 {
     [Fact]
     public void LaunchOptions_TrayArgument_StartsHiddenMode()
@@ -32,7 +32,7 @@ public class AeroScapeFeatureTests
     [Fact]
     public void SettingsStore_Update_PersistsASingleChange_WithoutLosingOthers()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "aeroscape-test-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "drift-test-" + Guid.NewGuid().ToString("N"));
         string old = SettingsStore.FolderPath;
         try
         {
@@ -53,17 +53,17 @@ public class AeroScapeFeatureTests
     [Fact]
     public void StartupRegistration_RoundTrips_OnAThrowAwayKey()
     {
-        string key = @"Software\AeroScapeTests\" + Guid.NewGuid().ToString("N");
+        string key = @"Software\DriftTests\" + Guid.NewGuid().ToString("N");
         string old = StartupRegistration.KeyPath;
         try
         {
             StartupRegistration.KeyPath = key;
             Assert.False(StartupRegistration.IsEnabled());
-            Assert.True(StartupRegistration.Set(true, @"C:\Apps\AeroScape.exe"));
+            Assert.True(StartupRegistration.Set(true, @"C:\Apps\Drift.exe"));
             Assert.True(StartupRegistration.IsEnabled());
             using (RegistryKey? k = Registry.CurrentUser.OpenSubKey(key))
             {
-                Assert.Equal("\"C:\\Apps\\AeroScape.exe\" /tray", k!.GetValue(StartupRegistration.ValueName));
+                Assert.Equal("\"C:\\Apps\\Drift.exe\" /tray", k!.GetValue(StartupRegistration.ValueName));
             }
 
             Assert.True(StartupRegistration.Set(false, null));
@@ -73,14 +73,14 @@ public class AeroScapeFeatureTests
         finally
         {
             StartupRegistration.KeyPath = old;
-            Registry.CurrentUser.DeleteSubKeyTree(@"Software\AeroScapeTests", throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\DriftTests", throwOnMissingSubKey: false);
         }
     }
 
     [Fact]
     public void LibraryStore_IncompleteDownloads_AreCountedAndCleared_FinishedFilesAreNot()
     {
-        string root = Path.Combine(Path.GetTempPath(), "aeroscape-store-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "drift-store-" + Guid.NewGuid().ToString("N"));
         try
         {
             var store = new LibraryStore(root);

@@ -246,7 +246,7 @@ internal sealed class AdBridgeServer : IDisposable
 
         if (method == "OPTIONS") return Respond(204, "No Content", "", allowOrigin);
         if (method != "POST" || path != "/v1/state") return Respond(404, "Not Found", "", allowOrigin);
-        if (!headers.TryGetValue("X-AeroScape", out string? mark) || mark != "1") return Respond(403, "Forbidden", "", allowOrigin);
+        if (!headers.TryGetValue("X-Drift", out string? mark) || mark != "1") return Respond(403, "Forbidden", "", allowOrigin);
 
         bool adPlaying = false, canSkip = false;
         string note = "", outcome = "";
@@ -284,7 +284,7 @@ internal sealed class AdBridgeServer : IDisposable
         if (allowOrigin is not null)
         {
             sb.Append("Access-Control-Allow-Origin: ").Append(allowOrigin).Append("\r\n");
-            sb.Append("Access-Control-Allow-Headers: content-type, x-aeroscape\r\n");
+            sb.Append("Access-Control-Allow-Headers: content-type, x-drift\r\n");
             sb.Append("Access-Control-Allow-Methods: POST, OPTIONS\r\n");
             sb.Append("Access-Control-Allow-Private-Network: true\r\n");
             sb.Append("Vary: Origin\r\n");

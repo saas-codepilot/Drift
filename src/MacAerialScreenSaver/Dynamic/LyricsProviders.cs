@@ -242,7 +242,7 @@ internal sealed class ConfiguredLyricsProvider : ILyricsProvider
 /// </summary>
 internal static class SecretStore
 {
-    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AeroScape.secrets.v1");
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Drift.secrets.v1");
 
     private static string FilePath => Path.Combine(IslandStore.DataFolder, "secrets.json");
 

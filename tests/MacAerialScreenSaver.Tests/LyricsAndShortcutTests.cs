@@ -223,7 +223,7 @@ public sealed class LrclibProviderTests
     }
 
     [Fact]
-    public void TheClient_IdentifiesAeroScape_AsTheServiceAsks()
+    public void TheClient_IdentifiesDrift_AsTheServiceAsks()
     {
         using HttpClient client = LrclibProvider.CreateClient();
         Assert.StartsWith("Drift/", client.DefaultRequestHeaders.UserAgent.ToString());
@@ -664,7 +664,7 @@ public sealed class ShortcutBehaviourTests
     [Fact]
     public void ThePressFromTheTray_ReachesARunningSaver()
     {
-        string name = @"Local\AeroScape.Test." + Guid.NewGuid().ToString("N");
+        string name = @"Local\Drift.Test." + Guid.NewGuid().ToString("N");
         int hits = 0;
         using var got = new ManualResetEventSlim();
         IDisposable? listener = IslandSignal.Listen(() => { Interlocked.Increment(ref hits); got.Set(); }, name);
@@ -682,7 +682,7 @@ public sealed class ShortcutBehaviourTests
     }
 
     [Fact]
-    public void RaisingWithNobodyListening_IsHarmless() => IslandSignal.Raise(@"Local\AeroScape.Test.NobodyHome." + Guid.NewGuid().ToString("N"));
+    public void RaisingWithNobodyListening_IsHarmless() => IslandSignal.Raise(@"Local\Drift.Test.NobodyHome." + Guid.NewGuid().ToString("N"));
 }
 
 public sealed class IslandRedesignTests

@@ -5,7 +5,7 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message || message.type !== 'state') return false;
   fetch(ENDPOINT, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-AeroScape': '1' },
+    headers: { 'Content-Type': 'application/json', 'X-Drift': '1' },
     body: JSON.stringify(message.state)
   })
     .then(function (r) { return r.json(); })

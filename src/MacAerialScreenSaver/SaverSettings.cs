@@ -1,6 +1,6 @@
 namespace MacAerialScreenSaver;
 
-/// <summary>User settings stored as JSON in %AppData%\MacAerialScreenSaver\settings.json.</summary>
+/// <summary>User settings stored as JSON in %AppData%\Drift\settings.json.</summary>
 internal sealed class SaverSettings
 {
     /// <summary>Full paths of the local video files to play.</summary>

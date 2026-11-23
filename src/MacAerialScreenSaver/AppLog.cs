@@ -5,7 +5,7 @@ namespace MacAerialScreenSaver;
 
 /// <summary>
 /// Tiny file logger. A screen saver has no console, so errors go to
-/// %AppData%\MacAerialScreenSaver\app.log. Logging must never throw.
+/// %AppData%\Drift\app.log. Logging must never throw.
 /// </summary>
 internal static class AppLog
 {

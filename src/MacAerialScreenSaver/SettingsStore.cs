@@ -10,7 +10,7 @@ internal static class SettingsStore
     /// <summary>Settings and log folder. Settable so automated tests can use a temporary folder.</summary>
     public static string FolderPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MacAerialScreenSaver");
+        "Drift");
 
     public static string FilePath => Path.Combine(FolderPath, "settings.json");
 

@@ -1,4 +1,4 @@
-"""Draws the AeroScape icon (a glass tile with a sunrise over layered ridges) and writes a multi-size .ico.
+"""Draws the Drift icon (a glass tile with a sunrise over layered ridges) and writes a multi-size .ico.
 Run: python3 make_icon.py <output folder>. Needs Pillow."""
 import sys, math
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
@@ -81,8 +81,8 @@ def build():
 if __name__ == "__main__":
     folder = sys.argv[1]
     img = build()
-    img.resize((512, 512), Image.LANCZOS).save(f"{folder}/AeroScape.png")
+    img.resize((512, 512), Image.LANCZOS).save(f"{folder}/Drift.png")
     sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
     imgs = [img.resize((s, s), Image.LANCZOS) for s in sizes]
-    imgs[-1].save(f"{folder}/AeroScape.ico", format="ICO", sizes=[(s, s) for s in sizes], append_images=imgs[:-1])
+    imgs[-1].save(f"{folder}/Drift.ico", format="ICO", sizes=[(s, s) for s in sizes], append_images=imgs[:-1])
     print("ok")

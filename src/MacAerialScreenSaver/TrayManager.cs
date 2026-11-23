@@ -68,7 +68,7 @@ internal sealed class TrayManager : IDisposable
     {
         try
         {
-            var info = Application.GetResourceStream(new Uri("pack://application:,,,/AeroScape;component/Assets/AeroScape.ico"));
+            var info = Application.GetResourceStream(new Uri("pack://application:,,,/Drift;component/Assets/Drift.ico"));
             if (info is not null)
             {
                 return new System.Drawing.Icon(info.Stream, System.Windows.Forms.SystemInformation.SmallIconSize);

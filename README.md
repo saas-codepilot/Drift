@@ -1,4 +1,4 @@
-# AeroScape - Cinematic Worlds for Windows
+# Drift - Cinematic Worlds for Windows
 
 A Windows screen saver and offline gallery of slow, cinematic aerial videos. Built with .NET 8 (WPF + WebView2).
 Formerly "MacAerialScreenSaver" (your settings and downloads in `%AppData%\MacAerialScreenSaver` are kept).
@@ -13,7 +13,7 @@ Formerly "MacAerialScreenSaver" (your settings and downloads in `%AppData%\MacAe
 See `docs/AUDIT.md` for the audit, known limitations and what has and has not been verified.
 
 ## Install
-Download the **AeroScape-win** artifact of the latest green run in GitHub Actions. Run `AeroScape-Setup.exe` (per-user, no administrator rights; needs the .NET 8 Desktop Runtime), or use `AeroScape.exe` / `AeroScape.scr` directly.
+Download the **Drift-win** artifact of the latest green run in GitHub Actions. Run `Drift-Setup.exe` (per-user, no administrator rights; needs the .NET 8 Desktop Runtime), or use `Drift.exe` / `Drift.scr` directly.
 
 ## Run the playback trial
 

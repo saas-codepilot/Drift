@@ -5,7 +5,7 @@ namespace MacAerialScreenSaver;
 /// <summary>Gives the process an explicit Windows identity so the taskbar, Alt+Tab and pinned shortcuts group under "Drift".</summary>
 internal static class AppIdentity
 {
-    public const string AppUserModelId = "AeroScape.App";
+    public const string AppUserModelId = "Drift.App";
 
     public static void Apply()
     {

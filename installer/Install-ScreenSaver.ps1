@@ -3,7 +3,7 @@
   Installs MacAerialScreenSaver as your Windows screen saver.
 
 .DESCRIPTION
-  Default (no administrator needed): copies AeroScape.scr to %LOCALAPPDATA%\MacAerialScreenSaver and tells
+  Default (no administrator needed): copies Drift.scr to %LOCALAPPDATA%\Drift and tells
   Windows (current user) to use it after -Minutes of inactivity.
 
   With -System (run PowerShell as administrator): also copies it to C:\Windows\System32 so it appears in the list inside
@@ -17,20 +17,20 @@
 param(
   [ValidateRange(1, 240)][int]$Minutes = 5,
   [switch]$System,
-  [string]$ScrPath = (Join-Path $PSScriptRoot "AeroScape.scr")
+  [string]$ScrPath = (Join-Path $PSScriptRoot "Drift.scr")
 )
 
 $ErrorActionPreference = "Stop"
-if (-not (Test-Path $ScrPath)) { throw "AeroScape.scr was not found next to this script ($ScrPath)." }
+if (-not (Test-Path $ScrPath)) { throw "Drift.scr was not found next to this script ($ScrPath)." }
 
 if ($System) {
   $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
   if (-not $isAdmin) { throw "-System needs PowerShell started as administrator (right-click, Run as administrator)." }
-  $target = Join-Path $env:SystemRoot "System32\AeroScape.scr"
+  $target = Join-Path $env:SystemRoot "System32\Drift.scr"
 } else {
-  $folder = Join-Path $env:LOCALAPPDATA "MacAerialScreenSaver"
+  $folder = Join-Path $env:LOCALAPPDATA "Drift"
   New-Item -ItemType Directory -Force -Path $folder | Out-Null
-  $target = Join-Path $folder "AeroScape.scr"
+  $target = Join-Path $folder "Drift.scr"
 }
 
 Copy-Item -Path $ScrPath -Destination $target -Force

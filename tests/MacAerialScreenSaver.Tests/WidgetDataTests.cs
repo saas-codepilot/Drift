@@ -399,7 +399,7 @@ public sealed class WidgetLogicTests
     [Fact]
     public void DataSettings_SurviveSaveAndLoad()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "aeroscape-data-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "drift-data-" + Guid.NewGuid().ToString("N"));
         WidgetStore.FolderOverride = folder;
         try
         {

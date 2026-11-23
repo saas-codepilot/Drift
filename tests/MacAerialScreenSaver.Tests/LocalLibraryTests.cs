@@ -6,7 +6,7 @@ namespace MacAerialScreenSaver.Tests;
 
 public class LocalLibraryTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "aeroscape-local-" + Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "drift-local-" + Guid.NewGuid().ToString("N"));
 
     public LocalLibraryTests() => Directory.CreateDirectory(_dir);
 

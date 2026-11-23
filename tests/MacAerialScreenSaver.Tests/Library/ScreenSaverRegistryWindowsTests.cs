@@ -20,7 +20,7 @@ public sealed class ScreenSaverRegistryWindowsTests
         Directory.CreateDirectory(root);
         try
         {
-            string exe = Path.Combine(root, "AeroScape.exe");
+            string exe = Path.Combine(root, "Drift.exe");
             File.WriteAllBytes(exe, new byte[] { 1, 2, 3 });
             var reg = new ScreenSaverRegistration(real, Path.Combine(root, "install"), Path.Combine(root, "empty"));
 

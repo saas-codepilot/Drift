@@ -118,7 +118,7 @@ internal sealed class Win32Hotkeys : IHotkeyNative
 
     public Win32Hotkeys()
     {
-        var parameters = new HwndSourceParameters("AeroScapeShortcuts") { ParentWindow = new IntPtr(-3), WindowStyle = 0 }; // HWND_MESSAGE
+        var parameters = new HwndSourceParameters("DriftShortcuts") { ParentWindow = new IntPtr(-3), WindowStyle = 0 }; // HWND_MESSAGE
         _source = new HwndSource(parameters);
         _source.AddHook(Hook);
     }
@@ -217,7 +217,7 @@ internal sealed class ShortcutManager : IDisposable
 /// <summary>A named Windows event that lets the tray process tell a running screen saver process to toggle its Island (the shortcut is only registered once per PC).</summary>
 internal static class IslandSignal
 {
-    public const string DefaultName = @"Local\AeroScape.IslandToggle";
+    public const string DefaultName = @"Local\Drift.IslandToggle";
 
     public static void Raise(string name = DefaultName)
     {

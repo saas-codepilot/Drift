@@ -16,6 +16,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        LegacyMigration.Run();
         AppIdentity.Apply();
         ThemeManager.Apply(SettingsStore.Load().Theme);
 
@@ -506,7 +507,7 @@ public partial class App : Application
     private EventWaitHandle? _showSignal;
     private bool _exiting;
 
-    private const string ShowSignalName = @"Local\AeroScape.ShowGallery";
+    private const string ShowSignalName = @"Local\Drift.ShowGallery";
 
     /// <summary>True while the tray icon exists, so closing the window can hide it instead of quitting.</summary>
     internal bool TrayAvailable => _tray is not null;
@@ -518,7 +519,7 @@ public partial class App : Application
     private void StartGalleryMode(bool startHidden)
     {
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
-        _galleryMutex = new Mutex(initiallyOwned: true, @"Local\AeroScape.Gallery", out bool isFirst);
+        _galleryMutex = new Mutex(initiallyOwned: true, @"Local\Drift.Gallery", out bool isFirst);
         if (!isFirst)
         {
             AppLog.Info("Drift is already running; asking it to show its window.");

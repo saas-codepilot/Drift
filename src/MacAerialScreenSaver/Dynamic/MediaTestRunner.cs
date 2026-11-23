@@ -24,7 +24,7 @@ internal static class MediaTestRunner
             Describe(report, before);
 
             // Never crashes even with no audio device (CI): the answer is simply "no volume control".
-            double? probe = new CoreAudioVolume().Get(new[] { "aeroscape-no-such-process" });
+            double? probe = new CoreAudioVolume().Get(new[] { "drift-no-such-process" });
             report.AppendLine($"Core Audio probe: {(probe is null ? "no match (expected)" : "unexpected match")}");
 
             if (command is not null)

@@ -81,7 +81,7 @@ public class AdBridgeServerTests
         var sb = new StringBuilder($"{method} {path} HTTP/1.1\r\n");
         if (host.Length > 0) sb.Append($"Host: {host}\r\n");
         if (origin is not null) sb.Append($"Origin: {origin}\r\n");
-        if (mark) sb.Append("X-AeroScape: 1\r\n");
+        if (mark) sb.Append("X-Drift: 1\r\n");
         sb.Append($"Content-Length: {length}\r\nContent-Type: application/json");
         return sb.ToString();
     }
@@ -188,12 +188,12 @@ public class AdBridgeServerTests
         if (!server.Start()) return; // a sandbox without sockets: the rules are covered by the Route tests above
         Assert.True(server.IsRunning);
         string json = "{\"adPlaying\":true,\"canSkip\":true}";
-        string answer = await Send(server.Port, $"POST /v1/state HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\nX-AeroScape: 1\r\nContent-Length: {json.Length}\r\n\r\n{json}");
+        string answer = await Send(server.Port, $"POST /v1/state HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\nX-Drift: 1\r\nContent-Length: {json.Length}\r\n\r\n{json}");
         Assert.StartsWith("HTTP/1.1 200", answer);
         Assert.NotNull(monitor.Current(DateTime.UtcNow));
 
         string big = new('x', 20000);
-        string refused = await Send(server.Port, $"POST /v1/state HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\nX-AeroScape: 1\r\nContent-Length: {big.Length}\r\n\r\n{big}");
+        string refused = await Send(server.Port, $"POST /v1/state HTTP/1.1\r\nHost: 127.0.0.1:{server.Port}\r\nX-Drift: 1\r\nContent-Length: {big.Length}\r\n\r\n{big}");
         // The server either answers 400 or simply drops the connection (a reset); what matters is that the body is never accepted.
         Assert.DoesNotContain("200 OK", refused);
         server.Stop();

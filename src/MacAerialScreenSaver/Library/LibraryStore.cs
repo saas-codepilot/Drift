@@ -23,7 +23,7 @@ internal sealed class StoredVideo
 }
 
 /// <summary>
-/// The offline cache: %AppData%\MacAerialScreenSaver\library\videos\ holds the files, index.json says what they are,
+/// The offline cache: %AppData%\Drift\library\videos\ holds the files, index.json says what they are,
 /// and metadata.json remembers what the sources last reported so the library list works without internet.
 /// Files being downloaded end in ".part" and are never listed as ready.
 /// </summary>

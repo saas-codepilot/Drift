@@ -12,7 +12,7 @@ internal static class FavFixtures
 {
     public static string TempFolder()
     {
-        string p = Path.Combine(Path.GetTempPath(), "aeroscape-fav-" + Guid.NewGuid().ToString("N"));
+        string p = Path.Combine(Path.GetTempPath(), "drift-fav-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(p);
         return p;
     }

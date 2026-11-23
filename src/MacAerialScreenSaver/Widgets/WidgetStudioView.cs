@@ -695,7 +695,7 @@ internal sealed class WidgetStudioView : UserControl
 
     private void ExportLayout()
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export this layout", Filter = "Drift layout (*.aeroscape-layout.json)|*.aeroscape-layout.json", FileName = CurrentLayout.Name + ".aeroscape-layout.json" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export this layout", Filter = "Drift layout (*.drift-layout.json)|*.drift-layout.json", FileName = CurrentLayout.Name + ".drift-layout.json" };
         if (dialog.ShowDialog() != true) return;
         try
         {

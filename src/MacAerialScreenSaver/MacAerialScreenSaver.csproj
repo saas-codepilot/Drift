@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>MacAerialScreenSaver</RootNamespace>
-    <AssemblyName>AeroScape</AssemblyName>
-    <ApplicationIcon>Assets\AeroScape.ico</ApplicationIcon>
+    <AssemblyName>Drift</AssemblyName>
+    <ApplicationIcon>Assets\Drift.ico</ApplicationIcon>
     <Product>Drift</Product>
     <AssemblyTitle>Drift</AssemblyTitle>
     <Description>Drift - Cinematic Worlds for Windows</Description>
@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\AeroScape.ico" />
-    <Resource Include="Assets\AeroScape.png" />
+    <Resource Include="Assets\Drift.ico" />
+    <Resource Include="Assets\Drift.png" />
   </ItemGroup>
 
   <ItemGroup>

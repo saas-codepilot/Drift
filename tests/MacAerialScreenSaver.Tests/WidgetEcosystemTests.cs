@@ -525,7 +525,7 @@ public sealed class LayoutTransferTests
         WidgetSettings s = Sample(out WidgetLayout original);
         string before = JsonSerializer.Serialize(s);
         string file = LayoutTransfer.Export(original);
-        Assert.Contains("aeroscape-layout", file);
+        Assert.Contains("drift-layout", file);
 
         Assert.True(LayoutTransfer.TryImport(file, s, out WidgetLayout? imported, out string error), error);
         Assert.NotNull(imported);
@@ -545,8 +545,8 @@ public sealed class LayoutTransferTests
     [InlineData("   ")]
     [InlineData("not json")]
     [InlineData("{\"Format\":\"something-else\",\"Version\":1,\"Layout\":{}}")]
-    [InlineData("{\"Format\":\"aeroscape-layout\",\"Version\":1}")]
-    [InlineData("{\"Format\":\"aeroscape-layout\",\"Version\":99,\"Layout\":{\"Name\":\"x\"}}")]
+    [InlineData("{\"Format\":\"drift-layout\",\"Version\":1}")]
+    [InlineData("{\"Format\":\"drift-layout\",\"Version\":99,\"Layout\":{\"Name\":\"x\"}}")]
     public void BadFiles_AreRefusedWithAMessage_AndNothingIsAdded(string text)
     {
         WidgetSettings s = WidgetSettings.CreateDefault();

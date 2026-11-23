@@ -5,7 +5,7 @@ namespace MacAerialScreenSaver.Widgets;
 /// <summary>Export and import of one layout profile as a small JSON file, plus the gallery's favourites and recent lists. UI-free, so it is unit tested.</summary>
 internal static class LayoutTransfer
 {
-    public const string Format = "aeroscape-layout";
+    public const string Format = "drift-layout";
     public const int MaxFileBytes = 1_000_000;
     public const int MaxWidgets = 60;
 
