@@ -37,6 +37,8 @@ internal static class AudioFixtures
 
     public static string Temp() => Path.Combine(Path.GetTempPath(), "drift-audio-" + Guid.NewGuid().ToString("N"));
 
+    public static AudioFrame At(AudioFrame f, long tickMs) => new(f.Spectrum, f.Waveform, f.SampleRate, f.Rms, tickMs);
+
     public static AudioFrame FrameOf(double hz, double amp = 0.5, int rate = 48000)
     {
         var a = new SpectrumAnalyzer(rate);
@@ -136,7 +138,7 @@ public class BandMapperTests
     {
         var m = new BandMapper(bands);
         long now = Environment.TickCount64;
-        for (int i = 0; i < frames; i++) m.Update(frame, s, 1 / 60.0, now + i * 16);
+        for (int i = 0; i < frames; i++) m.Update(frame is null ? null : AudioFixtures.At(frame, now + i * 16), s, 1 / 60.0, now + i * 16);
         return m;
     }
 
@@ -215,12 +217,12 @@ public class BandMapperTests
     {
         var m = new BandMapper(64);
         long now = Environment.TickCount64;
-        for (int i = 0; i < 30; i++) m.Update(AudioFixtures.FrameOf(2000, 0.001), S(), 1 / 60.0, now + i * 16);
+        for (int i = 0; i < 30; i++) m.Update(AudioFixtures.At(AudioFixtures.FrameOf(2000, 0.001), now + i * 16), S(), 1 / 60.0, now + i * 16);
         Assert.True(m.Beat < 0.1);
         AudioFrame kick = AudioFixtures.FrameOf(80, 0.8);
-        m.Update(kick, S(), 1 / 60.0, now + 600);
+        m.Update(AudioFixtures.At(kick, now + 600), S(), 1 / 60.0, now + 600);
         Assert.True(m.Beat > 0.9);
-        for (int i = 1; i <= 30; i++) m.Update(kick, S(), 1 / 60.0, now + 600 + i * 16);
+        for (int i = 1; i <= 30; i++) m.Update(AudioFixtures.At(kick, now + 600 + i * 16), S(), 1 / 60.0, now + 600 + i * 16);
         Assert.True(m.Beat < 0.5);
     }
 }
