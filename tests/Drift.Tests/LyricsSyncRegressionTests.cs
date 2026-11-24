@@ -20,7 +20,9 @@ public class LyricsSyncRegressionTests
 
     private static LrclibProvider Make(double recordSeconds, out FakeHttp http)
     {
-        var h = new FakeHttp { Respond = _ => FakeHttp.Json(FakeHttp.Record("Paar Chanaa De", "Coke Studio", recordSeconds, "plain one\nplain two", Lrc)) };
+        string rec = FakeHttp.Record("Paar Chanaa De", "Coke Studio", recordSeconds, "plain one\nplain two", Lrc);
+        // With no known length LRCLIB is asked to search (a list); with one it is asked for the exact track.
+        var h = new FakeHttp { Respond = u => FakeHttp.Json(u.AbsolutePath.EndsWith("search", StringComparison.Ordinal) ? "[" + rec + "]" : rec) };
         http = h;
         return new LrclibProvider(new HttpClient(h));
     }
