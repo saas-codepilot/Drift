@@ -571,6 +571,7 @@ public partial class App : Application
 
         // Desktop Mode comes back by itself when it was left on.
         Dynamic.DesktopIslandController.Shared.Apply();
+        Audio.VisualizerModes.Shared.Start(); // the floating and edge visualizers come back when they were left on
         Dynamic.IslandShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global show / hide shortcut
 
         if (!startHidden || _tray is null)
@@ -658,6 +659,7 @@ public partial class App : Application
 
         _exiting = true;
         Dynamic.DesktopIslandController.Shared.Stop();
+        Audio.VisualizerModes.Shared.Stop();
         Dynamic.IslandShortcut.StopTray();
         try
         {

@@ -101,6 +101,12 @@ internal sealed class NamePrompt : Window
 internal sealed class AudioStudioView : Grid
 {
     private readonly AudioStudio _studio;
+    private readonly VisualizerModes _modes;
+    private readonly ComboBox _vpreset = new();
+    private readonly Button _vSave = new(), _vSaveAs = new(), _vDuplicate = new(), _vRename = new(), _vDelete = new(), _vReset = new();
+    private readonly TextBlock _vModified = new(), _vMessage = new();
+    private readonly CheckBox _floatOn = new(), _floatTop = new(), _edgeOn = new(), _edgeAll = new();
+    private readonly Slider _floatOpacity = new(), _edgeOpacity = new();
     private readonly Slider[] _band = new Slider[EqBands.Count];
     private readonly TextBlock[] _bandValue = new TextBlock[EqBands.Count];
     private readonly Slider _preamp = new();
@@ -122,9 +128,11 @@ internal sealed class AudioStudioView : Grid
 
     public VisualizerControl Preview { get; }
 
-    public AudioStudioView(AudioStudio? studio = null)
+    public AudioStudioView(AudioStudio? studio = null, VisualizerModes? modes = null)
     {
         _studio = studio ?? AudioStudio.Shared;
+        AudioStudio own = _studio;
+        _modes = modes ?? (studio is null ? VisualizerModes.Shared : new VisualizerModes(own, () => MonitorHelper.GetMonitors(), (m, c) => new FloatingVisualizerWindow(own, m, c), () => new EdgeVisualizerWindow(own)));
         _player = new DriftPlayer(_studio.Eq);
         _curve = new EqCurve(() => _studio.Settings.Equalizer);
         Preview = new VisualizerControl { Settings = _studio.Settings.Visualizer, Height = 240, ArtworkOverride = null };
@@ -136,9 +144,17 @@ internal sealed class AudioStudioView : Grid
         Load();
 
         _tick.Tick += (_, _) => UpdatePlayerStatus();
-        Loaded += (_, _) => _tick.Start();
+        Loaded += (_, _) =>
+        {
+            _tick.Start();
+            _studio.VisualizerChanged += OnVisualizerChanged;
+            _modes.Changed += OnVisualizerChanged;
+            Load();
+        };
         Unloaded += (_, _) =>
         {
+            _studio.VisualizerChanged -= OnVisualizerChanged;
+            _modes.Changed -= OnVisualizerChanged;
             _tick.Stop();
             _player.Stop();
             _studio.SaveNow();
@@ -467,6 +483,34 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(new TextBlock { Text = "Drift Visualizer", FontSize = 20, FontWeight = FontWeights.SemiBold });
         root.Children.Add(Note("Moves with the sound that is playing on this PC right now (YouTube, Spotify, anything). Drift listens through Windows' own loopback tap, turns the sound into frequency numbers in memory and draws them. Nothing is recorded, saved or sent anywhere, and the listening only runs while a visualizer is on screen."));
 
+        root.Children.Add(Title("Presets"));
+        var presetRow = Wrap();
+        _vpreset.MinWidth = 200;
+        _vpreset.Margin = new Thickness(0, 0, 12, 6);
+        _vpreset.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _vpreset.SelectedItem is not string name) return;
+            _studio.ApplyVisualizerPreset(name); // only the settings change; the audio listener keeps running
+            Load();
+        };
+        presetRow.Children.Add(_vpreset);
+        _vModified.VerticalAlignment = VerticalAlignment.Center;
+        _vModified.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        presetRow.Children.Add(_vModified);
+        root.Children.Add(presetRow);
+        var presetButtons = Wrap();
+        presetButtons.Children.Add(Btn(_vSave, "Save", SaveVizPreset, "Overwrite the selected preset of yours with the current look"));
+        presetButtons.Children.Add(Btn(_vSaveAs, "Save as new...", SaveVizPresetAs, "Keep the current look as a new preset (typing the name of one of yours overwrites it)"));
+        presetButtons.Children.Add(Btn(_vDuplicate, "Duplicate...", DuplicateVizPreset, "Make a copy of the selected preset (a built-in one too) that you can change"));
+        presetButtons.Children.Add(Btn(_vRename, "Rename...", RenameVizPreset, "Rename the selected preset of yours"));
+        presetButtons.Children.Add(Btn(_vDelete, "Delete", DeleteVizPreset, "Delete the selected preset of yours"));
+        presetButtons.Children.Add(Btn(_vReset, "Reset", () => { VisualizerPresets.Reset(_studio.Settings.Visualizer); _studio.SaveSoon(); Load(); }, "Put the look back to how the selected preset was saved"));
+        root.Children.Add(presetButtons);
+        _vMessage.TextWrapping = TextWrapping.Wrap;
+        _vMessage.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_vMessage);
+        root.Children.Add(Note("Choosing a preset changes the picture below at once, with the sound still playing. The preview is the real thing: it moves with whatever is playing on this PC."));
+
         var previewBox = new Border { Margin = new Thickness(0, 10, 0, 8), CornerRadius = new CornerRadius(12), ClipToBounds = true, Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x14)), Height = 240, Child = Preview };
         root.Children.Add(previewBox);
         _vizStatus.TextWrapping = TextWrapping.Wrap;
@@ -547,15 +591,96 @@ internal sealed class AudioStudioView : Grid
 
         root.Children.Add(Check(_island, "Show a mini visualizer in the expanded Dynamic Island", x => Vz(s => s.ShowInIsland = x)));
         root.Children.Add(Note("The mini visualizer sits above the Island's controls; everything else on the Island stays as it is.", 0));
+        root.Children.Add(Title("On the desktop"));
+        root.Children.Add(Note("Two more places to show the same live picture, using the same audio listener. Both stay on when this window is closed or minimised, and come back when Drift starts."));
+        root.Children.Add(Check(_floatOn, "Floating mini visualizer (a small window you can drag and resize; right-click it for presets)", x => { _modes.SetFloating(x); Load(); }));
+        root.Children.Add(SliderRow(_floatOpacity, "Floating opacity", 0.3, 1, 0.05, x => $"{x * 100:0}%", x => { _studio.Settings.Floating.Opacity = x; _studio.Settings.Floating.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(Check(_floatTop, "Keep the floating visualizer on top of other windows", x => { _studio.Settings.Floating.AlwaysOnTop = x; _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(Check(_edgeOn, "Edge visualizer (a glow along the screen edges that reacts to the sound; clicks pass through it)", x => { _modes.SetEdge(x); Load(); }));
+        root.Children.Add(Check(_edgeAll, "Edge visualizer on every monitor (off: only the main monitor)", x => { _studio.Settings.Edge.AllMonitors = x; _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(SliderRow(_edgeOpacity, "Edge intensity", 0.2, 1, 0.05, x => $"{x * 100:0}%", x => { _studio.Settings.Edge.Opacity = x; _studio.Settings.Edge.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(Note("The edge visualizer shows nothing while no sound is playing. Switch it off here if it is ever in the way."));
         _ = v;
         return root;
     }
+
+    private void OnVisualizerChanged() => Dispatcher.BeginInvoke(new Action(Load));
 
     private void Vz(Action<VisualizerSettings> change)
     {
         change(_studio.Settings.Visualizer);
         _studio.Settings.Visualizer.Normalize();
         _studio.SaveSoon();
+        UpdateVizPresetState();
+    }
+
+    private void UpdateVizPresetState()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        bool custom = VisualizerPresets.IsCustom(v, v.Preset);
+        bool modified = VisualizerPresets.IsModified(v);
+        _vModified.Text = modified ? "(changed from \"" + v.Preset + "\")" : "";
+        _vSave.IsEnabled = custom && modified;
+        _vRename.IsEnabled = custom;
+        _vDelete.IsEnabled = custom;
+        _vReset.IsEnabled = modified;
+    }
+
+    private void SaveVizPreset()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        if (!VisualizerPresets.IsCustom(v, v.Preset)) { SaveVizPresetAs(); return; }
+        _vMessage.Text = VisualizerPresets.SaveCustom(v, v.Preset) ?? $"Saved \"{v.Preset}\".";
+        _studio.SaveSoon();
+        Load();
+    }
+
+    private void SaveVizPresetAs()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        var prompt = new NamePrompt("Save preset", VisualizerPresets.IsBuiltIn(v.Preset) ? "My " + v.Preset : v.Preset, n => VisualizerPresets.ValidateName(v, n, n)) { Owner = Window.GetWindow(this) };
+        if (prompt.ShowDialog() != true) return;
+        if (VisualizerPresets.IsCustom(v, prompt.Value)
+            && MessageBox.Show(Window.GetWindow(this), $"Replace your preset \"{prompt.Value}\" with the current look?", "Drift", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _vMessage.Text = VisualizerPresets.SaveCustom(v, prompt.Value) ?? $"Saved \"{prompt.Value}\".";
+        _studio.SaveSoon();
+        Load();
+    }
+
+    private void DuplicateVizPreset()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        string from = v.Preset;
+        var prompt = new NamePrompt("Duplicate preset", VisualizerPresets.SuggestCopyName(v, from), n => VisualizerPresets.ValidateName(v, n)) { Owner = Window.GetWindow(this) };
+        if (prompt.ShowDialog() != true) return;
+        string? error = VisualizerPresets.Duplicate(v, from, prompt.Value);
+        _vMessage.Text = error ?? $"Made \"{prompt.Value}\" from \"{from}\".";
+        if (error is null) VisualizerPresets.Apply(v, prompt.Value);
+        _studio.SaveSoon();
+        Load();
+    }
+
+    private void RenameVizPreset()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        string from = v.Preset;
+        if (!VisualizerPresets.IsCustom(v, from)) { _vMessage.Text = "Only your own presets can be renamed. Duplicate a built-in one first."; return; }
+        var prompt = new NamePrompt("Rename preset", from, n => VisualizerPresets.ValidateName(v, n, from)) { Owner = Window.GetWindow(this) };
+        if (prompt.ShowDialog() != true) return;
+        _vMessage.Text = VisualizerPresets.Rename(v, from, prompt.Value) ?? $"Renamed to \"{prompt.Value}\".";
+        _studio.SaveSoon();
+        Load();
+    }
+
+    private void DeleteVizPreset()
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        string name = v.Preset;
+        if (!VisualizerPresets.IsCustom(v, name)) { _vMessage.Text = "Only your own presets can be deleted. The built-in presets always stay."; return; }
+        if (MessageBox.Show(Window.GetWindow(this), $"Delete the preset \"{name}\"? The picture stays as it is.", "Drift", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _vMessage.Text = VisualizerPresets.Delete(v, name) ?? $"Deleted \"{name}\".";
+        _studio.SaveSoon();
+        Load();
     }
 
     /// <summary>Reads the saved settings into every control (without writing them back).</summary>
@@ -587,6 +712,17 @@ internal sealed class AudioStudioView : Grid
             _artwork.IsChecked = v.ArtworkColors;
             _island.IsChecked = v.ShowInIsland;
             _perf.SelectedIndex = v.PowerSaver ? 2 : v.Fps <= 30 ? 1 : 0;
+            _vpreset.Items.Clear();
+            foreach (string name in VisualizerPresets.Names(v)) _vpreset.Items.Add(name);
+            _vpreset.SelectedItem = _vpreset.Items.Cast<string>().FirstOrDefault(n => string.Equals(n, v.Preset, StringComparison.OrdinalIgnoreCase));
+            FloatingModeSettings fl = _studio.Settings.Floating;
+            EdgeModeSettings eg = _studio.Settings.Edge;
+            _floatOn.IsChecked = fl.Enabled;
+            _floatTop.IsChecked = fl.AlwaysOnTop;
+            Set(_floatOpacity, fl.Opacity);
+            _edgeOn.IsChecked = eg.Enabled;
+            _edgeAll.IsChecked = eg.AllMonitors;
+            Set(_edgeOpacity, eg.Opacity);
         }
         finally
         {
@@ -594,6 +730,7 @@ internal sealed class AudioStudioView : Grid
         }
 
         UpdateEqState();
+        UpdateVizPresetState();
     }
 
     private void Set(Slider s, double value)
@@ -609,6 +746,19 @@ internal sealed class AudioStudioView : Grid
     internal CheckBox EnabledBox => _enabled;
     internal ComboBox StyleBox => _style;
     internal string Message => _message.Text;
+    internal ComboBox VizPresetBox => _vpreset;
+    internal string VizMessage => _vMessage.Text;
+    internal CheckBox FloatingBox => _floatOn;
+    internal CheckBox EdgeBox => _edgeOn;
+    internal TextBlock VizModifiedText => _vModified;
+    internal Button VizSaveButton => _vSave;
+    internal void SaveVizPresetForTest(string name)
+    {
+        VisualizerSettings v = _studio.Settings.Visualizer;
+        _vMessage.Text = VisualizerPresets.SaveCustom(v, name) ?? $"Saved \"{name}\".";
+        _studio.SaveSoon();
+        Load();
+    }
     internal void ReloadForTest() => Load();
     internal void SaveAsNewForTest(string name)
     {

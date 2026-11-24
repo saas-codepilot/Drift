@@ -68,12 +68,12 @@ internal sealed class VisualizerRenderer
     private int _particleCount;
     private double _tunnel, _spin;
 
-    public void Draw(DrawingContext dc, Size size, BandMapper m, VisualizerSettings s, VisualizerPalette pal, double time, double dt, bool lowPower)
+    public void Draw(DrawingContext dc, Size size, BandMapper m, VisualizerSettings s, VisualizerPalette pal, double time, double dt, bool lowPower, string? styleOverride = null)
     {
         if (size.Width < 4 || size.Height < 4) return;
         dt = Math.Clamp(dt, 0, 0.1);
         double react = s.BeatReaction;
-        switch (s.Style)
+        switch (styleOverride ?? s.Style)
         {
             case "circular": Circular(dc, size, m, pal, time, react); break;
             case "waveform": Wave(dc, size, m, s, pal, react); break;
@@ -337,6 +337,9 @@ internal sealed class VisualizerRenderer
     // ---- 8. Edge glow ----
     private void Edge(DrawingContext dc, Size sz, BandMapper m, VisualizerPalette pal, double time, double react)
     {
+        // No sound, no glow: the picture is drawn only as far as the audio numbers say there is something playing.
+        double presence = Math.Clamp(m.Level * 6 + m.Bass * 2, 0, 1);
+        if (presence < 0.02) return;
         double dim = Math.Min(sz.Width, sz.Height);
         double depth = dim * (0.10 + m.Level * 0.35 + m.Beat * react * 0.08);
         int points = Math.Max(16, Math.Min(m.Count * 2, 96));
@@ -376,7 +379,7 @@ internal sealed class VisualizerRenderer
             Color c = pal.At((edge * 0.27 + time * 0.03) % 1.0);
             Point from = edge switch { 0 => new Point(0, 0), 1 => new Point(sz.Width, 0), 2 => new Point(0, sz.Height), _ => new Point(0, 0) };
             Point to = edge switch { 0 => new Point(0, depth * 1.4), 1 => new Point(sz.Width - depth * 1.4, 0), 2 => new Point(0, sz.Height - depth * 1.4), _ => new Point(depth * 1.4, 0) };
-            var brush = new LinearGradientBrush(Color.FromArgb(210, c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = from, EndPoint = to };
+            var brush = new LinearGradientBrush(Color.FromArgb((byte)(210 * presence), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = from, EndPoint = to };
             brush.Freeze();
             dc.DrawGeometry(brush, null, geo);
         }

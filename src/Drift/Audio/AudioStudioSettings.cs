@@ -38,6 +38,12 @@ internal sealed class VisualizerSettings
     /// <summary>Show a mini visualizer in the expanded Dynamic Island.</summary>
     public bool ShowInIsland { get; set; }
 
+    /// <summary>The name of the preset the settings started from (a built-in or one of the user's).</summary>
+    public string Preset { get; set; } = VisualizerPresets.DefaultName;
+
+    /// <summary>The user's own presets.</summary>
+    public List<VisualizerPreset> Custom { get; set; } = new();
+
     public static bool IsStyle(string? key) => Styles.Any(s => s.Key == key);
 
     public void Normalize()
@@ -53,6 +59,11 @@ internal sealed class VisualizerSettings
         if (!ColorModes.Any(m => m.Key == ColorMode)) ColorMode = "drift";
         SingleColor = ColorMath.Normalize(SingleColor, "#4F7CFF");
         Fps = Fps >= 60 ? 60 : Fps >= 30 ? 30 : 20;
+        Custom ??= new List<VisualizerPreset>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Custom = Custom.Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Normalized())
+            .Where(p => p.Name.Length <= VisualizerPresets.MaxNameLength && !VisualizerPresets.IsBuiltIn(p.Name) && seen.Add(p.Name)).ToList();
+        Preset = string.IsNullOrWhiteSpace(Preset) ? VisualizerPresets.DefaultName : Preset.Trim();
     }
 
     public VisualizerSettings Clone() => JsonSerializer.Deserialize<VisualizerSettings>(JsonSerializer.Serialize(this)) ?? new VisualizerSettings();
@@ -66,13 +77,60 @@ internal sealed class AudioStudioSettings
     public EqSettings Equalizer { get; set; } = new();
     public VisualizerSettings Visualizer { get; set; } = new();
 
+    /// <summary>The small visualizer that floats on the desktop.</summary>
+    public FloatingModeSettings Floating { get; set; } = new();
+
+    /// <summary>The visualizer along the screen edges.</summary>
+    public EdgeModeSettings Edge { get; set; } = new();
+
     public void Normalize()
     {
         Equalizer ??= new EqSettings();
         Equalizer.Normalize();
         Visualizer ??= new VisualizerSettings();
         Visualizer.Normalize();
+        Floating ??= new FloatingModeSettings();
+        Floating.Normalize();
+        Edge ??= new EdgeModeSettings();
+        Edge.Normalize();
     }
+}
+
+/// <summary>The floating mini visualizer: whether it is on, and where it was left (physical pixels in Windows' virtual-desktop coordinates; negative values are normal on a monitor left of the main one).</summary>
+internal sealed class FloatingModeSettings
+{
+    public const int MinWidth = 160, MinHeight = 60, DefaultWidth = 360, DefaultHeight = 120;
+
+    public bool Enabled { get; set; }
+    public bool HasPosition { get; set; }
+    public int Left { get; set; }
+    public int Top { get; set; }
+    public int Width { get; set; } = DefaultWidth;
+    public int Height { get; set; } = DefaultHeight;
+    public double Opacity { get; set; } = 0.92;
+    public bool AlwaysOnTop { get; set; } = true;
+
+    public void Normalize()
+    {
+        Width = Math.Clamp(Width, MinWidth, 8000);
+        Height = Math.Clamp(Height, MinHeight, 8000);
+        Left = Math.Clamp(Left, -40000, 40000);
+        Top = Math.Clamp(Top, -40000, 40000);
+        Opacity = double.IsNaN(Opacity) ? 0.92 : Math.Clamp(Opacity, 0.3, 1);
+    }
+}
+
+/// <summary>The edge visualizer: click-through glow along the edges of the screen(s).</summary>
+internal sealed class EdgeModeSettings
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>On every monitor (true) or only the main one.</summary>
+    public bool AllMonitors { get; set; } = true;
+
+    public double Opacity { get; set; } = 0.85;
+
+    public void Normalize() => Opacity = double.IsNaN(Opacity) ? 0.85 : Math.Clamp(Opacity, 0.2, 1);
 }
 
 /// <summary>audio-studio.json next to the Island's settings. Written through a temp file; a damaged file is kept as .bad and defaults are used.</summary>
@@ -177,6 +235,19 @@ internal sealed class AudioStudio
         Eq.Configure(Settings.Equalizer);
         Changed?.Invoke();
         SaveSoon();
+    }
+
+    /// <summary>Raised (from the UI thread) when a visualizer preset was applied from somewhere other than the Audio Studio window, so an open window can show it.</summary>
+    public event Action? VisualizerChanged;
+
+    /// <summary>Switches the live visualizer to a preset. Only the settings change: the audio listener keeps running and every visualizer on screen redraws on its next frame.</summary>
+    public bool ApplyVisualizerPreset(string name)
+    {
+        if (!VisualizerPresets.Apply(Settings.Visualizer, name)) return false;
+        Changed?.Invoke();
+        VisualizerChanged?.Invoke();
+        SaveSoon();
+        return true;
     }
 
     public void SaveSoon()

@@ -45,6 +45,12 @@ internal sealed class VisualizerControl : FrameworkElement
     /// <summary>Artwork colours to use instead of the ones the Island last published (for the preview in a test).</summary>
     public (Color Start, Color End)? ArtworkOverride { get; set; }
 
+    /// <summary>Draws this style instead of the saved one (the edge overlay always draws "edge"); everything else still comes from the saved settings.</summary>
+    public string? StyleOverride { get; set; }
+
+    /// <summary>A lower frame-rate cap for big, always-on surfaces (the edge overlay).</summary>
+    public int? FpsCap { get; set; }
+
     internal BandMapper Mapper => _mapper;
 
     public bool IsActive => _active;
@@ -88,6 +94,7 @@ internal sealed class VisualizerControl : FrameworkElement
     {
         double now = _clock.Elapsed.TotalSeconds;
         int fps = Settings.PowerSaver ? Math.Min(Settings.Fps, 20) : _mini ? Math.Min(Settings.Fps, 30) : Settings.Fps;
+        if (FpsCap is { } cap) fps = Math.Min(fps, Math.Max(5, cap));
         if (now - _lastTick < 1.0 / fps - 0.002) return;
         if (Window.GetWindow(this) is { WindowState: WindowState.Minimized }) return;
         Tick(now - _lastTick);
@@ -119,7 +126,7 @@ internal sealed class VisualizerControl : FrameworkElement
     {
         var size = new Size(ActualWidth, ActualHeight);
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // keeps the area a stable size for layout
-        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini);
+        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride);
     }
 
     /// <summary>For tests and previews: draws one frame to a bitmap without a window.</summary>
@@ -129,7 +136,7 @@ internal sealed class VisualizerControl : FrameworkElement
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x14)), null, new Rect(0, 0, width, height));
-            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini);
+            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride);
         }
 
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
