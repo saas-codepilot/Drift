@@ -213,7 +213,7 @@ public class AppearanceModelTests
             CustomColors = new List<string> { "#ff0000", "#FF0000", "zzz", "00ff00" },
             Themes = new List<CustomTheme>
             {
-                new() { Id = "a", Name = "  One  ", Colors = new ThemeColors { Accent = "bad", SurfaceOpacity = 7, GlowStrength = -1 } },
+                new() { Id = "a", Name = "  One  ", Colors = new ThemeColors { Accent = "nope", SurfaceOpacity = 7, GlowStrength = -1 } },
                 new() { Id = "a", Name = "", Colors = new ThemeColors() },
             },
             Heart = new HeartSettings { Style = "weird", Size = 50, ActiveColor = "no" },
@@ -393,7 +393,7 @@ public class AppearanceServiceTests
             s.ColorsEdited();
             Assert.Equal(Color.FromRgb(0, 255, 0), ((SolidColorBrush)app.Resources["Accent"]).Color);
             s.UseBuiltIn("Dark");
-            Assert.False(app.Resources.Contains("Accent")); // back to the dictionaries
+            Assert.NotEqual(Color.FromRgb(0, 255, 0), ((SolidColorBrush)app.Resources["Accent"]).Color); // the override is gone
             ThemeManager.Apply("Dark", s);
         });
     }

@@ -194,9 +194,8 @@ internal sealed class ColorPickerPanel : StackPanel
         Canvas.SetLeft(_hueThumb, _h / 360.0 * SquareW - 2.5);
         _newSwatch.Background = ColorPalette.Brush(c);
         _oldSwatch.Background = ColorPalette.Brush(_original);
-        if (fromText) return;
         _updating = true;
-        HexBox.Text = ColorPalette.ToHex(c);
+        if (!fromText) HexBox.Text = ColorPalette.ToHex(c);
         RgbBoxes[0].Text = c.R.ToString();
         RgbBoxes[1].Text = c.G.ToString();
         RgbBoxes[2].Text = c.B.ToString();

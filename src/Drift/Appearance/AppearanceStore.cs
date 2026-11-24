@@ -223,7 +223,7 @@ internal sealed class AppearanceService
     /// <summary>Puts the active custom theme's resources on top of the Dark or Light dictionary (or removes them when none is active).</summary>
     public void ApplyTo(Application? app)
     {
-        if (app is null) return;
+        if (app is null || !app.Dispatcher.CheckAccess()) return;
         foreach (string key in _applied) app.Resources.Remove(key);
         _applied.Clear();
         CustomTheme? t = Active;
@@ -265,7 +265,7 @@ internal sealed class AppearanceService
 
     private void ScheduleSave()
     {
-        if (Application.Current?.Dispatcher is not { } d)
+        if (Application.Current?.Dispatcher is not { } d || !d.CheckAccess())
         {
             _store.Save();
             return;

@@ -22,7 +22,7 @@ internal static class ThemeManager
         // A custom theme sits on the Dark or Light dictionary that suits its background; otherwise the plain choice decides.
         Current = service.BaseFor() ?? Normalize(name);
         Application? app = Application.Current;
-        if (app is null)
+        if (app is null || !app.Dispatcher.CheckAccess())
         {
             return;
         }
