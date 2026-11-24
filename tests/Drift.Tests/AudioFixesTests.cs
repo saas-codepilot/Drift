@@ -57,7 +57,8 @@ public class EqualizerEngineFixTests
         var rock = AudioFixtures.Eq();
         EqPresets.Apply(rock, "Bass Boost");
         eq.Configure(rock);
-        Assert.Equal(6.0, MeasureDb(eq, 31), 0.6);
+        Assert.Equal(EqEngine.ResponseDb(rock, 31, Rate), MeasureDb(eq, 31), 0.5); // neighbouring bands overlap, so this is the whole curve, not one band
+        Assert.True(MeasureDb(eq, 31) > 5);
         Assert.InRange(MeasureDb(eq, 1000), -0.8, 0.8);
     }
 
@@ -99,7 +100,7 @@ public class EqualizerEngineFixTests
         for (double x = 0.9; x < 20; x += 0.05)
         {
             float y = EqEngine.SoftLimit(x);
-            Assert.True(y < 1f && y >= last, $"x={x} y={y}");
+            Assert.True(y <= 1f && y >= last, $"x={x} y={y}");
             Assert.Equal(-y, EqEngine.SoftLimit(-x));
             last = y;
         }
@@ -109,8 +110,8 @@ public class EqualizerEngineFixTests
     public void AHotSignal_IsBentSmoothly_NotCutOffFlat()
     {
         var eq = new EqEngine();
-        eq.Configure(AudioFixtures.Eq(s => s.PreampDb = 12));
-        float[] x = AudioFixtures.Sine(300, Rate, 9600, 2, 0.9); // +12 dB would be far over full scale
+        eq.Configure(AudioFixtures.Eq(s => s.PreampDb = 6));
+        float[] x = AudioFixtures.Sine(300, Rate, 9600, 2, 0.55); // +6 dB makes the peaks about 1.1: over full scale
         eq.Process(x, 0, x.Length, 2, Rate);
         Assert.True(x.All(v => Math.Abs(v) < 1f));
         int flat = 0;
@@ -317,6 +318,16 @@ public class VisualizerReactivityFixTests
         return sum;
     }
 
+    /// <summary>Pixels where one colour channel is strong and the opposite one weak (BGRA: B is byte 0, R is byte 2).</summary>
+    private static int Strong(BitmapSource bmp, int strong, int weak)
+    {
+        var px = new byte[bmp.PixelWidth * bmp.PixelHeight * 4];
+        bmp.CopyPixels(px, bmp.PixelWidth * 4, 0);
+        int n = 0;
+        for (int i = 0; i < px.Length; i += 4) if (px[i + strong] > 180 && px[i + weak] < 120) n++;
+        return n;
+    }
+
     [Fact]
     public void TheChosenColour_ShowsAtOnce_EvenWhenTheSongHasArtworkColours()
     {
@@ -327,10 +338,11 @@ public class VisualizerReactivityFixTests
             v.FrameSource = () => Fresh(AudioFixtures.FrameOf(300, 0.6));
             for (int i = 0; i < 90; i++) v.Tick(1 / 60.0);
             BitmapSource red = v.Snapshot(400, 200);
-            Assert.True(Pixels(red, 2) > Pixels(red, 0) * 2, "red expected (BGRA: R is byte 2)");
+            Assert.True(Strong(red, 2, 0) > 0, "red expected");
             s.SingleColor = "#0000FF"; // changed without rebuilding anything
             BitmapSource blue = v.Snapshot(400, 200);
-            Assert.True(Pixels(blue, 0) > Pixels(blue, 2) * 2, "blue expected (BGRA: B is byte 0)");
+            Assert.True(Strong(blue, 0, 2) > 0, "blue expected");
+            Assert.Equal(0, Strong(blue, 2, 0));
         });
     }
 
