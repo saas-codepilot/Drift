@@ -586,14 +586,20 @@ internal sealed class LrclibProvider : ILyricsProvider
         return (Build(best, playing, bm.Score), instrumental);
     }
 
+    /// <summary>True when the timestamps can be followed: either length is unknown, or the two recordings are within 3 seconds of each other.</summary>
+    internal static bool TimestampsFit(double playingSeconds, double recordSeconds) =>
+        playingSeconds <= 0 || recordSeconds <= 0 || Math.Abs(recordSeconds - playingSeconds) <= 3;
+
     private LyricsLookup? Build(Record r, TrackQuery playing, int score)
     {
         IReadOnlyList<LyricLine> synced = LrcParser.Parse(r.Synced);
         string plain = r.Plain.Trim();
         if (synced.Count == 0 && plain.Length == 0) return null;
         if (plain.Length == 0) plain = string.Join("\n", synced.Select(l => l.Text));
-        // The timestamps only fit a recording of the same length; otherwise the plain text is shown and nothing is followed.
-        bool trusted = synced.Count > 0 && playing.DurationSeconds > 0 && r.Duration > 0 && Math.Abs(r.Duration - playing.DurationSeconds) <= 3;
+        // The timestamps only fit a recording of the same length. When both lengths are known and differ by more than a few seconds it is a different
+        // recording, so the plain text is shown and nothing is followed. When a length is unknown (many browser sessions report none) the mismatch cannot be
+        // shown, so a match on title and artist is accepted and the timestamps are followed (before this, such tracks lost their timestamps and showed static text).
+        bool trusted = synced.Count > 0 && TimestampsFit(playing.DurationSeconds, r.Duration);
         return new LyricsLookup(LyricsStatus.Found, plain, trusted ? synced : Array.Empty<LyricLine>(), trusted, "", TimeSpan.Zero, _name, score);
     }
 }
