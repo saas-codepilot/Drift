@@ -388,3 +388,17 @@ public class VisualizerReactivityFixTests
         return null;
     }
 }
+
+public class LockedSampleProviderTests
+{
+    [Fact]
+    public void ItPassesTheSamplesThrough_AndKeepsTheFormat()
+    {
+        var src = new NAudio.Wave.SampleProviders.SignalGenerator(48000, 2) { Frequency = 440, Gain = 0.3 };
+        var p = new LockedSampleProvider(src, new object());
+        var buf = new float[960];
+        Assert.Equal(960, p.Read(buf, 0, buf.Length));
+        Assert.Equal(48000, p.WaveFormat.SampleRate);
+        Assert.Contains(buf, v => Math.Abs(v) > 0.1f);
+    }
+}

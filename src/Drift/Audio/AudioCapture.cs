@@ -62,7 +62,7 @@ internal sealed class NAudioLoopback : ILoopbackCapture
 
     internal static bool IsFloat(WaveFormat wf) =>
         wf.Encoding == WaveFormatEncoding.IeeeFloat
-        || (wf is WaveFormatExtensible ext && ext.SubFormat == AudioMediaSubtypes.MEDIASUBTYPE_IEEE_FLOAT);
+        || (wf is WaveFormatExtensible ext && ext.ToStandardWaveFormat().Encoding == WaveFormatEncoding.IeeeFloat);
 
     private void CheckDevice()
     {

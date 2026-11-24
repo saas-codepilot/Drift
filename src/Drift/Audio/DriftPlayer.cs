@@ -26,6 +26,26 @@ internal sealed class EqSampleProvider : ISampleProvider
     }
 }
 
+/// <summary>Reads a source under a lock, so a seek from the window thread never runs while the audio thread is inside the file reader.</summary>
+internal sealed class LockedSampleProvider : ISampleProvider
+{
+    private readonly ISampleProvider _source;
+    private readonly object _gate;
+
+    public LockedSampleProvider(ISampleProvider source, object gate)
+    {
+        _source = source;
+        _gate = gate;
+    }
+
+    public WaveFormat WaveFormat => _source.WaveFormat;
+
+    public int Read(float[] buffer, int offset, int count)
+    {
+        lock (_gate) return _source.Read(buffer, offset, count);
+    }
+}
+
 /// <summary>Pink noise (equal energy per octave), the standard signal for hearing what an equalizer does. Quiet on purpose.</summary>
 internal sealed class PinkNoiseProvider : ISampleProvider
 {
@@ -71,6 +91,7 @@ internal sealed class DriftPlayer : IDisposable
 {
     private readonly EqEngine _eq;
     private readonly object _lock = new();
+    private readonly object _readGate = new();
     private WasapiOut? _out;
     private MediaFoundationReader? _reader;
     private VolumeSampleProvider? _volume;
@@ -123,7 +144,7 @@ internal sealed class DriftPlayer : IDisposable
                 using var enumerator = new MMDeviceEnumerator();
                 using MMDevice device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
                 int rate = device.AudioClient.MixFormat.SampleRate;
-                ISampleProvider chain = new EqSampleProvider(build(rate), _eq);
+                ISampleProvider chain = new EqSampleProvider(new LockedSampleProvider(build(rate), _readGate), _eq);
                 _volume = new VolumeSampleProvider(chain) { Volume = _volumeValue };
                 _out = new WasapiOut(AudioClientShareMode.Shared, 100);
                 _out.Init(new SampleToWaveProvider(_volume));
@@ -175,7 +196,7 @@ internal sealed class DriftPlayer : IDisposable
         lock (_lock)
         {
             if (_reader is null) return;
-            _reader.CurrentTime = to < TimeSpan.Zero ? TimeSpan.Zero : to > _reader.TotalTime ? _reader.TotalTime : to;
+            lock (_readGate) _reader.CurrentTime = to < TimeSpan.Zero ? TimeSpan.Zero : to > _reader.TotalTime ? _reader.TotalTime : to;
         }
     }
 
