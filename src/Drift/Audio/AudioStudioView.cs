@@ -513,6 +513,12 @@ internal sealed class AudioStudioView : Grid
         colours.Children.Add(_color);
         colours.Children.Add(new TextBlock { Text = "Colour", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         _single.Margin = new Thickness(0, 0, 8, 0);
+        _single.TextChanged += (_, _) =>
+        {
+            // A valid colour is used as soon as it is typed or pasted; half-typed text is left alone until it is complete.
+            if (_loading || !Dynamic.ColorMath.TryParse(_single.Text, out _)) return;
+            Vz(s => s.SingleColor = Dynamic.ColorMath.Normalize(_single.Text, s.SingleColor));
+        };
         _single.LostFocus += (_, _) =>
         {
             if (_loading) return;

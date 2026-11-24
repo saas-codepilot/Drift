@@ -197,23 +197,31 @@ internal static class EqPresets
 
 /// <summary>
 /// The sound processing itself: ten peaking filters in a row plus a preamp, per channel. Used by <see cref="DriftPlayer"/> on the audio thread; the
-/// sliders change the settings from the window thread (a new plan is swapped in, the filters' memory is kept, so there are no clicks).
+/// sliders change the settings from the window thread. The audio thread owns the filter plan and its memory: it notices a new settings object on its next
+/// buffer and rebuilds the plan from exactly that object (the window thread never touches the plan, so a change can never be lost to a race). The filters'
+/// memory is kept per band, and the overall gain is ramped across the buffer, so changing a slider or the preamp does not click.
 /// </summary>
 internal sealed class EqEngine
 {
     private sealed class Plan
     {
-        public bool Enabled;
-        public float Gain = 1;
+        public EqSettings Source = new();
         public int SampleRate;
-        public BiquadCoefficients[] Filters = Array.Empty<BiquadCoefficients>();
-        public int[] Bands = Array.Empty<int>();
+        public float Gain = 1;
+        public bool[] Active = new bool[EqBands.Count];
+        public BiquadCoefficients[] Filters = new BiquadCoefficients[EqBands.Count];
     }
+
+    /// <summary>Output above this is bent smoothly towards full scale instead of being cut off flat (a flat cut is what sounds like crackle).</summary>
+    internal const double Knee = 0.9;
 
     private volatile EqSettings _settings = new();
     private Plan? _plan;
+
+    // Filter memory: one slot per band per channel, so the memory stays attached to its band when other bands are switched on or off.
     private double[] _z1 = Array.Empty<double>(), _z2 = Array.Empty<double>();
     private int _stateChannels;
+    private float _gainNow = 1;
 
     public EqSettings Settings => _settings;
 
@@ -221,8 +229,7 @@ internal sealed class EqEngine
     {
         EqSettings copy = settings.Clone();
         copy.Normalize();
-        _settings = copy;
-        _plan = null;
+        _settings = copy; // the audio thread picks this object up on its next buffer
     }
 
     /// <summary>The effective preamp in dB, including the automatic headroom for boosted bands.</summary>
@@ -241,56 +248,73 @@ internal sealed class EqEngine
         return 20 * Math.Log10(mag) + EffectivePreampDb(s);
     }
 
+    /// <summary>Bends a sample that is close to or beyond full scale: unchanged up to <see cref="Knee"/>, then a smooth curve that never passes 1.</summary>
+    internal static float SoftLimit(double x)
+    {
+        double a = Math.Abs(x);
+        if (a <= Knee) return (float)x;
+        double room = 1 - Knee;
+        double y = Knee + room * Math.Tanh((a - Knee) / room);
+        return (float)(x < 0 ? -y : y);
+    }
+
     /// <summary>Processes interleaved samples in place. Does nothing (the samples stay exactly as they are) while the equalizer is off.</summary>
     public void Process(float[] buffer, int offset, int count, int channels, int sampleRate)
     {
         EqSettings s = _settings;
         if (!s.Enabled || count <= 0 || channels < 1) return;
         Plan? plan = _plan;
-        if (plan is null || plan.SampleRate != sampleRate) _plan = plan = Build(s, sampleRate);
-        if (_stateChannels != channels || _z1.Length != channels * Math.Max(1, plan.Filters.Length))
+        if (plan is null || !ReferenceEquals(plan.Source, s) || plan.SampleRate != sampleRate)
+        {
+            bool first = plan is null;
+            _plan = plan = Build(s, sampleRate);
+            if (first) _gainNow = plan.Gain; // nothing to ramp from the very first time
+        }
+        if (_stateChannels != channels)
         {
             _stateChannels = channels;
-            _z1 = new double[channels * Math.Max(1, plan.Filters.Length)];
+            _z1 = new double[channels * EqBands.Count];
             _z2 = new double[_z1.Length];
         }
 
-        int bands = plan.Filters.Length;
         int frames = count / channels;
+        float from = _gainNow, to = plan.Gain;
         for (int f = 0; f < frames; f++)
         {
             int at = offset + f * channels;
+            float gain = from == to ? to : from + (to - from) * ((f + 1) / (float)frames);
             for (int c = 0; c < channels; c++)
             {
                 double x = buffer[at + c];
-                for (int b = 0; b < bands; b++)
+                for (int b = 0; b < EqBands.Count; b++)
                 {
+                    if (!plan.Active[b]) continue;
                     BiquadCoefficients k = plan.Filters[b];
-                    int si = c * bands + b;
+                    int si = c * EqBands.Count + b;
                     double y = k.B0 * x + _z1[si];
                     _z1[si] = k.B1 * x - k.A1 * y + _z2[si];
                     _z2[si] = k.B2 * x - k.A2 * y;
                     x = y;
                 }
 
-                x *= plan.Gain;
-                buffer[at + c] = (float)Math.Clamp(x, -1.0, 1.0);
+                buffer[at + c] = SoftLimit(x * gain);
             }
         }
+
+        _gainNow = to;
     }
 
     private static Plan Build(EqSettings s, int sampleRate)
     {
-        var filters = new List<BiquadCoefficients>();
-        var bands = new List<int>();
+        var plan = new Plan { Source = s, SampleRate = sampleRate, Gain = (float)Math.Pow(10, EffectivePreampDb(s) / 20) };
         for (int i = 0; i < EqBands.Count; i++)
         {
             if (Math.Abs(s.Bands[i]) < 0.01 || EqBands.Frequencies[i] >= sampleRate * 0.45) continue;
-            filters.Add(BiquadCoefficients.Peaking(sampleRate, EqBands.Frequencies[i], s.Bands[i], EqBands.Q));
-            bands.Add(i);
+            plan.Active[i] = true;
+            plan.Filters[i] = BiquadCoefficients.Peaking(sampleRate, EqBands.Frequencies[i], s.Bands[i], EqBands.Q);
         }
 
-        return new Plan { Enabled = true, SampleRate = sampleRate, Gain = (float)Math.Pow(10, EffectivePreampDb(s) / 20), Filters = filters.ToArray(), Bands = bands.ToArray() };
+        return plan;
     }
 }
 

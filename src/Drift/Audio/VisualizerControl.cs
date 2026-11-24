@@ -18,6 +18,9 @@ internal sealed class VisualizerControl : FrameworkElement
     private IDisposable? _lease;
     private bool _active;
     private double _lastTick, _time;
+    private Window? _window;
+
+    private void OnWindowState(object? sender, EventArgs e) => Evaluate();
 
     public VisualizerControl(bool mini = false)
     {
@@ -50,7 +53,16 @@ internal sealed class VisualizerControl : FrameworkElement
 
     private void Evaluate()
     {
-        bool want = IsLoaded && IsVisible;
+        Window? window = Window.GetWindow(this);
+        if (!ReferenceEquals(window, _window))
+        {
+            if (_window is not null) _window.StateChanged -= OnWindowState;
+            _window = window;
+            if (_window is not null) _window.StateChanged += OnWindowState;
+        }
+
+        // A minimised window draws nothing, so it must not keep the audio tap running either.
+        bool want = IsLoaded && IsVisible && window is not { WindowState: WindowState.Minimized };
         if (want == _active) return;
         _active = want;
         if (want)
@@ -64,6 +76,11 @@ internal sealed class VisualizerControl : FrameworkElement
             CompositionTarget.Rendering -= OnRendering;
             _lease?.Dispose();
             _lease = null;
+            if (!IsLoaded && _window is not null)
+            {
+                _window.StateChanged -= OnWindowState;
+                _window = null;
+            }
         }
     }
 

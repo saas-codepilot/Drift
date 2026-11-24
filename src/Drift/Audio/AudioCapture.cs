@@ -31,6 +31,7 @@ internal sealed class NAudioLoopback : ILoopbackCapture
     private string _deviceId = "";
     private float[] _buffer = new float[16384];
     private bool _float, _stopping;
+    private int _bytesPer = 4;
 
     public int SampleRate { get; private set; } = 48000;
     public int Channels { get; private set; } = 2;
@@ -46,8 +47,10 @@ internal sealed class NAudioLoopback : ILoopbackCapture
         WaveFormat wf = _capture.WaveFormat;
         SampleRate = wf.SampleRate;
         Channels = Math.Max(1, wf.Channels);
-        _float = wf.BitsPerSample == 32;
-        if (!_float && wf.BitsPerSample != 16 && wf.BitsPerSample != 24) throw new NotSupportedException($"{wf.BitsPerSample}-bit audio is not supported by the visualizer.");
+        // 32 bits can be floating point (what Windows' shared mode normally gives) or 32-bit integers; reading integers as floats gives noise.
+        _float = IsFloat(wf);
+        _bytesPer = wf.BitsPerSample / 8;
+        if (!_float && wf.BitsPerSample != 16 && wf.BitsPerSample != 24 && wf.BitsPerSample != 32) throw new NotSupportedException($"{wf.BitsPerSample}-bit audio is not supported by the visualizer.");
         _capture.DataAvailable += OnData;
         _capture.RecordingStopped += (_, e) =>
         {
@@ -56,6 +59,10 @@ internal sealed class NAudioLoopback : ILoopbackCapture
         _capture.StartRecording();
         _watch = new Timer(_ => CheckDevice(), null, 3000, 3000);
     }
+
+    internal static bool IsFloat(WaveFormat wf) =>
+        wf.Encoding == WaveFormatEncoding.IeeeFloat
+        || (wf is WaveFormatExtensible ext && ext.SubFormat == AudioMediaSubtypes.MEDIASUBTYPE_IEEE_FLOAT);
 
     private void CheckDevice()
     {
@@ -73,7 +80,7 @@ internal sealed class NAudioLoopback : ILoopbackCapture
 
     private void OnData(object? sender, WaveInEventArgs e)
     {
-        int bytesPer = _float ? 4 : (_capture!.WaveFormat.BitsPerSample / 8);
+        int bytesPer = _bytesPer;
         int count = e.BytesRecorded / bytesPer;
         if (count <= 0) return;
         if (_buffer.Length < count) _buffer = new float[count];
@@ -81,6 +88,10 @@ internal sealed class NAudioLoopback : ILoopbackCapture
         if (_float)
         {
             Buffer.BlockCopy(b, 0, _buffer, 0, count * 4);
+        }
+        else if (bytesPer == 4)
+        {
+            for (int i = 0; i < count; i++) _buffer[i] = BitConverter.ToInt32(b, i * 4) / 2147483648f;
         }
         else if (bytesPer == 2)
         {
@@ -170,11 +181,15 @@ internal sealed class AudioAnalysisService
         try
         {
             cap = _factory();
+            // Listen before starting, so the first packets are not lost; they are dropped until the format (and so the analyser) is known.
+            SpectrumAnalyzer? analyzer = null;
+            int channels = 2;
+            ILoopbackCapture started = cap;
+            cap.Samples += (buffer, count) => analyzer?.Write(buffer, count, channels);
+            cap.Stopped += _ => OnStopped(started);
             cap.Start();
-            var analyzer = new SpectrumAnalyzer(cap.SampleRate);
-            int channels = cap.Channels;
-            cap.Samples += (buffer, count) => analyzer.Write(buffer, count, channels);
-            cap.Stopped += _ => OnStopped(cap);
+            channels = cap.Channels;
+            analyzer = new SpectrumAnalyzer(cap.SampleRate);
             _analyzer = analyzer;
             _capture = cap;
             Running = true;
@@ -192,6 +207,13 @@ internal sealed class AudioAnalysisService
     }
 
     private void OnStopped(ILoopbackCapture which)
+    {
+        // This is called on the capture's own thread (or a watcher's). Disposing a capture from its own thread waits for that thread to end, which
+        // never happens, and the lock would freeze whoever opens or closes a visualizer: so the clean-up is handed to the thread pool.
+        ThreadPool.QueueUserWorkItem(_ => HandleStopped(which));
+    }
+
+    internal void HandleStopped(ILoopbackCapture which)
     {
         lock (_lock)
         {

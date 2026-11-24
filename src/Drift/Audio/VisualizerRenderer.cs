@@ -15,7 +15,8 @@ internal sealed class VisualizerPalette
 
     public static VisualizerPalette Create(VisualizerSettings s, Color? artworkStart = null, Color? artworkEnd = null)
     {
-        if (s.ArtworkColors && artworkStart is { } a && artworkEnd is { } b)
+        // The artwork's colours only stand in for the default "Drift colours" mode: a colour mode the user picked (rainbow, one colour) must show as chosen.
+        if (s.ArtworkColors && s.ColorMode == "drift" && artworkStart is { } a && artworkEnd is { } b)
         {
             Color from = Lift(a), to = Lift(b);
             return new VisualizerPalette(t => Lerp(from, to, t));
