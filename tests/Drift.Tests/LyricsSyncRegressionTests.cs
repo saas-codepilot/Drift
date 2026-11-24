@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows.Media;
 using Drift.Dynamic;
+using Drift.Widgets;
 using Xunit;
 
 namespace Drift.Tests;
