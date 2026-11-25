@@ -218,14 +218,17 @@ internal sealed class AudioAnalysisService
             // again if the rate ever changes (the Drift Player plays at the rate of whatever file it was given).
             SpectrumAnalyzer? analyzer = null;
             ILoopbackCapture started = cap;
+            bool live = false; // samples that arrive while Start is still running are ignored
             cap.Samples += (buffer, count) =>
             {
+                if (!Volatile.Read(ref live)) return;
                 int rate = started.SampleRate;
                 if (analyzer is null || analyzer.SampleRate != Math.Max(8000, rate)) _analyzer = analyzer = new SpectrumAnalyzer(rate);
                 analyzer.Write(buffer, count, started.Channels);
             };
             cap.Stopped += _ => OnStopped(started);
             cap.Start();
+            Volatile.Write(ref live, true);
             _capture = cap;
             Running = true;
             Problem = "";

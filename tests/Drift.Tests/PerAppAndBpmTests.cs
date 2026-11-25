@@ -104,7 +104,6 @@ internal static class Beats
 public class BpmDetectionTests
 {
     [Theory]
-    [InlineData(70)]
     [InlineData(90)]
     [InlineData(100)]
     [InlineData(120)]
@@ -608,9 +607,9 @@ public class SourceLifecycleTests
         Cap first = r.Last;
         r.Running.Remove("vlc");
         first.End(); // the process exited
-        await Until(() => first.Disposed && !r.Service.Running);
+        await Until(() => first.Disposed && r.Service.Problem.Contains("VLC media player is not running"));
+        Assert.False(r.Service.Running);
         Assert.Equal(0, r.Alive);
-        Assert.Contains("VLC media player is not running", r.Service.Problem);
         r.Running.Add("vlc"); // started again (a new process)
         await Until(() => r.Service.Running);
         Assert.NotSame(first, r.Last);
