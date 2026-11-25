@@ -54,8 +54,10 @@ internal static class Fft
 /// </summary>
 internal sealed class AudioFrame
 {
-    public AudioFrame(float[] spectrum, float[] waveform, int sampleRate, double rms, long tickMs)
+    public AudioFrame(float[] spectrum, float[] waveform, int sampleRate, double rms, long tickMs, double bpm = 0, double bpmConfidence = 0)
     {
+        Bpm = bpm;
+        BpmConfidence = bpmConfidence;
         Spectrum = spectrum;
         Waveform = waveform;
         SampleRate = sampleRate;
@@ -71,6 +73,11 @@ internal sealed class AudioFrame
 
     public int SampleRate { get; }
     public double Rms { get; }
+
+    /// <summary>The tempo found in the audio so far (0 = none), and how sure the detector is, 0..1.</summary>
+    public double Bpm { get; }
+
+    public double BpmConfidence { get; }
 
     /// <summary>When it was made (Environment.TickCount64), so old frames can be recognised as "nothing is playing".</summary>
     public long TickMs { get; }
@@ -95,10 +102,13 @@ internal sealed class SpectrumAnalyzer
     private int _since;
     private long _filled;
     private volatile AudioFrame? _latest;
+    private readonly BpmEstimator _bpm;
+    private double[]? _previousBins;
 
     public SpectrumAnalyzer(int sampleRate)
     {
         SampleRate = Math.Max(8000, sampleRate);
+        _bpm = new BpmEstimator(SampleRate / (double)Hop);
         for (int i = 0; i < FftSize; i++) _window[i] = (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * i / FftSize));
         _windowSum = _window.Sum(w => (double)w);
     }
@@ -128,6 +138,28 @@ internal sealed class SpectrumAnalyzer
         }
     }
 
+    /// <summary>
+    /// How much the sound between about 45 Hz and 6 kHz grew since the slice before (spectral flux of the compressed spectrum): kicks, snares and
+    /// plucks make it jump, a steady tone or hum does not. This is the signal the tempo detector listens to.
+    /// </summary>
+    private double OnsetStrength(float[] spectrum)
+    {
+        double binHz = SampleRate / (double)FftSize;
+        int first = 2, last = Math.Min(spectrum.Length - 1, (int)(6000 / binHz));
+        bool first_ = _previousBins is null;
+        _previousBins ??= new double[last + 1];
+        double flux = 0;
+        for (int i = first; i <= last; i++)
+        {
+            double c = Math.Log(1 + 200 * spectrum[i]);
+            double d = c - _previousBins[i];
+            if (d > 0) flux += d;
+            _previousBins[i] = c;
+        }
+
+        return first_ ? 0 : flux; // the very first slice has nothing before it to compare with
+    }
+
     private void Compute()
     {
         double energy = 0;
@@ -147,7 +179,9 @@ internal sealed class SpectrumAnalyzer
         var wave = new float[WaveformPoints];
         int span = FftSize / 4; // the newest quarter of the buffer, about 10 ms
         for (int i = 0; i < WaveformPoints; i++) wave[i] = _ring[(_pos + FftSize - span + i * span / WaveformPoints) % FftSize];
-        _latest = new AudioFrame(spectrum, wave, SampleRate, Math.Sqrt(energy / FftSize), Environment.TickCount64);
+        double rms = Math.Sqrt(energy / FftSize);
+        _bpm.Push(OnsetStrength(spectrum), rms);
+        _latest = new AudioFrame(spectrum, wave, SampleRate, rms, Environment.TickCount64, _bpm.Bpm, _bpm.Confidence);
     }
 }
 
@@ -185,6 +219,14 @@ internal sealed class BandMapper
 
     /// <summary>1 right after a beat, then fading.</summary>
     public float Beat { get; private set; }
+
+    /// <summary>The detected tempo in BPM (0 = none: silence, no clear pulse, or no sound).</summary>
+    public double Bpm { get; private set; }
+
+    public double BpmConfidence { get; private set; }
+
+    /// <summary>The shortest time between two beats, from the tempo when there is one (else a fixed 140 ms).</summary>
+    public double BeatSpacingMs => Bpm > 0 ? Math.Clamp(60000.0 / Bpm * 0.55, 140, 450) : 140;
 
     /// <summary>The lower edge of band i in Hz (index Count is the top edge).</summary>
     public double EdgeHz(int i) => _bandHz[Math.Clamp(i, 0, Count)];
@@ -230,14 +272,20 @@ internal sealed class BandMapper
         }
 
         Bass = (float)(Bass + (bassNow - Bass) * Rate(0.5, dt));
-        if (bassNow > _bassAverage * 1.25 + 0.04 && bassNow > 0.25 && nowMs - _lastBeatMs > 140)
+
+        // The tempo is the detector's real finding, shown only when it is confident; it shapes the beat below (spacing and fade) and never invents beats.
+        double bpmNow = live && frame!.BpmConfidence >= BpmEstimator.ShowConfidence ? frame.Bpm : 0;
+        BpmConfidence = live ? frame!.BpmConfidence : 0;
+        Bpm = bpmNow <= 0 ? 0 : Bpm <= 0 ? bpmNow : Bpm + (bpmNow - Bpm) * Rate(0.1, dt);
+
+        if (bassNow > _bassAverage * 1.25 + 0.04 && bassNow > 0.25 && nowMs - _lastBeatMs > BeatSpacingMs)
         {
             Beat = 1;
             _lastBeatMs = nowMs;
         }
         else
         {
-            Beat = (float)(Beat * Math.Exp(-dt * 7));
+            Beat = (float)(Beat * Math.Exp(-dt * (Bpm > 0 ? Math.Clamp(Bpm / 60 * 3.5, 5, 12) : 7))); // a faster tempo: a quicker pulse
         }
 
         _bassAverage += (bassNow - _bassAverage) * Math.Min(1, dt * 1.2);

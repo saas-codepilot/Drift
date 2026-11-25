@@ -77,6 +77,9 @@ internal sealed class AudioStudioSettings
     public EqSettings Equalizer { get; set; } = new();
     public VisualizerSettings Visualizer { get; set; } = new();
 
+    /// <summary>Which sound the visualizer and the tempo detector listen to.</summary>
+    public AudioSourceSettings Source { get; set; } = new();
+
     /// <summary>The small visualizer that floats on the desktop.</summary>
     public FloatingModeSettings Floating { get; set; } = new();
 
@@ -89,6 +92,8 @@ internal sealed class AudioStudioSettings
         Equalizer.Normalize();
         Visualizer ??= new VisualizerSettings();
         Visualizer.Normalize();
+        Source ??= new AudioSourceSettings();
+        Source.Normalize();
         Floating ??= new FloatingModeSettings();
         Floating.Normalize();
         Edge ??= new EdgeModeSettings();
@@ -208,6 +213,7 @@ internal sealed class AudioStudio
         Analysis = analysis;
         Eq = new EqEngine();
         Eq.Configure(store.Settings.Equalizer);
+        Analysis.SetSource(store.Settings.Source.ToSelection()); // nothing is opened until a visualizer asks to listen
     }
 
     public AudioStudioStore Store { get; }
@@ -233,6 +239,18 @@ internal sealed class AudioStudio
     {
         Settings.Normalize();
         Eq.Configure(Settings.Equalizer);
+        Changed?.Invoke();
+        SaveSoon();
+    }
+
+    /// <summary>
+    /// Chooses what to listen to: all system audio, one application, or the Drift Player. The choice is saved, and a running visualizer switches
+    /// over at once (the old capture is released first).
+    /// </summary>
+    public void SelectSource(AudioSourceSelection selection)
+    {
+        Settings.Source.Set(selection);
+        Analysis.SetSource(Settings.Source.ToSelection());
         Changed?.Invoke();
         SaveSoon();
     }

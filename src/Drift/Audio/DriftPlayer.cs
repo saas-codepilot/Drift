@@ -97,7 +97,13 @@ internal sealed class DriftPlayer : IDisposable
     private VolumeSampleProvider? _volume;
     private float _volumeValue = 0.8f;
 
-    public DriftPlayer(EqEngine eq) => _eq = eq;
+    private readonly PlayerTap _tap;
+
+    public DriftPlayer(EqEngine eq, PlayerTap? tap = null)
+    {
+        _eq = eq;
+        _tap = tap ?? PlayerTap.Shared;
+    }
 
     public event Action<string>? Error;
     public event Action? Stopped;
@@ -147,7 +153,7 @@ internal sealed class DriftPlayer : IDisposable
                 ISampleProvider chain = new EqSampleProvider(new LockedSampleProvider(build(rate), _readGate), _eq);
                 _volume = new VolumeSampleProvider(chain) { Volume = _volumeValue };
                 _out = new WasapiOut(AudioClientShareMode.Shared, 100);
-                _out.Init(new SampleToWaveProvider(_volume));
+                _out.Init(new SampleToWaveProvider(new TapSampleProvider(_volume, _tap))); // the tap only copies what is played, for the visualizer when it is set to the Drift Player
                 _out.PlaybackStopped += (_, e) =>
                 {
                     if (e.Exception is not null) Error?.Invoke("Playback stopped: " + e.Exception.Message);

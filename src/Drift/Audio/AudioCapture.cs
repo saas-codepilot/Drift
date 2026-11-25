@@ -129,7 +129,7 @@ internal sealed class NAudioLoopback : ILoopbackCapture
 /// </summary>
 internal sealed class AudioAnalysisService
 {
-    private readonly Func<ILoopbackCapture> _factory;
+    private readonly Func<AudioSourceSelection, ILoopbackCapture> _factory;
     private readonly TimeSpan _retry;
     private readonly object _lock = new();
     private ILoopbackCapture? _capture;
@@ -139,8 +139,40 @@ internal sealed class AudioAnalysisService
 
     public AudioAnalysisService(Func<ILoopbackCapture>? factory = null, TimeSpan? retry = null)
     {
-        _factory = factory ?? (() => new NAudioLoopback());
+        Func<AudioSourceSelection, ILoopbackCapture> viaSource = sel => AudioSources.Create(sel);
+        Func<AudioSourceSelection, ILoopbackCapture> single = _ => factory!();
+        _factory = factory is null ? viaSource : single;
         _retry = retry ?? TimeSpan.FromSeconds(3);
+    }
+
+    /// <summary>A service whose capture depends on the chosen source (system audio, one application or the Drift Player).</summary>
+    public AudioAnalysisService(Func<AudioSourceSelection, ILoopbackCapture> factory, TimeSpan? retry = null)
+    {
+        _factory = factory;
+        _retry = retry ?? TimeSpan.FromSeconds(3);
+    }
+
+    /// <summary>The sound being listened to.</summary>
+    public AudioSourceSelection Source { get; private set; } = AudioSourceSelection.System;
+
+    /// <summary>
+    /// Switches the source. While a visualizer is listening the old capture is closed (its audio session is given back to Windows) and the new one is
+    /// opened straight away; the old picture is dropped so no frame of the old source is shown for the new one. With nobody listening nothing is opened.
+    /// </summary>
+    public void SetSource(AudioSourceSelection selection)
+    {
+        lock (_lock)
+        {
+            if (selection == Source) return;
+            Source = selection;
+            _analyzer = null;
+            Problem = "";
+            if (_leases > 0)
+            {
+                StopCapture();
+                TryStart();
+            }
+        }
     }
 
     public AudioFrame? Latest => _analyzer?.Latest;
@@ -180,26 +212,30 @@ internal sealed class AudioAnalysisService
         ILoopbackCapture? cap = null;
         try
         {
-            cap = _factory();
-            // Listen before starting, so the first packets are not lost; they are dropped until the format (and so the analyser) is known.
+            _analyzer = null;
+            cap = _factory(Source);
+            // Listen before starting, so no early packet is lost. The analyser is made from the first packet, when the real sample rate is known, and made
+            // again if the rate ever changes (the Drift Player plays at the rate of whatever file it was given).
             SpectrumAnalyzer? analyzer = null;
-            int channels = 2;
             ILoopbackCapture started = cap;
-            cap.Samples += (buffer, count) => analyzer?.Write(buffer, count, channels);
+            cap.Samples += (buffer, count) =>
+            {
+                int rate = started.SampleRate;
+                if (analyzer is null || analyzer.SampleRate != Math.Max(8000, rate)) _analyzer = analyzer = new SpectrumAnalyzer(rate);
+                analyzer.Write(buffer, count, started.Channels);
+            };
             cap.Stopped += _ => OnStopped(started);
             cap.Start();
-            channels = cap.Channels;
-            analyzer = new SpectrumAnalyzer(cap.SampleRate);
-            _analyzer = analyzer;
             _capture = cap;
             Running = true;
             Problem = "";
         }
         catch (Exception ex)
         {
-            AppLog.Error("The visualizer could not listen to the playback device", ex);
+            if (ex is AudioSourceUnavailableException) AppLog.Info("The chosen audio source is not available: " + ex.Message);
+            else AppLog.Error("The visualizer could not listen to the chosen sound", ex);
             try { cap?.Dispose(); } catch (Exception) { }
-            Problem = "Drift could not listen to the sound that is playing: " + ex.Message;
+            Problem = ex is AudioSourceUnavailableException ? ex.Message : "Drift could not listen to the sound that is playing: " + ex.Message;
             Running = false;
             _capture = null;
             ScheduleRetry();

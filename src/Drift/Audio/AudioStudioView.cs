@@ -102,6 +102,11 @@ internal sealed class AudioStudioView : Grid
 {
     private readonly AudioStudio _studio;
     private readonly VisualizerModes _modes;
+    private readonly Func<IReadOnlyList<AudioApp>> _listApps;
+    private readonly ComboBox _source = new();
+    private readonly List<AudioSourceSelection> _sourceChoices = new();
+    private readonly TextBlock _sourceStatus = new(), _bpmText = new(), _bpmNote = new();
+    private readonly Button _refreshSources = new();
     private readonly ComboBox _vpreset = new();
     private readonly Button _vSave = new(), _vSaveAs = new(), _vDuplicate = new(), _vRename = new(), _vDelete = new(), _vReset = new();
     private readonly TextBlock _vModified = new(), _vMessage = new();
@@ -128,8 +133,9 @@ internal sealed class AudioStudioView : Grid
 
     public VisualizerControl Preview { get; }
 
-    public AudioStudioView(AudioStudio? studio = null, VisualizerModes? modes = null)
+    public AudioStudioView(AudioStudio? studio = null, VisualizerModes? modes = null, Func<IReadOnlyList<AudioApp>>? listApps = null)
     {
+        _listApps = listApps ?? WindowsAudioSessions.ListApps;
         _studio = studio ?? AudioStudio.Shared;
         AudioStudio own = _studio;
         _modes = modes ?? (studio is null ? VisualizerModes.Shared : new VisualizerModes(own, () => MonitorHelper.GetMonitors(), (m, c) => new FloatingVisualizerWindow(own, m, c), () => new EdgeVisualizerWindow(own)));
@@ -142,14 +148,20 @@ internal sealed class AudioStudioView : Grid
         tabs.Items.Add(new TabItem { Header = "Visualizer", Content = Scroll(BuildVisualizer()) });
         Children.Add(tabs);
         Load();
+        RefreshSources();
 
-        _tick.Tick += (_, _) => UpdatePlayerStatus();
+        _tick.Tick += (_, _) =>
+        {
+            UpdatePlayerStatus();
+            UpdateSourceStatus();
+        };
         Loaded += (_, _) =>
         {
             _tick.Start();
             _studio.VisualizerChanged += OnVisualizerChanged;
             _modes.Changed += OnVisualizerChanged;
             Load();
+            RefreshSources();
         };
         Unloaded += (_, _) =>
         {
@@ -483,6 +495,36 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(new TextBlock { Text = "Drift Visualizer", FontSize = 20, FontWeight = FontWeights.SemiBold });
         root.Children.Add(Note("Moves with the sound that is playing on this PC right now (YouTube, Spotify, anything). Drift listens through Windows' own loopback tap, turns the sound into frequency numbers in memory and draws them. Nothing is recorded, saved or sent anywhere, and the listening only runs while a visualizer is on screen."));
 
+        root.Children.Add(Title("Audio source"));
+        root.Children.Add(Note("What the visualizer and the tempo detector listen to: everything Windows plays, one application (a browser, Spotify, VLC...), or only the Drift Player. Listening to one application uses Windows' own per-application capture: nothing is installed and the application's sound is not changed."));
+        var sourceRow = Wrap();
+        _source.MinWidth = 320;
+        _source.Margin = new Thickness(0, 0, 12, 6);
+        _source.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _source.SelectedIndex < 0 || _source.SelectedIndex >= _sourceChoices.Count) return;
+            _studio.SelectSource(_sourceChoices[_source.SelectedIndex]); // the running visualizer switches over at once
+            UpdateSourceStatus();
+        };
+        sourceRow.Children.Add(_source);
+        sourceRow.Children.Add(Btn(_refreshSources, "Refresh list", RefreshSources, "Look again for applications that are playing sound"));
+        root.Children.Add(sourceRow);
+        _sourceStatus.TextWrapping = TextWrapping.Wrap;
+        _sourceStatus.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        root.Children.Add(_sourceStatus);
+        var bpmRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 2) };
+        _bpmText.FontSize = 30;
+        _bpmText.FontWeight = FontWeights.SemiBold;
+        _bpmText.Text = "— BPM";
+        _bpmText.VerticalAlignment = VerticalAlignment.Center;
+        _bpmText.ToolTip = "The tempo found in the sound you are listening to. It appears after a few seconds of a steady beat and disappears when there is silence or no clear beat.";
+        _bpmNote.Margin = new Thickness(16, 0, 0, 0);
+        _bpmNote.VerticalAlignment = VerticalAlignment.Center;
+        _bpmNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        bpmRow.Children.Add(_bpmText);
+        bpmRow.Children.Add(_bpmNote);
+        root.Children.Add(bpmRow);
+
         root.Children.Add(Title("Presets"));
         var presetRow = Wrap();
         _vpreset.MinWidth = 200;
@@ -602,6 +644,51 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(Note("The edge visualizer shows nothing while no sound is playing. Switch it off here if it is ever in the way."));
         _ = v;
         return root;
+    }
+
+    /// <summary>Fills the source list: system audio, the Drift Player, and every application that has an audio session (the saved one is kept even when it is not running).</summary>
+    private void RefreshSources()
+    {
+        IReadOnlyList<AudioApp> apps;
+        try { apps = _listApps(); } catch (Exception ex) { AppLog.Error("Listing the audio applications failed", ex); apps = Array.Empty<AudioApp>(); }
+        AudioSourceSelection current = _studio.Settings.Source.ToSelection();
+        _loading = true;
+        try
+        {
+            _sourceChoices.Clear();
+            _source.Items.Clear();
+            void Add(AudioSourceSelection sel, string label)
+            {
+                _sourceChoices.Add(sel);
+                _source.Items.Add(label);
+            }
+
+            Add(AudioSourceSelection.System, "System audio (everything Windows plays)");
+            Add(AudioSourceSelection.Player, "Drift Player (the player in this window)");
+            foreach (AudioApp app in apps) Add(AudioSourceSelection.ForApp(app.Key), app.Name + (app.Playing ? "  -  playing now" : "  -  quiet"));
+            if (current.Kind == AudioSourceKind.App && !_sourceChoices.Contains(current)) Add(current, current.Label + "  -  not running");
+            _source.SelectedIndex = Math.Max(0, _sourceChoices.IndexOf(current));
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        UpdateSourceStatus();
+    }
+
+    private void UpdateSourceStatus()
+    {
+        AudioAnalysisService a = _studio.Analysis;
+        AudioFrame? frame = a.Latest;
+        bool fresh = frame is not null && Environment.TickCount64 - frame.TickMs < 600;
+        string label = a.Source.Label;
+        if (a.Leases == 0) _sourceStatus.Text = $"Listening to {label} starts when a visualizer is on screen, and stops when the last one closes.";
+        else if (a.Running) _sourceStatus.Text = fresh ? $"Listening to {label}." : $"Listening to {label}: no sound is coming from it right now.";
+        else _sourceStatus.Text = a.Problem.Length > 0 ? a.Problem : $"Waiting for {label}...";
+        double bpm = fresh ? frame!.Bpm : 0, confidence = fresh ? frame!.BpmConfidence : 0;
+        _bpmText.Text = BpmDisplay.Format(bpm, confidence);
+        _bpmNote.Text = BpmDisplay.Describe(bpm, confidence, fresh);
     }
 
     private void OnVisualizerChanged() => Dispatcher.BeginInvoke(new Action(Load));
@@ -746,6 +833,12 @@ internal sealed class AudioStudioView : Grid
     internal CheckBox EnabledBox => _enabled;
     internal ComboBox StyleBox => _style;
     internal string Message => _message.Text;
+    internal ComboBox SourceBox => _source;
+    internal IReadOnlyList<AudioSourceSelection> SourceChoices => _sourceChoices;
+    internal string SourceStatusText => _sourceStatus.Text;
+    internal string BpmTextValue => _bpmText.Text;
+    internal void RefreshSourcesForTest() => RefreshSources();
+    internal void UpdateSourceStatusForTest() => UpdateSourceStatus();
     internal ComboBox VizPresetBox => _vpreset;
     internal string VizMessage => _vMessage.Text;
     internal CheckBox FloatingBox => _floatOn;
