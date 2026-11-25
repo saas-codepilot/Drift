@@ -51,6 +51,9 @@ internal sealed class VisualizerControl : FrameworkElement
     /// <summary>A lower frame-rate cap for big, always-on surfaces (the edge overlay).</summary>
     public int? FpsCap { get; set; }
 
+    /// <summary>How far the edge glow reaches into the picture (share of the shorter side); read on every frame so a slider changes it live.</summary>
+    public Func<double> EdgeCoverage { get; set; } = () => EdgeModeSettings.DefaultCoverage;
+
     internal BandMapper Mapper => _mapper;
 
     public bool IsActive => _active;
@@ -126,7 +129,7 @@ internal sealed class VisualizerControl : FrameworkElement
     {
         var size = new Size(ActualWidth, ActualHeight);
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // keeps the area a stable size for layout
-        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride);
+        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage());
     }
 
     /// <summary>For tests and previews: draws one frame to a bitmap without a window.</summary>
@@ -136,7 +139,7 @@ internal sealed class VisualizerControl : FrameworkElement
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x14)), null, new Rect(0, 0, width, height));
-            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride);
+            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage());
         }
 
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

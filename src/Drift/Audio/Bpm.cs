@@ -24,7 +24,7 @@ internal sealed class BpmEstimator
     private readonly double[] _ring;
     private readonly double[] _ordered;
     private readonly int _estimateEvery;
-    private int _write, _count, _sinceEstimate, _silent, _weak, _pendingCount;
+    private int _write, _count, _sinceEstimate, _silent, _weak, _pendingCount, _unsupported;
     private double _pending;
 
     /// <summary>Onset slices per second (the analyser's sample rate divided by its hop).</summary>
@@ -44,7 +44,7 @@ internal sealed class BpmEstimator
 
     public void Reset()
     {
-        _write = _count = _sinceEstimate = _weak = _pendingCount = 0;
+        _write = _count = _sinceEstimate = _weak = _pendingCount = _unsupported = 0;
         _pending = 0;
         Bpm = 0;
         Confidence = 0;
@@ -82,7 +82,7 @@ internal sealed class BpmEstimator
         if (confidence < 0.3 || candidate <= 0)
         {
             Confidence *= 0.85;
-            if (++_weak >= 8) // four seconds without a clear pulse: there is no tempo to show
+            if (++_weak >= 6) // three seconds without a clear pulse: there is no tempo to show
             {
                 Bpm = 0;
                 Confidence = 0;
@@ -102,16 +102,36 @@ internal sealed class BpmEstimator
 
         if (Near(candidate, Bpm))
         {
-            Bpm += (candidate - Bpm) * 0.3;
-            Confidence += (confidence - Confidence) * 0.3;
+            // Follows the music: a slowly drifting tempo is tracked, and the confidence follows how clear the pulse is right now.
+            Bpm += (candidate - Bpm) * 0.4;
+            Confidence += (confidence - Confidence) * 0.4;
             _pendingCount = 0;
+            _unsupported = 0;
             return;
         }
 
-        if (Near(candidate, Bpm * 2) || Near(candidate, Bpm / 2)) return; // double or half time of the same pulse: keep the tempo we have
+        if (Near(candidate, Bpm * 2) || Near(candidate, Bpm / 2)) // double or half time of the same pulse: keep the tempo we have
+        {
+            _unsupported = 0;
+            return;
+        }
 
+        // Something else was found. The tempo we hold is no longer supported by what is playing: if that goes on for 5 seconds it is withdrawn
+        // (a stale number is worse than none), and a new tempo found again and again takes its place quickly.
+        _unsupported++;
         Agree(candidate);
-        if (_pendingCount >= 6 && confidence >= ShowConfidence) Take(_pending, confidence); // a different tempo, found six times in a row
+        if (_pendingCount >= 4 && confidence >= ShowConfidence)
+        {
+            Take(_pending, confidence);
+            return;
+        }
+
+        if (_unsupported >= 10)
+        {
+            Bpm = 0;
+            Confidence = 0;
+            _unsupported = 0;
+        }
     }
 
     private void Agree(double candidate)
@@ -133,6 +153,7 @@ internal sealed class BpmEstimator
         Bpm = bpm;
         Confidence = confidence;
         _pendingCount = 0;
+        _unsupported = 0;
     }
 
     private static bool Near(double a, double b) => b > 0 && Math.Abs(a - b) / b <= SameTempo;

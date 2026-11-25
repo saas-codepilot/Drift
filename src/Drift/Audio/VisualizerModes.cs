@@ -467,7 +467,7 @@ internal sealed class EdgeVisualizerWindow : Window, IModeSurface
         Topmost = true;
         IsHitTestVisible = false;
         Focusable = false;
-        Content = new VisualizerControl { Settings = studio.Settings.Visualizer, StyleOverride = "edge", FpsCap = 30 };
+        Content = new VisualizerControl { Settings = studio.Settings.Visualizer, StyleOverride = "edge", FpsCap = 30, EdgeCoverage = () => studio.Settings.Edge.Coverage };
         SourceInitialized += (_, _) => ModeWin32.AddExStyle(this, ModeWin32.WsExTransparent | ModeWin32.WsExToolWindow | ModeWin32.WsExNoActivate);
         Refresh();
     }

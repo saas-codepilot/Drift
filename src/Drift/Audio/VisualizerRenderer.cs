@@ -30,10 +30,20 @@ internal sealed class VisualizerPalette
                 ColorMath.TryParse(s.SingleColor, out Color one);
                 if (one == default) one = Color.FromRgb(0x4F, 0x7C, 0xFF);
                 return new VisualizerPalette(t => Lerp(one, Colors.White, t * 0.4));
+            case "custom":
+                Color k1 = ParseOr(s.CustomColor1, "#FF4F8B"), k2 = ParseOr(s.CustomColor2, "#FFD166"), k3 = ParseOr(s.CustomColor3, "#4FD1FF");
+                return new VisualizerPalette(t => t < 0.5 ? Lerp(k1, k2, t * 2) : Lerp(k2, k3, (t - 0.5) * 2));
             default:
                 Color c0 = Color.FromRgb(0x4F, 0x7C, 0xFF), c1 = Color.FromRgb(0xA6, 0x6B, 0xFF), c2 = Color.FromRgb(0xFF, 0x6B, 0xB5);
                 return new VisualizerPalette(t => t < 0.5 ? Lerp(c0, c1, t * 2) : Lerp(c1, c2, (t - 0.5) * 2));
         }
+    }
+
+    private static Color ParseOr(string text, string fallback)
+    {
+        if (ColorMath.TryParse(text, out Color c)) return c;
+        ColorMath.TryParse(fallback, out c);
+        return c;
     }
 
     /// <summary>Artwork colours can be very dark; a picture drawn in near-black would vanish on a dark background.</summary>
@@ -68,7 +78,7 @@ internal sealed class VisualizerRenderer
     private int _particleCount;
     private double _tunnel, _spin;
 
-    public void Draw(DrawingContext dc, Size size, BandMapper m, VisualizerSettings s, VisualizerPalette pal, double time, double dt, bool lowPower, string? styleOverride = null)
+    public void Draw(DrawingContext dc, Size size, BandMapper m, VisualizerSettings s, VisualizerPalette pal, double time, double dt, bool lowPower, string? styleOverride = null, double edgeCoverage = EdgeModeSettings.DefaultCoverage)
     {
         if (size.Width < 4 || size.Height < 4) return;
         dt = Math.Clamp(dt, 0, 0.1);
@@ -81,7 +91,7 @@ internal sealed class VisualizerRenderer
             case "fluid": Fluid(dc, size, m, pal, time, react); break;
             case "aurora": Aurora(dc, size, m, pal, time); break;
             case "tunnel": Tunnel(dc, size, m, s, pal, dt, lowPower); break;
-            case "edge": Edge(dc, size, m, pal, time, react); break;
+            case "edge": Edge(dc, size, m, pal, time, react, edgeCoverage); break;
             default: Bars(dc, size, m, pal, react, lowPower); break;
         }
     }
@@ -335,13 +345,15 @@ internal sealed class VisualizerRenderer
     }
 
     // ---- 8. Edge glow ----
-    private void Edge(DrawingContext dc, Size sz, BandMapper m, VisualizerPalette pal, double time, double react)
+    private void Edge(DrawingContext dc, Size sz, BandMapper m, VisualizerPalette pal, double time, double react, double coverage)
     {
         // No sound, no glow: the picture is drawn only as far as the audio numbers say there is something playing.
         double presence = Math.Clamp(m.Level * 6 + m.Bass * 2, 0, 1);
         if (presence < 0.02) return;
+        // The glow never reaches further than the chosen share of the screen's shorter side, however loud the sound is.
         double dim = Math.Min(sz.Width, sz.Height);
-        double depth = dim * (0.10 + m.Level * 0.35 + m.Beat * react * 0.08);
+        double reach = dim * Math.Clamp(double.IsFinite(coverage) ? coverage : EdgeModeSettings.DefaultCoverage, EdgeModeSettings.MinCoverage, EdgeModeSettings.MaxCoverage);
+        double depth = reach * Math.Clamp(0.45 + m.Level * 1.5 + m.Beat * react * 0.2, 0.45, 1);
         int points = Math.Max(16, Math.Min(m.Count * 2, 96));
         for (int edge = 0; edge < 4; edge++)
         {
@@ -353,8 +365,8 @@ internal sealed class VisualizerRenderer
                 for (int i = 0; i <= points; i++)
                 {
                     double t = i / (double)points;
-                    double d = depth * (0.25 + 0.75 * BandAt(m, edge >= 2 ? 1 - t : t) * 1.4);
-                    d = Math.Min(d, depth * 1.4);
+                    double d = depth * (0.25 + 0.75 * Math.Clamp(BandAt(m, edge >= 2 ? 1 - t : t) * 1.4, 0, 1));
+                    d = Math.Min(d, reach);
                     Point p = edge switch
                     {
                         0 => new Point(t * length, d), // top
@@ -378,7 +390,7 @@ internal sealed class VisualizerRenderer
             geo.Freeze();
             Color c = pal.At((edge * 0.27 + time * 0.03) % 1.0);
             Point from = edge switch { 0 => new Point(0, 0), 1 => new Point(sz.Width, 0), 2 => new Point(0, sz.Height), _ => new Point(0, 0) };
-            Point to = edge switch { 0 => new Point(0, depth * 1.4), 1 => new Point(sz.Width - depth * 1.4, 0), 2 => new Point(0, sz.Height - depth * 1.4), _ => new Point(depth * 1.4, 0) };
+            Point to = edge switch { 0 => new Point(0, reach), 1 => new Point(sz.Width - reach, 0), 2 => new Point(0, sz.Height - reach), _ => new Point(reach, 0) };
             var brush = new LinearGradientBrush(Color.FromArgb((byte)(210 * presence), c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = from, EndPoint = to };
             brush.Freeze();
             dc.DrawGeometry(brush, null, geo);

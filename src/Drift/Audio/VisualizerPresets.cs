@@ -39,9 +39,15 @@ internal sealed class VisualizerPreset
     public string ColorMode { get; set; } = "drift";
     public string SingleColor { get; set; } = "#4F7CFF";
     public bool ArtworkColors { get; set; } = true;
+    public string CustomColor1 { get; set; } = "#FF4F8B";
+    public string CustomColor2 { get; set; } = "#FFD166";
+    public string CustomColor3 { get; set; } = "#4FD1FF";
 
     public static VisualizerPreset From(string name, VisualizerSettings v) =>
-        new(name, v.Style, v.Sensitivity, v.Smoothing, v.MinHz, v.MaxHz, v.Speed, v.BeatReaction, v.ColorMode, v.SingleColor, v.ArtworkColors);
+        new(name, v.Style, v.Sensitivity, v.Smoothing, v.MinHz, v.MaxHz, v.Speed, v.BeatReaction, v.ColorMode, v.SingleColor, v.ArtworkColors)
+        {
+            CustomColor1 = v.CustomColor1, CustomColor2 = v.CustomColor2, CustomColor3 = v.CustomColor3,
+        };
 
     /// <summary>A cleaned copy (values in range, a known style and colour mode), using the same rules as the live settings.</summary>
     public VisualizerPreset Normalized()
@@ -73,6 +79,9 @@ internal sealed class VisualizerPreset
         v.BeatReaction = BeatReaction;
         v.ColorMode = ColorMode;
         v.SingleColor = SingleColor;
+        v.CustomColor1 = CustomColor1;
+        v.CustomColor2 = CustomColor2;
+        v.CustomColor3 = CustomColor3;
         v.ArtworkColors = ArtworkColors;
     }
 
@@ -81,6 +90,8 @@ internal sealed class VisualizerPreset
         VisualizerPreset a = Normalized(), b = From("", v).Normalized();
         return a.Style == b.Style && a.ColorMode == b.ColorMode && a.ArtworkColors == b.ArtworkColors
             && string.Equals(a.SingleColor, b.SingleColor, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a.CustomColor1, b.CustomColor1, StringComparison.OrdinalIgnoreCase) && string.Equals(a.CustomColor2, b.CustomColor2, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a.CustomColor3, b.CustomColor3, StringComparison.OrdinalIgnoreCase)
             && Near(a.Sensitivity, b.Sensitivity) && Near(a.Smoothing, b.Smoothing) && Near(a.MinHz, b.MinHz, 0.5) && Near(a.MaxHz, b.MaxHz, 0.5)
             && Near(a.Speed, b.Speed) && Near(a.BeatReaction, b.BeatReaction);
     }

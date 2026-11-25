@@ -111,7 +111,7 @@ internal sealed class AudioStudioView : Grid
     private readonly Button _vSave = new(), _vSaveAs = new(), _vDuplicate = new(), _vRename = new(), _vDelete = new(), _vReset = new();
     private readonly TextBlock _vModified = new(), _vMessage = new();
     private readonly CheckBox _floatOn = new(), _floatTop = new(), _edgeOn = new(), _edgeAll = new();
-    private readonly Slider _floatOpacity = new(), _edgeOpacity = new();
+    private readonly Slider _floatOpacity = new(), _edgeOpacity = new(), _edgeCoverage = new();
     private readonly Slider[] _band = new Slider[EqBands.Count];
     private readonly TextBlock[] _bandValue = new TextBlock[EqBands.Count];
     private readonly Slider _preamp = new();
@@ -125,7 +125,8 @@ internal sealed class AudioStudioView : Grid
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly ComboBox _style = new(), _color = new(), _perf = new();
     private readonly CheckBox _artwork = new(), _island = new();
-    private readonly TextBox _single = new() { Width = 100 };
+    private readonly Appearance.ColorField _single = new("#4F7CFF", "#4F7CFF"), _custom1 = new("#FF4F8B", "#FF4F8B"), _custom2 = new("#FFD166", "#FFD166"), _custom3 = new("#4FD1FF", "#4FD1FF");
+    private readonly StackPanel _singleRow = new() { Orientation = Orientation.Horizontal }, _customRow = new() { Orientation = Orientation.Horizontal };
     private readonly Slider _sens = new(), _smooth = new(), _speed = new(), _minHz = new(), _maxHz = new(), _beat = new();
     private readonly Dictionary<Slider, TextBlock> _values = new();
     private readonly Button _playPause = new();
@@ -141,7 +142,7 @@ internal sealed class AudioStudioView : Grid
         _modes = modes ?? (studio is null ? VisualizerModes.Shared : new VisualizerModes(own, () => MonitorHelper.GetMonitors(), (m, c) => new FloatingVisualizerWindow(own, m, c), () => new EdgeVisualizerWindow(own)));
         _player = new DriftPlayer(_studio.Eq);
         _curve = new EqCurve(() => _studio.Settings.Equalizer);
-        Preview = new VisualizerControl { Settings = _studio.Settings.Visualizer, Height = 240, ArtworkOverride = null };
+        Preview = new VisualizerControl { Settings = _studio.Settings.Visualizer, Height = 240, ArtworkOverride = null, EdgeCoverage = () => _studio.Settings.Edge.Coverage };
 
         var tabs = new TabControl();
         tabs.Items.Add(new TabItem { Header = "Equalizer", Content = Scroll(BuildEqualizer()) });
@@ -594,24 +595,28 @@ internal sealed class AudioStudioView : Grid
         {
             if (_loading || _color.SelectedIndex < 0) return;
             Vz(s => s.ColorMode = VisualizerSettings.ColorModes[_color.SelectedIndex].Key);
-            _single.IsEnabled = _studio.Settings.Visualizer.ColorMode == "single";
+            ShowColourRows();
         };
         colours.Children.Add(_color);
-        colours.Children.Add(new TextBlock { Text = "Colour", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        _single.Margin = new Thickness(0, 0, 8, 0);
-        _single.TextChanged += (_, _) =>
+        _singleRow.Children.Add(new TextBlock { Text = "Colour", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        _singleRow.Children.Add(_single);
+        _single.ValueChanged += hex =>
         {
-            // A valid colour is used as soon as it is typed or pasted; half-typed text is left alone until it is complete.
-            if (_loading || !Dynamic.ColorMath.TryParse(_single.Text, out _)) return;
-            Vz(s => s.SingleColor = Dynamic.ColorMath.Normalize(_single.Text, s.SingleColor));
+            // A valid colour (typed, pasted or picked on the wheel) is used at once; half-typed text is left alone until it is complete.
+            if (_loading || hex.Length == 0) return;
+            Vz(s => s.SingleColor = hex);
         };
-        _single.LostFocus += (_, _) =>
-        {
-            if (_loading) return;
-            Vz(s => s.SingleColor = Dynamic.ColorMath.Normalize(_single.Text, s.SingleColor));
-            _single.Text = _studio.Settings.Visualizer.SingleColor;
-        };
-        colours.Children.Add(_single);
+        colours.Children.Add(_singleRow);
+        _customRow.Children.Add(new TextBlock { Text = "Low sounds", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        _customRow.Children.Add(_custom1);
+        _customRow.Children.Add(new TextBlock { Text = "Middle", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) });
+        _customRow.Children.Add(_custom2);
+        _customRow.Children.Add(new TextBlock { Text = "High sounds", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) });
+        _customRow.Children.Add(_custom3);
+        _custom1.ValueChanged += hex => { if (!_loading && hex.Length > 0) Vz(s => s.CustomColor1 = hex); };
+        _custom2.ValueChanged += hex => { if (!_loading && hex.Length > 0) Vz(s => s.CustomColor2 = hex); };
+        _custom3.ValueChanged += hex => { if (!_loading && hex.Length > 0) Vz(s => s.CustomColor3 = hex); };
+        colours.Children.Add(_customRow);
         root.Children.Add(colours);
         root.Children.Add(Check(_artwork, "Match the colours of the playing song's artwork (when the Dynamic Island knows them)", x => Vz(s => s.ArtworkColors = x)));
 
@@ -640,6 +645,7 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(Check(_floatTop, "Keep the floating visualizer on top of other windows", x => { _studio.Settings.Floating.AlwaysOnTop = x; _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(Check(_edgeOn, "Edge visualizer (a glow along the screen edges that reacts to the sound; clicks pass through it)", x => { _modes.SetEdge(x); Load(); }));
         root.Children.Add(Check(_edgeAll, "Edge visualizer on every monitor (off: only the main monitor)", x => { _studio.Settings.Edge.AllMonitors = x; _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(SliderRow(_edgeCoverage, "How far the edge glow reaches into the screen", EdgeModeSettings.MinCoverage, EdgeModeSettings.MaxCoverage, 0.01, x => $"{x * 100:0}% of the screen", x => { _studio.Settings.Edge.Coverage = x; _studio.Settings.Edge.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(SliderRow(_edgeOpacity, "Edge intensity", 0.2, 1, 0.05, x => $"{x * 100:0}%", x => { _studio.Settings.Edge.Opacity = x; _studio.Settings.Edge.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(Note("The edge visualizer shows nothing while no sound is playing. Switch it off here if it is ever in the way."));
         _ = v;
@@ -689,6 +695,14 @@ internal sealed class AudioStudioView : Grid
         double bpm = fresh ? frame!.Bpm : 0, confidence = fresh ? frame!.BpmConfidence : 0;
         _bpmText.Text = BpmDisplay.Format(bpm, confidence);
         _bpmNote.Text = BpmDisplay.Describe(bpm, confidence, fresh);
+    }
+
+    /// <summary>The one-colour box shows only in "One colour" mode and the three wheel colours only in "Custom spectrum" mode.</summary>
+    private void ShowColourRows()
+    {
+        string mode = _studio.Settings.Visualizer.ColorMode;
+        _singleRow.Visibility = mode == "single" ? Visibility.Visible : Visibility.Collapsed;
+        _customRow.Visibility = mode == "custom" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnVisualizerChanged() => Dispatcher.BeginInvoke(new Action(Load));
@@ -794,8 +808,11 @@ internal sealed class AudioStudioView : Grid
             Set(_speed, v.Speed);
             Set(_beat, v.BeatReaction);
             _color.SelectedIndex = Math.Max(0, Array.FindIndex(VisualizerSettings.ColorModes, x => x.Key == v.ColorMode));
-            _single.Text = v.SingleColor;
-            _single.IsEnabled = v.ColorMode == "single";
+            _single.SetValue(v.SingleColor);
+            _custom1.SetValue(v.CustomColor1);
+            _custom2.SetValue(v.CustomColor2);
+            _custom3.SetValue(v.CustomColor3);
+            ShowColourRows();
             _artwork.IsChecked = v.ArtworkColors;
             _island.IsChecked = v.ShowInIsland;
             _perf.SelectedIndex = v.PowerSaver ? 2 : v.Fps <= 30 ? 1 : 0;
@@ -810,6 +827,7 @@ internal sealed class AudioStudioView : Grid
             _edgeOn.IsChecked = eg.Enabled;
             _edgeAll.IsChecked = eg.AllMonitors;
             Set(_edgeOpacity, eg.Opacity);
+            Set(_edgeCoverage, eg.Coverage);
         }
         finally
         {
@@ -843,6 +861,16 @@ internal sealed class AudioStudioView : Grid
     internal string VizMessage => _vMessage.Text;
     internal CheckBox FloatingBox => _floatOn;
     internal CheckBox EdgeBox => _edgeOn;
+
+    internal Slider EdgeCoverageSlider => _edgeCoverage;
+
+    internal bool CustomColourRowVisible => _customRow.Visibility == Visibility.Visible;
+
+    internal bool SingleColourRowVisible => _singleRow.Visibility == Visibility.Visible;
+
+    internal Appearance.ColorField[] CustomColourFields => new[] { _custom1, _custom2, _custom3 };
+
+    internal ComboBox ColourModeBox => _color;
     internal TextBlock VizModifiedText => _vModified;
     internal Button VizSaveButton => _vSave;
     internal void SaveVizPresetForTest(string name)

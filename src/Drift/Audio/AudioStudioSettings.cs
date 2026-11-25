@@ -13,7 +13,7 @@ internal sealed class VisualizerSettings
         ("fluid", "Fluid"), ("aurora", "Aurora"), ("tunnel", "3D Tunnel"), ("edge", "Edge Glow"),
     };
 
-    public static readonly (string Key, string Label)[] ColorModes = { ("drift", "Drift colours"), ("spectrum", "Rainbow spectrum"), ("single", "One colour") };
+    public static readonly (string Key, string Label)[] ColorModes = { ("drift", "Drift colours"), ("spectrum", "Rainbow spectrum"), ("single", "One colour"), ("custom", "Custom spectrum (colour wheel)") };
 
     public string Style { get; set; } = "bars";
     public double Sensitivity { get; set; } = 1.0;
@@ -23,6 +23,13 @@ internal sealed class VisualizerSettings
     public double Speed { get; set; } = 1.0;
     public string ColorMode { get; set; } = "drift";
     public string SingleColor { get; set; } = "#4F7CFF";
+
+    /// <summary>The three colours of the "custom" spectrum: low sounds, middle sounds, high sounds. Each is chosen with the colour wheel.</summary>
+    public string CustomColor1 { get; set; } = "#FF4F8B";
+
+    public string CustomColor2 { get; set; } = "#FFD166";
+
+    public string CustomColor3 { get; set; } = "#4FD1FF";
 
     /// <summary>Use the colours of the playing song's artwork (the Dynamic Island's theme) when they are known.</summary>
     public bool ArtworkColors { get; set; } = true;
@@ -58,6 +65,9 @@ internal sealed class VisualizerSettings
         BeatReaction = Fix(BeatReaction, 0, 1, 0.6);
         if (!ColorModes.Any(m => m.Key == ColorMode)) ColorMode = "drift";
         SingleColor = ColorMath.Normalize(SingleColor, "#4F7CFF");
+        CustomColor1 = ColorMath.Normalize(CustomColor1, "#FF4F8B");
+        CustomColor2 = ColorMath.Normalize(CustomColor2, "#FFD166");
+        CustomColor3 = ColorMath.Normalize(CustomColor3, "#4FD1FF");
         Fps = Fps >= 60 ? 60 : Fps >= 30 ? 30 : 20;
         Custom ??= new List<VisualizerPreset>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -135,7 +145,16 @@ internal sealed class EdgeModeSettings
 
     public double Opacity { get; set; } = 0.85;
 
-    public void Normalize() => Opacity = double.IsNaN(Opacity) ? 0.85 : Math.Clamp(Opacity, 0.2, 1);
+    public const double MinCoverage = 0.03, MaxCoverage = 0.5, DefaultCoverage = 0.12;
+
+    /// <summary>How far the glow may reach into the screen from each edge, as a share of the screen's shorter side (3 % to 50 %).</summary>
+    public double Coverage { get; set; } = DefaultCoverage;
+
+    public void Normalize()
+    {
+        Opacity = double.IsNaN(Opacity) ? 0.85 : Math.Clamp(Opacity, 0.2, 1);
+        Coverage = double.IsNaN(Coverage) || double.IsInfinity(Coverage) ? DefaultCoverage : Math.Clamp(Coverage, MinCoverage, MaxCoverage);
+    }
 }
 
 /// <summary>audio-studio.json next to the Island's settings. Written through a temp file; a damaged file is kept as .bad and defaults are used.</summary>
