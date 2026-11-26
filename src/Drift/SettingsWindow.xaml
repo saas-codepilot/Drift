@@ -697,6 +697,7 @@
                                     </Grid>
                                 </TabItem>
                     <TabItem Header="Display" x:Name="MonitorsTab" />
+                    <TabItem Header="Diagnostics" x:Name="DiagnosticsTab" />
                 </TabControl>
             </TabItem>
         </TabControl>

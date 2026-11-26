@@ -50,6 +50,9 @@ internal sealed class VisualizerModes : IDisposable
 
     public static VisualizerModes Shared => SharedLazy.Value;
 
+    /// <summary>True once <see cref="Start"/> ran, i.e. in the process that owns the desktop overlays (the tray part of Drift).</summary>
+    public bool Started => _started;
+
     public bool FloatingOpen => _floating is not null;
     public int EdgeWindows => _edges.Count;
     public string Problem { get; private set; } = "";

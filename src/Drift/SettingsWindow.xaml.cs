@@ -57,6 +57,15 @@ public partial class SettingsWindow : Window
         }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         try
         {
+            DiagnosticsTab.Content = new Troubleshooting.DiagnosticsView();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The Diagnostics tab could not be built", ex);
+        }
+
+        try
+        {
             AudioStudioTab.Content = new Audio.AudioStudioView();
         }
         catch (Exception ex)
