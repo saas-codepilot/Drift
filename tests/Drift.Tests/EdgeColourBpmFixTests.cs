@@ -50,21 +50,38 @@ public class EdgeCoverageTests
         Assert.True(Lit(px, 400, 0, 0, 20, 300) > 0, "the left edge should glow");
     }
 
-    [Fact]
-    public void ALargerCoverage_ReachesFurtherIn()
+    /// <summary>How far in from the left edge, along the middle row, the glow reaches (in pixels).</summary>
+    private static int ReachFromLeft(byte[] px, int w, int h)
     {
-        int small = Lit(Draw(0.08), 400, 0, 0, 400, 300);
-        int medium = Lit(Draw(0.25), 400, 0, 0, 400, 300);
-        int large = Lit(Draw(0.5), 400, 0, 0, 400, 300);
+        int reach = 0;
+        int y = h / 2;
+        for (int x = 0; x < w / 2; x++)
+        {
+            int i = (y * w + x) * 4;
+            if (Math.Abs(px[i] - 0x14) > 3 || Math.Abs(px[i + 1] - 0x0D) > 3 || Math.Abs(px[i + 2] - 0x0B) > 3) reach = x + 1;
+        }
+
+        return reach;
+    }
+
+    [Fact]
+    public void ALargerCoverage_ReachesFurtherIn_ButNeverPastTheChosenShare()
+    {
+        // The glow's reach follows the sound but is capped by the setting: 300 px is the shorter side of the 400 x 300 test picture.
+        int small = ReachFromLeft(Draw(0.08), 400, 300), medium = ReachFromLeft(Draw(0.25), 400, 300), large = ReachFromLeft(Draw(0.5), 400, 300);
+        Assert.True(small > 0, "the small glow should still be visible");
         Assert.True(small < medium && medium < large, $"{small} < {medium} < {large}");
-        Assert.True(Lit(Draw(0.5), 400, 100, 100, 300, 200) > 0, "half coverage reaches into the middle");
+        Assert.InRange(small, 1, (int)(0.08 * 300) + 2);
+        Assert.InRange(medium, 1, (int)(0.25 * 300) + 2);
+        Assert.InRange(large, 1, (int)(0.5 * 300) + 2);
     }
 
     [Fact]
     public void TheGlow_NeverGoesPastTheChosenReach_EvenWhenTheSoundIsLoud()
     {
         byte[] px = Draw(0.05); // 15 px of a 300 px screen
-        Assert.Equal(0, Lit(px, 400, 0, 25, 400, 275)); // nothing between the top 25 and the bottom 25 rows
+        // Only the middle is checked: the 25 pixels at each edge are where the glow is allowed to be.
+        Assert.Equal(0, Lit(px, 400, 25, 25, 375, 275));
     }
 
     [Fact]

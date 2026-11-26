@@ -18,13 +18,14 @@ internal sealed class BpmEstimator
     public const double MinBpm = 55, MaxBpm = 200;
     private const double WindowSeconds = 8, MinSeconds = 4, EstimateEverySeconds = 0.5;
     private const double MinOnsetStrength = 0.05; // the detrended onset signal must move at least this much (a steady tone or hum does not)
+    private const double MinPulsiness = 4.0;     // the strongest onset must be at least 4 times the average onset (beats: 9 and up in tests; pads: about 3; noise: 1)
     private const double SameTempo = 0.04;        // within 4 %: the same tempo
 
     private readonly double _rate;
     private readonly double[] _ring;
     private readonly double[] _ordered;
     private readonly int _estimateEvery;
-    private int _write, _count, _sinceEstimate, _silent, _weak, _pendingCount, _unsupported;
+    private int _write, _count, _sinceEstimate, _silent, _weak, _pendingCount, _unsupported, _dead;
     private double _pending;
 
     /// <summary>Onset slices per second (the analyser's sample rate divided by its hop).</summary>
@@ -44,7 +45,7 @@ internal sealed class BpmEstimator
 
     public void Reset()
     {
-        _write = _count = _sinceEstimate = _weak = _pendingCount = _unsupported = 0;
+        _write = _count = _sinceEstimate = _weak = _pendingCount = _unsupported = _dead = 0;
         _pending = 0;
         Bpm = 0;
         Confidence = 0;
@@ -73,8 +74,42 @@ internal sealed class BpmEstimator
         _sinceEstimate = 0;
         int start = _count < _ring.Length ? 0 : _write;
         for (int i = 0; i < _count; i++) _ordered[i] = _ring[(start + i) % _ring.Length];
+        if (BeatStopped(_ordered, _count, _rate))
+        {
+            // The last couple of seconds hold no onsets at all, although the history still has some (a breakdown, a pause, a fade out): the beat that
+            // was playing is gone, so its number is withdrawn instead of being held on the strength of old history. Nothing is estimated from half-empty history.
+            Confidence *= 0.7;
+            if (++_dead >= 2)
+            {
+                Bpm = 0;
+                Confidence = 0;
+                _pendingCount = _unsupported = _weak = 0;
+            }
+
+            return;
+        }
+
+        _dead = 0;
         (double bpm, double confidence) = Estimate(_ordered, _count, _rate);
         Accept(bpm, confidence);
+    }
+
+    private const double RecentSeconds = 2.5, RecentShare = 0.12;
+
+    /// <summary>True when the newest 2.5 seconds of the onset history are almost flat compared with the strongest onset in the whole history.</summary>
+    internal static bool BeatStopped(double[] history, int count, double rate)
+    {
+        int recent = (int)(RecentSeconds * rate);
+        if (count < recent * 2) return false;
+        double all = 0, newest = 0;
+        for (int i = 0; i < count; i++)
+        {
+            double v = history[i];
+            if (v > all) all = v;
+            if (i >= count - recent && v > newest) newest = v;
+        }
+
+        return all > 0 && newest < all * RecentShare;
     }
 
     private void Accept(double candidate, double confidence)
@@ -179,6 +214,18 @@ internal sealed class BpmEstimator
         }
 
         if (Math.Sqrt(energy / n) < MinOnsetStrength || energy < 1e-9) return (0, 0);
+
+        // A rhythm is made of sharp onsets: the strongest ones stand well above the average. A sustained pad, a hum or noise wobbles around its average
+        // without peaks, and its wobble can repeat by accident at some "tempo" - that is not a beat, so it gets no number.
+        double peak = 0, mean = 0;
+        for (int i = 0; i < n; i++)
+        {
+            if (history[i] > peak) peak = history[i];
+            mean += history[i];
+        }
+
+        mean /= n;
+        if (mean > 0 && peak / mean < MinPulsiness) return (0, 0);
 
         int lagMin = (int)Math.Ceiling(rate * 60 / MaxBpm), lagMax = Math.Min((int)(rate * 60 / MinBpm), n / 2);
         if (lagMax - lagMin < 4) return (0, 0);

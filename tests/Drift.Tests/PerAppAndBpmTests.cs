@@ -200,6 +200,50 @@ public class BpmDetectionTests
         Assert.DoesNotContain(t.Where(x => x.Seconds < 14), x => x.Bpm > 110); // it did not jump early
     }
 
+    private static float[] Pad(double seconds)
+    {
+        var x = new float[(int)(seconds * Beats.Rate)];
+        for (int i = 0; i < x.Length; i++)
+        {
+            double t = i / (double)Beats.Rate;
+            x[i] = (float)(0.1 * Math.Sin(2 * Math.PI * 196 * t) + 0.08 * Math.Sin(2 * Math.PI * 247 * t) + 0.07 * Math.Sin(2 * Math.PI * 294 * t + Math.Sin(t * 2)));
+        }
+
+        return x;
+    }
+
+    [Fact]
+    public void ASustainedPadWithNoBeat_IsNotGivenATempo()
+    {
+        // Several held notes make the spectrum wobble in a way that can repeat by accident; that is not a rhythm.
+        var a = new SpectrumAnalyzer(Beats.Rate);
+        var t = Beats.Run(a, Pad(20));
+        Assert.All(t, x => Assert.Equal(0, x.Bpm));
+    }
+
+    [Fact]
+    public void WhenTheBeatDropsOut_ForABreakdown_TheOldTempoIsWithdrawn_AndComesBackWithTheBeat()
+    {
+        var a = new SpectrumAnalyzer(Beats.Rate);
+        var t = Beats.Run(a, Beats.Concat(Beats.Track(new[] { (156.0, 15.0) }), Pad(14), Beats.Track(new[] { (156.0, 16.0) })));
+        Assert.InRange(t.Last(x => x.Seconds <= 14).Bpm, 154.5, 157.5);
+        Assert.All(t.Where(x => x.Seconds >= 21 && x.Seconds <= 28), x => Assert.Equal(0, x.Bpm)); // six seconds after the beat stopped: no stale number
+        Assert.InRange(t[^1].Bpm, 154.5, 157.5);                                                      // and it is found again
+    }
+
+    [Fact]
+    public void ASlowlyChangingTempo_IsFollowed_WithoutGoingBackwards()
+    {
+        var a = new SpectrumAnalyzer(Beats.Rate);
+        var t = Beats.Run(a, Beats.Track(new[] { (120.0, 10.0), (124.0, 10.0), (128.0, 10.0), (132.0, 12.0) }));
+        List<double> shown = t.Where(x => x.Bpm > 0).Select(x => x.Bpm).ToList();
+        Assert.NotEmpty(shown);
+        Assert.InRange(shown[0], 117, 124);
+        Assert.InRange(shown[^1], 129.5, 134.5);
+        for (int i = 1; i < shown.Count; i++) Assert.True(shown[i] >= shown[i - 1] - 1.5, $"{shown[i]} after {shown[i - 1]}");
+        Assert.DoesNotContain(t.Skip(t.FindIndex(x => x.Bpm > 0)), x => x.Bpm == 0); // once found, never lost on the way
+    }
+
     [Fact]
     public void ABriefDropout_DoesNotWipeTheTempo()
     {
