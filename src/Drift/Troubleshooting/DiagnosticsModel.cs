@@ -266,7 +266,7 @@ internal static class DiagnosticsEvaluator
         if (s.Leases == 0) return new DiagResult(id, title, DiagStatus.Info, "Capture is idle. That is normal: it starts when a visualizer is on screen and stops when the last one closes, so Drift uses no audio resources in between.");
         if (s.CaptureRunning) return new DiagResult(id, title, DiagStatus.Pass, $"Capture is running for {s.SourceLabel}.");
         if (s.CaptureProblem.Length > 0)
-            return new DiagResult(id, title, DiagStatus.Failed, s.CaptureProblem, s.SourceKind == "app" ? "Open the application, or switch the source to \"System audio\" in Audio Studio > Visualizer > Audio source." : "Check that a playback device is connected and enabled in Windows Settings > System > Sound. Drift retries by itself every few seconds.");
+            return new DiagResult(id, title, DiagStatus.Failed, $"Drift could not start listening to {s.SourceLabel}: {s.CaptureProblem}", s.SourceKind == "app" ? "Open the application, or switch the source to \"System audio\" in Audio Studio > Visualizer > Audio source." : "Check that a playback device is connected and enabled in Windows Settings > System > Sound. Drift retries by itself every few seconds.");
         return new DiagResult(id, title, DiagStatus.Warning, "Capture is starting.", "Press Refresh in a moment.");
     }
 

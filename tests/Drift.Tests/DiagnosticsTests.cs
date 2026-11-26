@@ -399,7 +399,7 @@ public class DiagnosticsReportTests
     private const string Folder = @"C:\Users\bob\AppData\Roaming\Drift";
 
     [Theory]
-    [InlineData(@"Playing C:\Users\Bob Smith\Videos\my holiday.mp4 failed", "<path> failed")]
+    [InlineData(@"Playing C:\Users\Bob Smith\Videos\my holiday.mp4 failed", "Playing <path> failed")]
     [InlineData(@"opened D:\Private\x.mkv now", "opened <path> now")]
     [InlineData(@"share \\NAS01\media\clip.mp4 ok", "share <network path> ok")]
     [InlineData("mail bob@example.com please", "mail <email> please")]
