@@ -131,6 +131,7 @@ internal sealed class IslandView : Border
     /// <summary>The Skip ad button was pressed.</summary>
     public Action? AdSkip { get; set; }
 
+    private string? _edgeKey;
     private Border _adBanner = new();
     private TextBlock _adText = new();
     private AdInfo? _ad;
@@ -144,6 +145,15 @@ internal sealed class IslandView : Border
     public Button CollapseButton { get; private set; } = new();
     public Button HideButton { get; private set; } = new();
     public Button LyricsButton { get; private set; } = new();
+
+    /// <summary>The Edge visualizer ON/OFF switch in the expanded Island.</summary>
+    public Button EdgeButton { get; private set; } = new();
+
+    /// <summary>Is the edge visualizer on right now? (Read from the one saved setting the mode manager uses.)</summary>
+    public Func<bool>? EdgeState { get; set; }
+
+    /// <summary>Switches the edge visualizer on or off. The host points this at the existing mode manager; the Island has no edge code of its own.</summary>
+    public Action<bool>? EdgeSet { get; set; }
 
     /// <summary>The lyrics area (expanded view with lyrics switched on), or null.</summary>
     internal LyricsPanel? Lyrics => _lyrics;
@@ -186,6 +196,7 @@ internal sealed class IslandView : Border
             d["prev"] = PreviousButton; d["back"] = BackButton; d["fwd"] = ForwardButton; d["collapse"] = CollapseButton; d["hide"] = HideButton;
             d["volume"] = _volume;
             d["lyricsToggle"] = LyricsButton;
+            d["edgeToggle"] = EdgeButton;
             if (_lyrics is not null) d["lyrics"] = _lyrics;
             if (_settings.ShowSource) d["source"] = _source;
             if (_settings.ShowProgress) { d["seek"] = _bar; d["elapsed"] = _elapsed; d["remaining"] = _remaining; }
@@ -344,6 +355,19 @@ internal sealed class IslandView : Border
             SettingsEdited?.Invoke();
             Rebuild();
         };
+
+        EdgeButton = new Button
+        {
+            Template = Template(),
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(6, 0, 0, 0),
+            Cursor = Cursors.Hand,
+            Focusable = false,
+            Tag = "Edge",
+        };
+        EdgeButton.Click += (_, _) => ToggleEdge();
+        _edgeKey = null; // a new button has not been drawn yet
+        RefreshEdge();
 
         double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 46 : preset.Layout == IslandPreset.Bar ? 36 : 32) : preset.Layout == IslandPreset.Card ? 108 : preset.Layout == IslandPreset.Bar ? 68 : 84;
         double artRadius = !_expanded && preset.Layout == IslandPreset.Pill ? artSize / 2 : Math.Max(8, artSize / 5);
@@ -546,16 +570,19 @@ internal sealed class IslandView : Border
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        volumeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var speaker = new TextBlock { Text = "\uE767", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         SetColumn(speaker, 0);
         SetColumn(_volume, 1);
         _volume.Margin = new Thickness(0, 0, 12, 0);
         SetColumn(FavouriteButton, 2);
         SetColumn(LyricsButton, 3);
+        SetColumn(EdgeButton, 4);
         volumeRow.Children.Add(speaker);
         volumeRow.Children.Add(_volume);
         if (_settings.ShowFavouriteButton) volumeRow.Children.Add(FavouriteButton);
         volumeRow.Children.Add(LyricsButton);
+        volumeRow.Children.Add(EdgeButton);
         root.Children.Add(volumeRow);
 
         if (_settings.ShowLyrics)
@@ -589,6 +616,43 @@ internal sealed class IslandView : Border
     }
 
     private static void SetColumn(UIElement e, int c) => Grid.SetColumn(e, c);
+
+    /// <summary>Flips the edge visualizer through the host's hook and shows the new state at once.</summary>
+    private void ToggleEdge()
+    {
+        Interacted?.Invoke();
+        if (EdgeSet is not { } set || _sample) return;
+        bool want = !(EdgeState?.Invoke() ?? false);
+        try
+        {
+            set(want);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The Island could not switch the edge visualizer", ex);
+        }
+
+        RefreshEdge();
+    }
+
+    /// <summary>Redraws the Edge button from the saved setting: filled dot and highlight when ON, hollow dot when OFF. Cheap, so it can be called often.</summary>
+    public void RefreshEdge()
+    {
+        bool usable = EdgeSet is not null && !_sample;
+        bool on = EdgeState?.Invoke() == true;
+        string key = (on ? "1" : "0") + (usable ? "1" : "0");
+        if (key == _edgeKey) return;
+        _edgeKey = key;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = on ? "\u25CF" : "\u25CB", FontSize = 10, Foreground = on ? _fg : _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        row.Children.Add(new TextBlock { Text = on ? "Edge ON" : "Edge OFF", FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = on ? _fg : _fgDim });
+        EdgeButton.Content = row;
+        EdgeButton.Background = on ? new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80)) : Brushes.Transparent;
+        EdgeButton.IsEnabled = usable;
+        EdgeButton.Opacity = usable ? 1 : 0.45;
+        EdgeButton.ToolTip = !usable ? "Edge visualizer on/off (works on the real Island, not in the preview)" : on ? "Edge visualizer is ON - click to turn it off" : "Edge visualizer is OFF - click to turn it on";
+        System.Windows.Automation.AutomationProperties.SetName(EdgeButton, on ? "Edge visualizer, on" : "Edge visualizer, off");
+    }
 
     private void ToggleFavourite()
     {
@@ -728,6 +792,7 @@ internal sealed class IslandView : Border
         _chipScroll.Visibility = _sessions.Count > 1 && _settings.ShowSource ? Visibility.Visible : Visibility.Collapsed;
         UpdateLyrics(s, utcNow);
         UpdateFavourite(s);
+        RefreshEdge();
         ApplyAd(_ad);
         Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
@@ -982,5 +1047,22 @@ internal sealed class IslandView : Border
         {
             return null; // unreadable artwork: the plain tile stays
         }
+    }
+}
+
+/// <summary>
+/// Connects the Island's Edge button to the one existing edge visualizer: the mode manager that opens the overlays on the configured monitors and the one saved
+/// setting it reads. The Island has no overlay or settings code of its own, and the switch works without the main window, Settings or Audio Studio.
+/// </summary>
+internal static class IslandEdgeSwitch
+{
+    public static void Attach(IslandView view, Audio.AudioStudio studio, Audio.VisualizerModes modes)
+    {
+        view.EdgeState = () => studio.Settings.Edge.Enabled;
+        view.EdgeSet = on =>
+        {
+            modes.SetEdge(on); // saves the setting, opens or closes the overlays for the monitors that exist now, and tells everyone who shows the state
+            studio.SaveNow();  // written at once (the usual save waits a moment), so the choice survives closing Drift right after
+        };
     }
 }

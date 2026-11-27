@@ -660,6 +660,15 @@ public partial class App : Application
         _exiting = true;
         Dynamic.DesktopIslandController.Shared.Stop();
         Audio.VisualizerModes.Shared.Stop();
+        try
+        {
+            Audio.AudioStudio.Shared.SaveNow(); // a switch made a moment ago (the Island's Edge button) must not be lost to the short save delay
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Saving the audio settings on exit failed", ex);
+        }
+
         Dynamic.IslandShortcut.StopTray();
         try
         {

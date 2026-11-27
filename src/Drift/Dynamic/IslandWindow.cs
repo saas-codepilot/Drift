@@ -110,6 +110,7 @@ internal sealed class IslandWindow : Window
         _view.FavouriteNote = s => Favourites.FavouriteService.Shared.StatusFor(s);
         _view.AdSource = utc => _settings.AdHelper ? AdMonitor.Shared.Current(utc) : null;
         _view.AdSkip = () => AdMonitor.Shared.RequestSkip();
+        IslandEdgeSwitch.Attach(_view, Audio.AudioStudio.Shared, Audio.VisualizerModes.Shared);
         AdBridge.Apply(_settings);
         _view.LyricsRetry = s => LyricsService.Shared.Retry(s);
         _view.LyricsImport = s => LyricsImportDialog.Pick(s);
