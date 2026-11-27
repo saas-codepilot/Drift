@@ -416,12 +416,21 @@ internal sealed class FloatingVisualizerWindow : Window, IModeSurface
         {
             menu.Items.Clear();
             VisualizerSettings v = _studio.Settings.Visualizer;
-            foreach (string name in VisualizerPresets.Names(v))
+            foreach (string category in PresetCategories.All)
             {
-                var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = string.Equals(name, v.Preset, StringComparison.OrdinalIgnoreCase) };
-                string chosen = name;
-                item.Click += (_, _) => _studio.ApplyVisualizerPreset(chosen);
-                menu.Items.Add(item);
+                List<VisualizerPreset> inGroup = VisualizerPresetCatalog.InCategory(v, category).ToList();
+                if (inGroup.Count == 0) continue;
+                var group = new MenuItem { Header = category };
+                foreach (VisualizerPreset p in inGroup)
+                {
+                    var item = new MenuItem { Header = p.Name, IsCheckable = true, IsChecked = string.Equals(p.Name, v.Preset, StringComparison.OrdinalIgnoreCase) };
+                    string chosen = p.Name;
+                    item.Click += (_, _) => _studio.ApplyVisualizerPreset(chosen);
+                    group.Items.Add(item);
+                    if (item.IsChecked) group.FontWeight = FontWeights.SemiBold;
+                }
+
+                menu.Items.Add(group);
             }
 
             menu.Items.Add(new Separator());

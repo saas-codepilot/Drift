@@ -132,6 +132,11 @@ internal sealed class AudioStudioView : Grid
     private readonly Button _playPause = new();
     private bool _loading;
 
+    /// <summary>The preset gallery (every preset as a card, by group); it applies a preset exactly like the Presets list below it.</summary>
+    internal VisualizerPresetPicker PresetPicker { get; }
+
+    internal ComboBox SurfaceFilterBox { get; } = new() { MinWidth = 200 };
+
     public VisualizerControl Preview { get; }
 
     public AudioStudioView(AudioStudio? studio = null, VisualizerModes? modes = null, Func<IReadOnlyList<AudioApp>>? listApps = null)
@@ -139,6 +144,7 @@ internal sealed class AudioStudioView : Grid
         _listApps = listApps ?? WindowsAudioSessions.ListApps;
         _studio = studio ?? AudioStudio.Shared;
         AudioStudio own = _studio;
+        PresetPicker = new VisualizerPresetPicker(_studio);
         _modes = modes ?? (studio is null ? VisualizerModes.Shared : new VisualizerModes(own, () => MonitorHelper.GetMonitors(), (m, c) => new FloatingVisualizerWindow(own, m, c), () => new EdgeVisualizerWindow(own)));
         _player = new DriftPlayer(_studio.Eq);
         _curve = new EqCurve(() => _studio.Settings.Equalizer);
@@ -160,6 +166,7 @@ internal sealed class AudioStudioView : Grid
         {
             _tick.Start();
             _studio.VisualizerChanged += OnVisualizerChanged;
+            _studio.EqEdited += OnEqEdited;
             _modes.Changed += OnVisualizerChanged;
             Load();
             RefreshSources();
@@ -167,6 +174,7 @@ internal sealed class AudioStudioView : Grid
         Unloaded += (_, _) =>
         {
             _studio.VisualizerChanged -= OnVisualizerChanged;
+            _studio.EqEdited -= OnEqEdited;
             _modes.Changed -= OnVisualizerChanged;
             _tick.Stop();
             _player.Stop();
@@ -395,8 +403,7 @@ internal sealed class AudioStudioView : Grid
 
     private void Edit(Action<EqSettings> change)
     {
-        change(_studio.Settings.Equalizer);
-        _studio.Edited();
+        _studio.EditEqualizer(change, this);
         UpdateEqState();
     }
 
@@ -405,7 +412,7 @@ internal sealed class AudioStudioView : Grid
         EqSettings s = _studio.Settings.Equalizer;
         if (!s.Custom.Any(p => string.Equals(p.Name, s.Preset, StringComparison.OrdinalIgnoreCase))) { SaveAsNew(); return; }
         _message.Text = EqPresets.SaveCustom(s, s.Preset) ?? $"Saved \"{s.Preset}\".";
-        _studio.Edited();
+        _studio.Edited(this);
         Load();
     }
 
@@ -415,7 +422,7 @@ internal sealed class AudioStudioView : Grid
         var prompt = new NamePrompt("Save preset", "My preset", n => EqPresets.ValidateName(s, n)) { Owner = Window.GetWindow(this) };
         if (prompt.ShowDialog() != true) return;
         _message.Text = EqPresets.SaveCustom(s, prompt.Value) ?? $"Saved \"{prompt.Value}\".";
-        _studio.Edited();
+        _studio.Edited(this);
         Load();
     }
 
@@ -427,7 +434,7 @@ internal sealed class AudioStudioView : Grid
         var prompt = new NamePrompt("Rename preset", from, n => EqPresets.ValidateName(s, n, from)) { Owner = Window.GetWindow(this) };
         if (prompt.ShowDialog() != true) return;
         _message.Text = EqPresets.Rename(s, from, prompt.Value) ?? $"Renamed to \"{prompt.Value}\".";
-        _studio.Edited();
+        _studio.Edited(this);
         Load();
     }
 
@@ -438,7 +445,7 @@ internal sealed class AudioStudioView : Grid
         if (!s.Custom.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))) { _message.Text = "Only your own presets can be deleted. The built-in presets always stay."; return; }
         if (MessageBox.Show(Window.GetWindow(this), $"Delete the preset \"{name}\"? The sliders stay as they are.", "Drift", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _message.Text = EqPresets.Delete(s, name) ?? $"Deleted \"{name}\".";
-        _studio.Edited();
+        _studio.Edited(this);
         Load();
     }
 
@@ -527,6 +534,19 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(bpmRow);
 
         root.Children.Add(Title("Presets"));
+        var surfaceRow = Wrap();
+        var surfaceLabel = new TextBlock { Text = "Show presets that suit:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) };
+        surfaceLabel.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        surfaceRow.Children.Add(surfaceLabel);
+        SurfaceFilterBox.Items.Add("Any surface");
+        foreach (VisualizerSurface sf in Enum.GetValues<VisualizerSurface>()) SurfaceFilterBox.Items.Add(sf == VisualizerSurface.Edge ? "Edge visualizer" : sf == VisualizerSurface.Floating ? "Floating mini visualizer" : "Dynamic Island");
+        SurfaceFilterBox.SelectedIndex = 0;
+        SurfaceFilterBox.Margin = new Thickness(0, 0, 0, 6);
+        SurfaceFilterBox.SelectionChanged += (_, _) => PresetPicker.Surface = SurfaceFilterBox.SelectedIndex <= 0 ? null : (VisualizerSurface)(SurfaceFilterBox.SelectedIndex - 1);
+        surfaceRow.Children.Add(SurfaceFilterBox);
+        root.Children.Add(surfaceRow);
+        PresetPicker.Margin = new Thickness(0, 0, 0, 8);
+        root.Children.Add(PresetPicker);
         var presetRow = Wrap();
         _vpreset.MinWidth = 200;
         _vpreset.Margin = new Thickness(0, 0, 12, 6);
@@ -707,6 +727,24 @@ internal sealed class AudioStudioView : Grid
 
     private void OnVisualizerChanged() => Dispatcher.BeginInvoke(new Action(Load));
 
+    /// <summary>The Dynamic Island (or anything else) changed the equalizer: show it here. Changes made in this window are ignored (it already shows them).</summary>
+    private void OnEqEdited(object? origin)
+    {
+        if (ReferenceEquals(origin, this)) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            Load();
+            UpdateEqState();
+        }));
+    }
+
+    /// <summary>Redraws the equalizer controls from the saved settings; tests call this where the real window would receive the event on its dispatcher.</summary>
+    internal void SyncEqualizerForTest()
+    {
+        Load();
+        UpdateEqState();
+    }
+
     private void Vz(Action<VisualizerSettings> change)
     {
         change(_studio.Settings.Visualizer);
@@ -819,6 +857,7 @@ internal sealed class AudioStudioView : Grid
             _vpreset.Items.Clear();
             foreach (string name in VisualizerPresets.Names(v)) _vpreset.Items.Add(name);
             _vpreset.SelectedItem = _vpreset.Items.Cast<string>().FirstOrDefault(n => string.Equals(n, v.Preset, StringComparison.OrdinalIgnoreCase));
+            PresetPicker.Rebuild();
             FloatingModeSettings fl = _studio.Settings.Floating;
             EdgeModeSettings eg = _studio.Settings.Edge;
             _floatOn.IsChecked = fl.Enabled;
@@ -885,7 +924,7 @@ internal sealed class AudioStudioView : Grid
     {
         EqSettings s = _studio.Settings.Equalizer;
         _message.Text = EqPresets.SaveCustom(s, name) ?? $"Saved \"{name}\".";
-        _studio.Edited();
+        _studio.Edited(this);
         Load();
     }
 }

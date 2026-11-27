@@ -70,10 +70,33 @@ internal sealed class VisualizerSettings
         CustomColor3 = ColorMath.Normalize(CustomColor3, "#4FD1FF");
         Fps = Fps >= 60 ? 60 : Fps >= 30 ? 30 : 20;
         Custom ??= new List<VisualizerPreset>();
+        // A preset of the user's whose name is now taken by a built-in one (new built-ins keep arriving) is kept under a new name, never dropped.
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Custom = Custom.Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Normalized())
-            .Where(p => p.Name.Length <= VisualizerPresets.MaxNameLength && !VisualizerPresets.IsBuiltIn(p.Name) && seen.Add(p.Name)).ToList();
+        var kept = new List<VisualizerPreset>();
+        string selected = (Preset ?? "").Trim();
+        foreach (VisualizerPreset p in Custom.Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Normalized()))
+        {
+            if (p.Name.Length > VisualizerPresets.MaxNameLength) continue;
+            if (VisualizerPresets.IsBuiltIn(p.Name))
+            {
+                string was = p.Name;
+                p.Name = FreeName(p.Name, seen, Custom);
+                if (string.Equals(was, selected, StringComparison.OrdinalIgnoreCase)) Preset = p.Name; // it was the user's own look that was selected
+            }
+
+            if (seen.Add(p.Name)) kept.Add(p);
+        }
+
+        Custom = kept;
         Preset = string.IsNullOrWhiteSpace(Preset) ? VisualizerPresets.DefaultName : Preset.Trim();
+    }
+
+    private static string FreeName(string name, HashSet<string> seen, List<VisualizerPreset> all)
+    {
+        string stem = name.Length > VisualizerPresets.MaxNameLength - 9 ? name[..(VisualizerPresets.MaxNameLength - 9)] : name;
+        string candidate = stem + " (mine)";
+        for (int i = 2; i < 1000 && (seen.Contains(candidate) || VisualizerPresets.IsBuiltIn(candidate) || all.Any(o => o is not null && string.Equals(o.Name?.Trim(), candidate, StringComparison.OrdinalIgnoreCase))); i++) candidate = stem + " (mine " + i + ")";
+        return candidate;
     }
 
     public VisualizerSettings Clone() => JsonSerializer.Deserialize<VisualizerSettings>(JsonSerializer.Serialize(this)) ?? new VisualizerSettings();
@@ -254,12 +277,26 @@ internal sealed class AudioStudio
     }
 
     /// <summary>Applies the equalizer settings to the engine, raises <see cref="Changed"/> and saves shortly afterwards (slider drags are collapsed into one write).</summary>
-    public void Edited()
+    public void Edited(object? origin = null)
     {
         Settings.Normalize();
         Eq.Configure(Settings.Equalizer);
         Changed?.Invoke();
+        EqEdited?.Invoke(origin);
         SaveSoon();
+    }
+
+    /// <summary>
+    /// Raised (from the thread that made the change) after the equalizer settings changed. The argument is whoever made the change, so a view can ignore its
+    /// own edits and redraw only for the others (the Audio Studio window and the Dynamic Island show the same settings and stay in step through this).
+    /// </summary>
+    public event Action<object?>? EqEdited;
+
+    /// <summary>Changes the one equalizer through the one engine: used by every place that shows the sliders.</summary>
+    public void EditEqualizer(Action<EqSettings> change, object? origin = null)
+    {
+        change(Settings.Equalizer);
+        Edited(origin);
     }
 
     /// <summary>

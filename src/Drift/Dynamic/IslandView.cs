@@ -85,8 +85,16 @@ internal sealed class IslandView : Border
         System.Windows.Documents.TextElement.SetFontFamily(this, new FontFamily("Segoe UI Variable Display, Segoe UI"));
         Rebuild();
         // The Favourites icon follows Theme & Appearance live: it restyles as soon as the settings change, and stops listening when the Island goes away.
-        Loaded += (_, _) => Appearance.AppearanceService.Shared.Changed += OnAppearanceChanged;
-        Unloaded += (_, _) => Appearance.AppearanceService.Shared.Changed -= OnAppearanceChanged;
+        Loaded += (_, _) =>
+        {
+            Appearance.AppearanceService.Shared.Changed += OnAppearanceChanged;
+            FollowStudio();
+        };
+        Unloaded += (_, _) =>
+        {
+            Appearance.AppearanceService.Shared.Changed -= OnAppearanceChanged;
+            UnfollowStudio();
+        };
     }
 
     /// <summary>The Favourites icon look. Defaults to the shared Theme &amp; Appearance setting; tests give a view its own.</summary>
@@ -149,6 +157,58 @@ internal sealed class IslandView : Border
     /// <summary>The Edge visualizer ON/OFF switch in the expanded Island.</summary>
     public Button EdgeButton { get; private set; } = new();
 
+    /// <summary>Opens the equalizer inside the expanded Island; its label always shows whether the equalizer is ON or OFF.</summary>
+    public Button EqButton { get; private set; } = new();
+
+    /// <summary>Opens the visualizer presets inside the expanded Island.</summary>
+    public Button PresetsButton { get; private set; } = new();
+
+    private bool _eqOpen, _presetsOpen;
+    private string? _eqKey;
+    private IslandEqPanel? _eqPanel;
+    private IslandPresetPanel? _presetPanel;
+    private Audio.AudioStudio? _studioOverride;
+
+    /// <summary>The Audio Studio whose equalizer and visualizer presets the Island shows (the shared one unless a test supplies its own).</summary>
+    internal Audio.AudioStudio Studio
+    {
+        get => _studioOverride ?? Audio.AudioStudio.Shared;
+        set
+        {
+            bool following = _following;
+            UnfollowStudio();
+            _studioOverride = value;
+            _eqKey = null;
+            RefreshEq();
+            if (following) FollowStudio();
+        }
+    }
+
+    private bool _following;
+
+    /// <summary>Keeps the EQ ON/OFF label right when Audio Studio (or anything else) changes the equalizer. Called when the Island is shown.</summary>
+    internal void FollowStudio()
+    {
+        if (_following) return;
+        _following = true;
+        Studio.EqEdited += OnEqEdited;
+        RefreshEq();
+    }
+
+    internal void UnfollowStudio()
+    {
+        if (!_following) return;
+        _following = false;
+        Studio.EqEdited -= OnEqEdited;
+    }
+
+    private void OnEqEdited(object? origin) => Dispatcher.BeginInvoke(new Action(RefreshEq));
+
+    internal IslandEqPanel? EqPanel => _eqPanel;
+    internal IslandPresetPanel? PresetPanel => _presetPanel;
+    internal bool EqOpen => _eqOpen;
+    internal bool PresetsOpen => _presetsOpen;
+
     /// <summary>Is the edge visualizer on right now? (Read from the one saved setting the mode manager uses.)</summary>
     public Func<bool>? EdgeState { get; set; }
 
@@ -197,6 +257,10 @@ internal sealed class IslandView : Border
             d["volume"] = _volume;
             d["lyricsToggle"] = LyricsButton;
             d["edgeToggle"] = EdgeButton;
+            d["eqToggle"] = EqButton;
+            d["presetsToggle"] = PresetsButton;
+            if (_eqPanel is not null) d["eqPanel"] = _eqPanel;
+            if (_presetPanel is not null) d["presetPanel"] = _presetPanel;
             if (_lyrics is not null) d["lyrics"] = _lyrics;
             if (_settings.ShowSource) d["source"] = _source;
             if (_settings.ShowProgress) { d["seek"] = _bar; d["elapsed"] = _elapsed; d["remaining"] = _remaining; }
@@ -368,6 +432,14 @@ internal sealed class IslandView : Border
         EdgeButton.Click += (_, _) => ToggleEdge();
         _edgeKey = null; // a new button has not been drawn yet
         RefreshEdge();
+
+        EqButton = new Button { Template = Template(), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Focusable = false, Tag = "Equalizer" };
+        EqButton.Click += (_, _) => ToggleTool(ref _eqOpen);
+        _eqKey = null;
+        RefreshEq();
+        PresetsButton = new Button { Template = Template(), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Focusable = false, Tag = "Presets" };
+        PresetsButton.Click += (_, _) => ToggleTool(ref _presetsOpen);
+        RefreshPresetsButton();
 
         double artSize = !_expanded ? (preset.Layout == IslandPreset.Card ? 46 : preset.Layout == IslandPreset.Bar ? 36 : 32) : preset.Layout == IslandPreset.Card ? 108 : preset.Layout == IslandPreset.Bar ? 68 : 84;
         double artRadius = !_expanded && preset.Layout == IslandPreset.Pill ? artSize / 2 : Math.Max(8, artSize / 5);
@@ -585,6 +657,25 @@ internal sealed class IslandView : Border
         volumeRow.Children.Add(EdgeButton);
         root.Children.Add(volumeRow);
 
+        // Equalizer and visualizer presets: two buttons that wrap rather than overlap when the Island is narrow, and a panel under them while one is open.
+        var tools = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        tools.Children.Add(EqButton);
+        tools.Children.Add(PresetsButton);
+        root.Children.Add(tools);
+        _eqPanel = null;
+        _presetPanel = null;
+        if (_eqOpen && !_sample)
+        {
+            _eqPanel = new IslandEqPanel(Studio, _fg, _fgDim, () => Template(), () => Interacted?.Invoke());
+            root.Children.Add(_eqPanel);
+        }
+
+        if (_presetsOpen && !_sample)
+        {
+            _presetPanel = new IslandPresetPanel(Studio, _fg, _fgDim, () => Template(), () => Interacted?.Invoke());
+            root.Children.Add(_presetPanel);
+        }
+
         if (_settings.ShowLyrics)
         {
             _lyrics = new LyricsPanel(_fg, _fgDim, _settings.LyricsText, _settings.LyricsHeight) { Margin = new Thickness(0, 10, 0, 0), Script = _settings.ScriptMode };
@@ -652,6 +743,45 @@ internal sealed class IslandView : Border
         EdgeButton.Opacity = usable ? 1 : 0.45;
         EdgeButton.ToolTip = !usable ? "Edge visualizer on/off (works on the real Island, not in the preview)" : on ? "Edge visualizer is ON - click to turn it off" : "Edge visualizer is OFF - click to turn it on";
         System.Windows.Automation.AutomationProperties.SetName(EdgeButton, on ? "Edge visualizer, on" : "Edge visualizer, off");
+    }
+
+    /// <summary>Opens or closes the equalizer / presets panel. Nothing is lost by closing: the settings live in Audio Studio's one saved file.</summary>
+    private void ToggleTool(ref bool flag)
+    {
+        Interacted?.Invoke();
+        if (_sample) return;
+        flag = !flag;
+        Rebuild();
+    }
+
+    /// <summary>Redraws the Equalizer button from the saved setting: filled dot and "EQ ON" when it is in effect, hollow dot and "EQ OFF" when not. Cheap, so it can be called often.</summary>
+    public void RefreshEq()
+    {
+        bool usable = !_sample;
+        bool on = usable && Studio.Settings.Equalizer.Enabled;
+        string key = (on ? "1" : "0") + (usable ? "1" : "0") + (_eqOpen ? "1" : "0");
+        if (key == _eqKey) return;
+        _eqKey = key;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = on ? "\u25CF" : "\u25CB", FontSize = 10, Foreground = on ? _fg : _fgDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        row.Children.Add(new TextBlock { Text = on ? "EQ ON" : "EQ OFF", FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = on ? _fg : _fgDim });
+        EqButton.Content = row;
+        EqButton.Background = _eqOpen ? new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80)) : Brushes.Transparent;
+        EqButton.IsEnabled = usable;
+        EqButton.Opacity = usable ? 1 : 0.45;
+        EqButton.ToolTip = !usable ? "Equalizer (works on the real Island, not in the preview)" : (on ? "Equalizer is ON" : "Equalizer is OFF") + (_eqOpen ? " - click to hide the sliders" : " - click to show the sliders");
+        System.Windows.Automation.AutomationProperties.SetName(EqButton, on ? "Equalizer, on" : "Equalizer, off");
+    }
+
+    private void RefreshPresetsButton()
+    {
+        bool usable = !_sample;
+        PresetsButton.Content = new TextBlock { Text = "Presets", FontSize = 11, FontWeight = _presetsOpen ? FontWeights.SemiBold : FontWeights.Normal, Foreground = _presetsOpen ? _fg : _fgDim };
+        PresetsButton.Background = _presetsOpen ? new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80)) : Brushes.Transparent;
+        PresetsButton.IsEnabled = usable;
+        PresetsButton.Opacity = usable ? 1 : 0.45;
+        PresetsButton.ToolTip = !usable ? "Visualizer presets (work on the real Island, not in the preview)" : _presetsOpen ? "Hide the visualizer presets" : "Choose a look for the visualizers: edge, floating and Island";
+        System.Windows.Automation.AutomationProperties.SetName(PresetsButton, "Visualizer presets");
     }
 
     private void ToggleFavourite()
@@ -793,6 +923,7 @@ internal sealed class IslandView : Border
         UpdateLyrics(s, utcNow);
         UpdateFavourite(s);
         RefreshEdge();
+        RefreshEq();
         ApplyAd(_ad);
         Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));

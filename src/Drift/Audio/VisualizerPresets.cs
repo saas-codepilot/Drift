@@ -105,7 +105,7 @@ internal static class VisualizerPresets
     public const int MaxNameLength = 32;
     public const string DefaultName = "Drift Classic";
 
-    public static readonly IReadOnlyList<VisualizerPreset> BuiltIn = new[]
+    private static readonly VisualizerPreset[] Original =
     {
         new VisualizerPreset(DefaultName, "bars", 1.0, 0.60, 30, 16000, 1.0, 0.6, "drift", "#4F7CFF", true),
         new VisualizerPreset("Neon Spectrum", "bars", 1.3, 0.45, 40, 14000, 1.2, 0.8, "spectrum", "#4F7CFF", false),
@@ -118,6 +118,9 @@ internal static class VisualizerPresets
         new VisualizerPreset("Edge Glow", "edge", 1.2, 0.65, 30, 12000, 1.0, 0.8, "drift", "#4F7CFF", true),
         new VisualizerPreset("Minimal Mono", "bars", 0.8, 0.85, 60, 10000, 0.6, 0.2, "single", "#E8ECF4", false),
     };
+
+    /// <summary>The first ten looks followed by the added ones (see <see cref="VisualizerPresetCatalog"/>). The order is the order of the list.</summary>
+    public static readonly IReadOnlyList<VisualizerPreset> BuiltIn = Original.Concat(VisualizerPresetCatalog.Added).ToArray();
 
     public static bool IsBuiltIn(string? name) => BuiltIn.Any(p => string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
 
