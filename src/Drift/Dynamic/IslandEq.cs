@@ -309,11 +309,15 @@ internal sealed class IslandEqPanel : Border
         Dispatcher.BeginInvoke(new Action(Refresh));
     }
 
+    /// <summary>Raised after the user changed something here (the Island uses it to redraw its EQ ON/OFF button at once).</summary>
+    public event Action? Edited;
+
     private void Edit(Action<EqSettings> change)
     {
         _interacted?.Invoke();
         _studio.EditEqualizer(change, this);
         Refresh();
+        Edited?.Invoke();
     }
 
     private void Toggle() => Edit(s => s.Enabled = !s.Enabled);

@@ -80,7 +80,7 @@ internal static class VisualizerPresetCatalog
     {
         ["Drift Classic"] = (PresetCategories.Classic, "Balanced bars in the song's own colours"),
         ["Edge Glow"] = (PresetCategories.Classic, "A soft glow along the edges"),
-        ["Album Art Glow"] = (PresetCategories.Cinematic, "Edge glow tinted by the album artwork"),
+        ["Album Art Glow"] = (PresetCategories.Classic, "Edge glow tinted by the album artwork"),
         ["Neon Spectrum"] = (PresetCategories.Neon, "Bright rainbow bars, quick to react"),
         ["Crystal Highs"] = (PresetCategories.Neon, "Icy waveform for treble"),
         ["Deep Bass"] = (PresetCategories.Bass, "A red ring that pumps with the lows"),

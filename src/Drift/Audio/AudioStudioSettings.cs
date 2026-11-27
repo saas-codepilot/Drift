@@ -70,20 +70,21 @@ internal sealed class VisualizerSettings
         CustomColor3 = ColorMath.Normalize(CustomColor3, "#4FD1FF");
         Fps = Fps >= 60 ? 60 : Fps >= 30 ? 30 : 20;
         Custom ??= new List<VisualizerPreset>();
-        // A preset of the user's whose name is now taken by a built-in one (new built-ins keep arriving) is kept under a new name, never dropped.
+        // A preset of the user's whose name is now taken by one of the added built-in presets is kept under a new name, never dropped.
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var kept = new List<VisualizerPreset>();
         string selected = (Preset ?? "").Trim();
         foreach (VisualizerPreset p in Custom.Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Normalized()))
         {
             if (p.Name.Length > VisualizerPresets.MaxNameLength) continue;
-            if (VisualizerPresets.IsBuiltIn(p.Name))
+            if (VisualizerPresetCatalog.Added.Any(a => string.Equals(a.Name, p.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 string was = p.Name;
                 p.Name = FreeName(p.Name, seen, Custom);
                 if (string.Equals(was, selected, StringComparison.OrdinalIgnoreCase)) Preset = p.Name; // it was the user's own look that was selected
             }
 
+            if (VisualizerPresets.IsBuiltIn(p.Name)) continue; // a saved preset that borrows one of the original ten names is invalid, as before
             if (seen.Add(p.Name)) kept.Add(p);
         }
 

@@ -667,6 +667,7 @@ internal sealed class IslandView : Border
         if (_eqOpen && !_sample)
         {
             _eqPanel = new IslandEqPanel(Studio, _fg, _fgDim, () => Template(), () => Interacted?.Invoke());
+            _eqPanel.Edited += RefreshEq; // the EQ ON/OFF label under the panel changes in the same moment
             root.Children.Add(_eqPanel);
         }
 
@@ -924,6 +925,7 @@ internal sealed class IslandView : Border
         UpdateFavourite(s);
         RefreshEdge();
         RefreshEq();
+        RefreshPresetsButton();
         ApplyAd(_ad);
         Apply(BackButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));
         Apply(ForwardButton, c.Skip, IslandControls.WhyOff(s, "Back / forward 10 seconds"));

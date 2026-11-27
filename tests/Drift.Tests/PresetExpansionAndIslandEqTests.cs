@@ -13,7 +13,12 @@ namespace Drift.Tests;
 
 public class PresetExpansionAndIslandEqTests
 {
-    private static string NewPath() => Path.Combine(AudioFixtures.Temp(), "audio-studio.json");
+    private static string NewPath()
+    {
+        string dir = AudioFixtures.Temp();
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "audio-studio.json");
+    }
 
     private static AudioStudio NewStudio(string? path = null) =>
         new(new AudioStudioStore(path ?? NewPath()), new AudioAnalysisService(() => throw new InvalidOperationException("no audio in this test")));
@@ -198,7 +203,8 @@ public class PresetExpansionAndIslandEqTests
             var view = new AudioStudioView(studio, modes);
             Assert.Equal(VisualizerPresets.BuiltIn.Count, view.PresetPicker.Cards.Count);
             Click(view.PresetPicker.Cards.First(c => (string)c.Tag == "Warp Tunnel"));
-            Assert.Equal("Warp Tunnel", view.VizPresetBox.SelectedItem is string s ? s : "");
+            view.ReloadForTest(); // the open window would do this when the change event reaches its dispatcher
+            Assert.Equal("Warp Tunnel", view.VizPresetBox.SelectedItem as string);
         });
     }
 
