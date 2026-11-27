@@ -245,7 +245,7 @@ internal static class WindowsAudioSessions
         SessionCollection sessions = manager.Sessions;
         for (int i = 0; i < sessions.Count; i++)
         {
-            AudioSessionControl s = sessions[i];
+            using AudioSessionControl s = sessions[i]; // each control holds COM objects: give them back after reading
             try
             {
                 if (s.IsSystemSoundsSession) continue;

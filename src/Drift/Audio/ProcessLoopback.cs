@@ -52,6 +52,8 @@ internal interface IAudioCaptureClient
 internal sealed class ActivationHandler : IActivateAudioInterfaceCompletionHandler, IAgileObject
 {
     private readonly ManualResetEventSlim _done = new(false);
+    private readonly object _gate = new();
+    private bool _abandoned;
 
     public IAudioClient? Client { get; private set; }
     public int Result { get; private set; }
@@ -59,13 +61,37 @@ internal sealed class ActivationHandler : IActivateAudioInterfaceCompletionHandl
 
     public bool Wait(TimeSpan timeout) => _done.Wait(timeout);
 
+    /// <summary>
+    /// The caller gave up waiting. If Windows answers later, the client it hands over would never be used or released (it would keep an audio session
+    /// open for as long as Drift runs), so it is released here instead.
+    /// </summary>
+    public void Abandon()
+    {
+        lock (_gate)
+        {
+            _abandoned = true;
+            ReleaseLate();
+        }
+    }
+
+    private void ReleaseLate()
+    {
+        if (Client is null) return;
+        try { Marshal.FinalReleaseComObject(Client); } catch (ArgumentException) { }
+        Client = null;
+    }
+
     public void ActivateCompleted(IActivateAudioInterfaceAsyncOperation activateOperation)
     {
         try
         {
             activateOperation.GetActivateResult(out int hr, out object iface);
-            Result = hr;
-            if (hr >= 0) Client = (IAudioClient)iface;
+            lock (_gate)
+            {
+                Result = hr;
+                if (hr >= 0) Client = (IAudioClient)iface;
+                if (_abandoned) ReleaseLate();
+            }
         }
         catch (Exception ex)
         {
@@ -113,7 +139,11 @@ internal static class ProcessLoopbackNative
             var handler = new ActivationHandler();
             ActivateAudioInterfaceAsync(DeviceInterfacePath, IidAudioClient, prop, handler, out IActivateAudioInterfaceAsyncOperation op);
             GC.KeepAlive(op);
-            if (!handler.Wait(timeout)) throw new TimeoutException("Windows did not answer the request to listen to the application.");
+            if (!handler.Wait(timeout))
+            {
+                handler.Abandon();
+                throw new TimeoutException("Windows did not answer the request to listen to the application.");
+            }
             if (handler.Error is not null) throw handler.Error;
             if (handler.Result < 0 || handler.Client is null) Marshal.ThrowExceptionForHR(handler.Result < 0 ? handler.Result : unchecked((int)0x80004005));
             return handler.Client!;
@@ -140,6 +170,7 @@ internal sealed class ProcessLoopbackCapture : ILoopbackCapture
     private AutoResetEvent? _event;
     private volatile bool _stop;
     private float[] _buffer = new float[16384];
+    private short[] _pcm = new short[16384];
 
     public ProcessLoopbackCapture(int processId) => _pid = processId;
 
@@ -161,33 +192,42 @@ internal sealed class ProcessLoopbackCapture : ILoopbackCapture
         }
 
         IAudioClient client = ProcessLoopbackNative.Activate(_pid, TimeSpan.FromSeconds(5));
-        IntPtr format = Marshal.AllocHGlobal(18);
+        _client = client; // from here on Dispose gives it back, whatever fails below
         try
         {
-            // 16-bit PCM, 48 kHz, stereo: Windows converts the application's sound to this (process loopback cannot be asked for its own format)
-            Marshal.WriteInt16(format, 0, 1);
-            Marshal.WriteInt16(format, 2, Chan);
-            Marshal.WriteInt32(format, 4, Rate);
-            Marshal.WriteInt32(format, 8, Rate * Chan * 2);
-            Marshal.WriteInt16(format, 12, Chan * 2);
-            Marshal.WriteInt16(format, 14, 16);
-            Marshal.WriteInt16(format, 16, 0);
-            const uint flags = 0x00020000u | 0x00040000u | 0x08000000u | 0x80000000u; // loopback | event callback | default-quality conversion | automatic PCM conversion
-            Check(client.Initialize(0, flags, 0, 0, format, IntPtr.Zero), "initialise the application capture");
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(format);
-        }
+            IntPtr format = Marshal.AllocHGlobal(18);
+            try
+            {
+                // 16-bit PCM, 48 kHz, stereo: Windows converts the application's sound to this (process loopback cannot be asked for its own format)
+                Marshal.WriteInt16(format, 0, 1);
+                Marshal.WriteInt16(format, 2, Chan);
+                Marshal.WriteInt32(format, 4, Rate);
+                Marshal.WriteInt32(format, 8, Rate * Chan * 2);
+                Marshal.WriteInt16(format, 12, Chan * 2);
+                Marshal.WriteInt16(format, 14, 16);
+                Marshal.WriteInt16(format, 16, 0);
+                const uint flags = 0x00020000u | 0x00040000u | 0x08000000u | 0x80000000u; // loopback | event callback | default-quality conversion | automatic PCM conversion
+                Check(client.Initialize(0, flags, 0, 0, format, IntPtr.Zero), "initialise the application capture");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(format);
+            }
 
-        _event = new AutoResetEvent(false);
-        Check(client.SetEventHandle(_event.SafeWaitHandle.DangerousGetHandle()), "set the capture event");
-        Check(client.GetService(ProcessLoopbackNative.IidAudioCaptureClient, out object reader), "get the capture reader");
-        _client = client;
-        _reader = (IAudioCaptureClient)reader;
-        Check(client.Start(), "start the application capture");
-        _thread = new Thread(Loop) { IsBackground = true, Name = "Drift process loopback" };
-        _thread.Start();
+            _event = new AutoResetEvent(false);
+            Check(client.SetEventHandle(_event.SafeWaitHandle.DangerousGetHandle()), "set the capture event");
+            Check(client.GetService(ProcessLoopbackNative.IidAudioCaptureClient, out object reader), "get the capture reader");
+            _reader = (IAudioCaptureClient)reader;
+            Check(client.Start(), "start the application capture");
+            _thread = new Thread(Loop) { IsBackground = true, Name = "Drift process loopback" };
+            _thread.Start();
+        }
+        catch
+        {
+            // A failed start (the application's audio format was refused, it closed meanwhile) must not leave an audio client open.
+            Dispose();
+            throw;
+        }
     }
 
     private static void Check(int hr, string what)
@@ -226,9 +266,9 @@ internal sealed class ProcessLoopbackCapture : ILoopbackCapture
                     }
                     else
                     {
-                        var pcm = new short[count];
-                        Marshal.Copy(data, pcm, 0, count);
-                        for (int i = 0; i < count; i++) _buffer[i] = pcm[i] / 32768f;
+                        if (_pcm.Length < count) _pcm = new short[count];
+                        Marshal.Copy(data, _pcm, 0, count);
+                        for (int i = 0; i < count; i++) _buffer[i] = _pcm[i] / 32768f;
                     }
 
                     reader.ReleaseBuffer(frames);
@@ -261,22 +301,46 @@ internal sealed class ProcessLoopbackCapture : ILoopbackCapture
         }
     }
 
-    public void Stop()
+    public void Stop() => StopAndJoin();
+
+    /// <summary>Ends the capture thread. Returns false if it is still running after a second (it is blocked inside Windows).</summary>
+    private bool StopAndJoin()
     {
         _stop = true;
         try { _event?.Set(); } catch (ObjectDisposedException) { }
-        if (_thread is not null && _thread != Thread.CurrentThread) _thread.Join(1000);
-        _thread = null;
+        Thread? t = _thread;
+        bool ended = t is null || t == Thread.CurrentThread || t.Join(1000);
+        if (ended) _thread = null;
         try { _client?.Stop(); } catch (Exception ex) when (ex is COMException or InvalidComObjectException) { }
+        return ended;
     }
 
     public void Dispose()
     {
-        Stop();
+        bool ended = StopAndJoin();
+        if (ended)
+        {
+            Release();
+            return;
+        }
+
+        // The thread is still inside a Windows call: releasing the objects under it could crash Drift. Wait for it off to the side and release then.
+        Thread? t = _thread;
+        _ = Task.Run(() =>
+        {
+            try { t?.Join(TimeSpan.FromSeconds(30)); } catch (ThreadStateException) { }
+            Release();
+        });
+    }
+
+    private void Release()
+    {
         // Releasing the COM objects gives the audio session back to Windows: nothing keeps listening to the application after this.
-        if (_reader is not null) { try { Marshal.FinalReleaseComObject(_reader); } catch (ArgumentException) { } _reader = null; }
-        if (_client is not null) { try { Marshal.FinalReleaseComObject(_client); } catch (ArgumentException) { } _client = null; }
-        _event?.Dispose();
-        _event = null;
+        IAudioCaptureClient? reader = Interlocked.Exchange(ref _reader, null);
+        IAudioClient? client = Interlocked.Exchange(ref _client, null);
+        AutoResetEvent? signal = Interlocked.Exchange(ref _event, null);
+        if (reader is not null) { try { Marshal.FinalReleaseComObject(reader); } catch (ArgumentException) { } }
+        if (client is not null) { try { Marshal.FinalReleaseComObject(client); } catch (ArgumentException) { } }
+        signal?.Dispose();
     }
 }

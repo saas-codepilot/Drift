@@ -388,6 +388,7 @@ internal static class ReportRedactor
         userName ??= Environment.UserName;
         machineName ??= Environment.MachineName;
         string s = text;
+        s = RemoveTitles(s);
         s = System.Text.RegularExpressions.Regex.Replace(s, @"[A-Za-z]:\\[^\r\n""'<>|*?]*?([A-Za-z0-9_.\- ]+\.cs)(?=[:\s)]|$)", "$1"); // build-machine source paths: keep the file name
         if (settingsFolder.Length > 0) s = s.Replace(settingsFolder, "%AppData%\\Drift", StringComparison.OrdinalIgnoreCase);
         s = System.Text.RegularExpressions.Regex.Replace(s, @"https?://[^\s""'<>]+", m => StripUrl(m.Value));
@@ -396,6 +397,15 @@ internal static class ReportRedactor
         s = System.Text.RegularExpressions.Regex.Replace(s, @"[A-Za-z]:\\[^\r\n""'<>|*?]*?\.[A-Za-z0-9]{2,5}(?![A-Za-z0-9\\])|[A-Za-z]:\\[^\r\n""'<>|*?]*", m => KeepPath(m.Value)); // up to the file extension when there is one (paths hold spaces), else to the end of the line
         if (machineName.Length >= 3) s = s.Replace(machineName, "<computer>", StringComparison.OrdinalIgnoreCase);
         if (userName.Length >= 3) s = s.Replace(userName, "<user>", StringComparison.OrdinalIgnoreCase);
+        return s;
+    }
+
+    /// <summary>Drift's log names the user's own videos, downloads and favourites in a few messages; those names are the user's content and never go into a report.</summary>
+    private static string RemoveTitles(string s)
+    {
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(Playlist has \d+ video\(s\)): .*", "$1: <titles removed>");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(Download(?:ed| of) )'[^\r\n]*?'(?= \(|\s+failed|$)", "$1'<title>'");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(online tags for ).*?(?=: |$)", "$1<name>");
         return s;
     }
 

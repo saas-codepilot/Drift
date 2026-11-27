@@ -221,15 +221,16 @@ internal sealed class AudioAnalysisService
             bool live = false; // samples that arrive while Start is still running are ignored
             cap.Samples += (buffer, count) =>
             {
-                if (!Volatile.Read(ref live)) return;
+                // Only the capture that is current may publish: a capture that is being closed (source switched, stopped) can still deliver a last packet.
+                if (!Volatile.Read(ref live) || !ReferenceEquals(Volatile.Read(ref _capture), started)) return;
                 int rate = started.SampleRate;
                 if (analyzer is null || analyzer.SampleRate != Math.Max(8000, rate)) _analyzer = analyzer = new SpectrumAnalyzer(rate);
                 analyzer.Write(buffer, count, started.Channels);
             };
             cap.Stopped += _ => OnStopped(started);
             cap.Start();
+            Volatile.Write(ref _capture, cap);
             Volatile.Write(ref live, true);
-            _capture = cap;
             Running = true;
             Problem = "";
         }
@@ -284,6 +285,8 @@ internal sealed class AudioAnalysisService
         Running = false;
         if (cap is null) return;
         try { cap.Dispose(); } catch (Exception ex) { AppLog.Error("Stopping the visualizer's listener failed", ex); }
+        // A packet that was already in flight when the capture closed may have published its analyser: drop it, so a stopped or replaced source never leaves a picture behind.
+        _analyzer = null;
     }
 
     private sealed class Lease : IDisposable
