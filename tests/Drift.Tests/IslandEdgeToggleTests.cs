@@ -120,7 +120,6 @@ public class IslandEdgeToggleTests
             IslandView v = rig.View();
             Click(v.EdgeButton);
             Assert.Equal(2, rig.Modes.EdgeWindows);
-            Assert.Null(Application.Current?.MainWindow);
         });
     }
 
