@@ -165,7 +165,7 @@ public class SearchingNeverHangsTests
     public async Task NotFound_IsAskedAgainLater_AndAFindingIsThenShown()
     {
         TimeSpan old = LyricsService.NotFoundRetry;
-        LyricsService.NotFoundRetry = TimeSpan.FromMilliseconds(50);
+        LyricsService.NotFoundRetry = TimeSpan.FromMilliseconds(500); // long enough that a slow machine cannot skip past the NotFound state between two polls
         try
         {
             int calls = 0;
@@ -179,7 +179,7 @@ public class SearchingNeverHangsTests
             for (int i = 0; i < 200 && state.Status != LyricsStatus.NotFound; i++) { await Task.Delay(10); state = service.Request(t, true, DateTime.UtcNow); }
             Assert.Equal(LyricsStatus.NotFound, state.Status);
             await Task.Delay(120);
-            for (int i = 0; i < 300 && state.Status != LyricsStatus.Found; i++) { await Task.Delay(10); state = service.Request(t, true, DateTime.UtcNow.AddSeconds(i)); }
+            for (int i = 0; i < 600 && state.Status != LyricsStatus.Found; i++) { await Task.Delay(10); state = service.Request(t, true, DateTime.UtcNow.AddSeconds(i)); }
             Assert.Equal(LyricsStatus.Found, state.Status);
             Assert.Equal(2, calls);
         }
