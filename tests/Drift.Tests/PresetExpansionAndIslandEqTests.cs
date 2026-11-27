@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Drift.Audio;
 using Drift.Dynamic;
+using Drift.Widgets;
 using Xunit;
 
 namespace Drift.Tests;
