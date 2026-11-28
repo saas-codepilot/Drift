@@ -96,6 +96,14 @@ internal sealed class AdBridgeServer : IDisposable
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
 
+    /// <summary>At most this many connections are answered at once; more are closed at once (only the browser extension talks to it, one request at a time).</summary>
+    internal const int MaxConnections = 8;
+
+    /// <summary>A connection that has not sent a whole request by then is closed, so idle connections cannot pile up.</summary>
+    internal static TimeSpan RequestDeadline { get; set; } = TimeSpan.FromSeconds(3);
+
+    private readonly SemaphoreSlim _slots = new(MaxConnections, MaxConnections);
+
     public AdBridgeServer(AdMonitor monitor, int port = DefaultPort, Func<DateTime>? now = null)
     {
         _monitor = monitor;
@@ -156,7 +164,17 @@ internal sealed class AdBridgeServer : IDisposable
                 return;
             }
 
-            _ = Task.Run(() => Handle(client, ct), ct);
+            if (!_slots.Wait(0))
+            {
+                client.Dispose(); // too many at once: this one is not answered
+                continue;
+            }
+
+            _ = Task.Run(async () =>
+            {
+                try { await Handle(client, ct).ConfigureAwait(false); }
+                finally { _slots.Release(); }
+            }, CancellationToken.None);
         }
     }
 
@@ -166,9 +184,11 @@ internal sealed class AdBridgeServer : IDisposable
         {
             try
             {
-                client.ReceiveTimeout = client.SendTimeout = 3000;
+                client.ReceiveTimeout = client.SendTimeout = 3000; // these only cover blocking calls; the reads below are asynchronous, so they get a deadline
                 using NetworkStream stream = client.GetStream();
-                (string head, byte[] body)? request = await ReadRequest(stream, ct).ConfigureAwait(false);
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(RequestDeadline);
+                (string head, byte[] body)? request = await ReadRequest(stream, deadline.Token).ConfigureAwait(false);
                 byte[] response = request is null ? Respond(400, "Bad Request", "", null) : Route(request.Value.head, request.Value.body);
                 await stream.WriteAsync(response, ct).ConfigureAwait(false);
             }

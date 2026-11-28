@@ -16,6 +16,9 @@ internal static class LrcParser
     private static readonly Regex Stamp = new(@"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]", RegexOptions.Compiled);
     private static readonly Regex Offset = new(@"^\[offset:\s*([+-]?\d+)\s*\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // Enhanced ("A2") LRC times each word as <mm:ss.xx>; only whole lines are shown, so those marks are removed from the text.
+    private static readonly Regex WordStamp = new(@"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>", RegexOptions.Compiled);
+
     public static IReadOnlyList<LyricLine> Parse(string? lrc)
     {
         var lines = new List<LyricLine>();
@@ -33,7 +36,8 @@ internal static class LrcParser
                 continue; // tags such as [ar:...] and [ti:...] carry no lyric
             }
 
-            string text = Stamp.Replace(line, "").Trim();
+            string text = WordStamp.Replace(Stamp.Replace(line, ""), "").Trim();
+            text = Regex.Replace(text, @"\s{2,}", " ");
             foreach (Match m in stamps)
             {
                 int minutes = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -605,6 +609,52 @@ internal sealed class LrclibProvider : ILyricsProvider
 }
 
 /// <summary>
+/// The last few items by key, oldest forgotten first. Setting a key again makes it the newest; it is never listed twice, so an item that was just
+/// used again is not thrown out early because an older copy of its key reached the front.
+/// </summary>
+internal sealed class RecentCache<T> where T : class
+{
+    private readonly int _capacity;
+    private readonly Dictionary<string, LinkedListNode<(string Key, T Value)>> _items = new();
+    private readonly LinkedList<(string Key, T Value)> _order = new();
+
+    public RecentCache(int capacity) => _capacity = Math.Max(1, capacity);
+
+    public int Count => _items.Count;
+
+    public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+    {
+        if (_items.TryGetValue(key, out var node))
+        {
+            value = node.Value.Value;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    public void Set(string key, T value)
+    {
+        if (_items.Remove(key, out var old)) _order.Remove(old);
+        _items[key] = _order.AddLast((key, value));
+        while (_items.Count > _capacity)
+        {
+            LinkedListNode<(string Key, T Value)> oldest = _order.First!;
+            _order.RemoveFirst();
+            _items.Remove(oldest.Value.Key);
+        }
+    }
+
+    public bool Remove(string key)
+    {
+        if (!_items.Remove(key, out var node)) return false;
+        _order.Remove(node);
+        return true;
+    }
+}
+
+/// <summary>
 /// Finds lyrics for the track being played and keeps the answer per track. It looks up only when asked (the expanded Island shows them),
 /// never twice for the same track (an answer is kept in memory, and sources whose terms allow it are also kept on disk), throws away an answer that arrives
 /// after the track has changed, and lets the user correct the song/artist, retry, or pick one of the possible matches.
@@ -616,8 +666,7 @@ internal sealed class LyricsService
     private readonly LyricsDiskCache? _disk;
     private readonly LocalLyricsStore? _local;
     private readonly object _lock = new();
-    private readonly Dictionary<string, LyricsState> _cache = new();
-    private readonly Queue<string> _order = new();
+    private readonly RecentCache<LyricsState> _cache = new(CacheSize);
     private LyricsState _state = LyricsState.None;
     private string _key = "";
     private MediaSessionInfo? _track;
@@ -844,12 +893,7 @@ internal sealed class LyricsService
         });
     }
 
-    private void Remember(string key, LyricsState state)
-    {
-        _cache[key] = state;
-        _order.Enqueue(key);
-        while (_order.Count > CacheSize) _cache.Remove(_order.Dequeue());
-    }
+    private void Remember(string key, LyricsState state) => _cache.Set(key, state);
 
     /// <summary>Forgets everything in memory (used when the user turns lyrics off).</summary>
     public void Reset()

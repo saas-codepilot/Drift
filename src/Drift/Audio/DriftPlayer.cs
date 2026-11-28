@@ -92,7 +92,7 @@ internal sealed class DriftPlayer : IDisposable
     private readonly EqEngine _eq;
     private readonly object _lock = new();
     private readonly object _readGate = new();
-    private WasapiOut? _out;
+    private IWavePlayer? _out;
     private MediaFoundationReader? _reader;
     private VolumeSampleProvider? _volume;
     private float _volumeValue = 0.8f;
@@ -103,10 +103,13 @@ internal sealed class DriftPlayer : IDisposable
     // after it was disposed), so an event carrying an old number belongs to an output that is gone and must not mark the new playback stopped.
     private int _output;
 
-    public DriftPlayer(EqEngine eq, PlayerTap? tap = null)
+    private readonly Func<IWavePlayer> _newOutput;
+
+    public DriftPlayer(EqEngine eq, PlayerTap? tap = null, Func<IWavePlayer>? newOutput = null)
     {
         _eq = eq;
         _tap = tap ?? PlayerTap.Shared;
+        _newOutput = newOutput ?? (() => new WasapiOut(AudioClientShareMode.Shared, 100));
     }
 
     public event Action<string>? Error;
@@ -146,9 +149,11 @@ internal sealed class DriftPlayer : IDisposable
 
     private void Start(Func<int, ISampleProvider> build, string title)
     {
+        Release(Detach()); // the old output is closed outside the lock (see Detach)
+        Detached failed = default;
+        string? error = null;
         lock (_lock)
         {
-            StopInternal(raise: false);
             int output = ++_output;
             try
             {
@@ -157,7 +162,7 @@ internal sealed class DriftPlayer : IDisposable
                 int rate = device.AudioClient.MixFormat.SampleRate;
                 ISampleProvider chain = new EqSampleProvider(new LockedSampleProvider(build(rate), _readGate), _eq);
                 _volume = new VolumeSampleProvider(chain) { Volume = _volumeValue };
-                _out = new WasapiOut(AudioClientShareMode.Shared, 100);
+                _out = _newOutput();
                 _out.Init(new SampleToWaveProvider(new TapSampleProvider(_volume, _tap))); // the tap only copies what is played, for the visualizer when it is set to the Drift Player
                 _out.PlaybackStopped += (_, e) => OnOutputStopped(output, e.Exception);
                 _out.Play();
@@ -168,9 +173,15 @@ internal sealed class DriftPlayer : IDisposable
             catch (Exception ex)
             {
                 AppLog.Error("Drift's player could not start", ex);
-                StopInternal(raise: false);
-                Error?.Invoke("Could not play this: " + ex.Message);
+                failed = DetachLocked();
+                error = "Could not play this: " + ex.Message;
             }
+        }
+
+        if (error is not null)
+        {
+            Release(failed);
+            Error?.Invoke(error);
         }
     }
 
@@ -189,16 +200,22 @@ internal sealed class DriftPlayer : IDisposable
     }
 
     /// <summary>For tests: starts a new output as Start does, without opening a sound device, and returns its number.</summary>
-    internal int BeginOutputForTests(string title)
+    internal int BeginOutputForTests(string title, IWavePlayer? output = null)
     {
+        Release(Detach());
         lock (_lock)
         {
-            StopInternal(raise: false);
-            int output = ++_output;
+            int number = ++_output;
+            if (output is not null)
+            {
+                _out = output;
+                output.PlaybackStopped += (_, e) => OnOutputStopped(number, e.Exception);
+            }
+
             Title = title;
             IsPlaying = true;
             IsPaused = false;
-            return output;
+            return number;
         }
     }
 
@@ -231,23 +248,39 @@ internal sealed class DriftPlayer : IDisposable
 
     public void Stop()
     {
-        lock (_lock) StopInternal(raise: true);
+        Detached d = Detach();
+        Release(d);
+        if (d.WasPlaying) Stopped?.Invoke();
     }
 
-    private void StopInternal(bool raise)
+    private readonly record struct Detached(IWavePlayer? Output, MediaFoundationReader? Reader, bool WasPlaying);
+
+    /// <summary>
+    /// Takes the output and the file away from the player. Closing them happens afterwards, outside the lock: closing an output waits for its playback
+    /// thread, and that thread can report PlaybackStopped (which takes the lock) before it ends. Closing it while holding the lock froze the player
+    /// whenever it was stopped from a thread without a UI dispatcher.
+    /// </summary>
+    private Detached Detach()
     {
-        WasapiOut? o = _out;
-        MediaFoundationReader? r = _reader;
+        lock (_lock) return DetachLocked();
+    }
+
+    private Detached DetachLocked()
+    {
+        var d = new Detached(_out, _reader, IsPlaying);
         _output++; // whatever the closed output reports from now on is stale
         _out = null;
         _reader = null;
         _volume = null;
-        bool was = IsPlaying;
         IsPlaying = false;
         IsPaused = false;
-        try { o?.Dispose(); } catch (Exception ex) { AppLog.Error("Closing the player failed", ex); }
-        try { r?.Dispose(); } catch (Exception ex) { AppLog.Error("Closing the file failed", ex); }
-        if (raise && was) Stopped?.Invoke();
+        return d;
+    }
+
+    private static void Release(Detached d)
+    {
+        try { d.Output?.Dispose(); } catch (Exception ex) { AppLog.Error("Closing the player failed", ex); }
+        try { d.Reader?.Dispose(); } catch (Exception ex) { AppLog.Error("Closing the file failed", ex); }
     }
 
     public void Dispose() => Stop();

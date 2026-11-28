@@ -46,12 +46,34 @@ internal static class MonitorHelper
 
         if (list.Count == 0)
         {
-            // Fallback: primary monitor only.
-            list.Add(new Widgets.MonitorInfo(new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight), "", true, 0));
+            // Fallback: primary monitor only, in physical pixels like every other bound here.
+            list.Add(new Widgets.MonitorInfo(PrimaryFallback(), "", true, 0));
         }
 
         return list;
     }
+
+    /// <summary>
+    /// The main monitor in physical pixels, when the monitors cannot be listed. SystemParameters.PrimaryScreenWidth is in scaled (device-independent)
+    /// units, so at 150 % it gave a window two thirds the size of the screen. Drift is per-monitor DPI aware, so GetSystemMetrics answers in pixels.
+    /// </summary>
+    internal static Rect PrimaryFallback()
+    {
+        try
+        {
+            int w = GetSystemMetrics(0), h = GetSystemMetrics(1); // SM_CXSCREEN, SM_CYSCREEN
+            if (w > 0 && h > 0) return new Rect(0, 0, w, h);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            AppLog.Error("Could not read the screen size", ex);
+        }
+
+        return new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     /// <summary>The current refresh rate of a display in Hz, or 0 when Windows does not say.</summary>
     private static int RefreshRateOf(string device)
