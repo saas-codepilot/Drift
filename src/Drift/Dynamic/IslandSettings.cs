@@ -305,16 +305,24 @@ internal static class IslandStore
 
     public static IslandSettings Load()
     {
+        StoredFileRead read = StoredFile.Read(FilePath);
+        if (read.State == StoredFileState.Missing)
+        {
+            var fresh = new IslandSettings();
+            fresh.Normalize();
+            return fresh;
+        }
+
+        if (read.State == StoredFileState.Unreadable)
+        {
+            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
+            AppLog.Error("Could not read dynamic-island.json (it is in use or cannot be opened); using the defaults for now and keeping the file as it is", read.Error);
+            return StoredFile.MarkUnreadable(new IslandSettings(), FilePath);
+        }
+
         try
         {
-            if (!File.Exists(FilePath))
-            {
-                var fresh = new IslandSettings();
-                fresh.Normalize();
-                return fresh;
-            }
-
-            IslandSettings? s = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(FilePath), JsonOptions);
+            IslandSettings? s = JsonSerializer.Deserialize<IslandSettings>(read.Text, JsonOptions);
             if (s is null) throw new JsonException("The file is empty.");
             if (s.Revision < IslandSettings.CurrentRevision)
             {
@@ -325,24 +333,17 @@ internal static class IslandStore
             s.Normalize();
             return s;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error("Could not read dynamic-island.json; using the defaults", ex);
-            try
-            {
-                File.Move(FilePath, FilePath + ".bad", overwrite: true);
-            }
-            catch
-            {
-                // Best effort: the damaged copy is only for support.
-            }
-
+            StoredFile.KeepDamagedCopy(FilePath, move: true); // best effort: the damaged copy is only for support
             return new IslandSettings();
         }
     }
 
     public static bool Save(IslandSettings settings)
     {
+        if (!StoredFile.MaySave(settings, FilePath, "dynamic-island.json")) return false;
         try
         {
             settings.Normalize();

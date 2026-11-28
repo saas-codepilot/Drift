@@ -148,6 +148,7 @@ internal sealed class FavouriteStore
     {
         lock (_lock)
         {
+            Recover();
             FavouriteEntry? existing = _file.Items.FirstOrDefault(i => i.Key == entry.Key);
             if (existing is not null) return (existing, false);
             _file.Items.Add(entry);
@@ -162,6 +163,7 @@ internal sealed class FavouriteStore
     {
         lock (_lock)
         {
+            Recover();
             int n = _file.Items.RemoveAll(i => i.Id == id);
             if (n == 0) return false;
             Save();
@@ -176,6 +178,7 @@ internal sealed class FavouriteStore
     {
         lock (_lock)
         {
+            Recover();
             FavouriteEntry? e = _file.Items.FirstOrDefault(i => i.Id == id);
             if (e is null) return;
             change(e);
@@ -189,6 +192,7 @@ internal sealed class FavouriteStore
     {
         lock (_lock)
         {
+            Recover();
             _file.Settings.Normalize();
             Save();
         }
@@ -198,10 +202,18 @@ internal sealed class FavouriteStore
 
     private FavouriteFile Load()
     {
+        StoredFileRead read = StoredFile.Read(_path);
+        if (read.State == StoredFileState.Missing) return new FavouriteFile();
+        if (read.State == StoredFileState.Unreadable)
+        {
+            // Busy or locked, not damaged: the file is left alone, and this empty list is never saved over it (see Recover).
+            AppLog.Error("Could not read favourites.json (it is in use or cannot be opened); keeping the file as it is and trying again on the next change", read.Error);
+            return StoredFile.MarkUnreadable(new FavouriteFile(), _path);
+        }
+
         try
         {
-            if (!File.Exists(_path)) return new FavouriteFile();
-            FavouriteFile? f = JsonSerializer.Deserialize<FavouriteFile>(File.ReadAllText(_path), JsonOptions);
+            FavouriteFile? f = JsonSerializer.Deserialize<FavouriteFile>(read.Text, JsonOptions);
             if (f is null) throw new JsonException("The file is empty.");
             f.Settings ??= new FavouriteSettings();
             f.Settings.Normalize();
@@ -218,16 +230,35 @@ internal sealed class FavouriteStore
 
             return f;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error("Could not read favourites.json; the damaged file is kept as .bad", ex);
-            try { File.Move(_path, _path + ".bad", overwrite: true); } catch { /* best effort */ }
+            StoredFile.KeepDamagedCopy(_path, move: true);
             return new FavouriteFile();
         }
     }
 
+    /// <summary>
+    /// When the file could not be read at start (it was busy), reads it again before a change, so the change is made to the user's real list
+    /// instead of to an empty stand-in. Called with the lock held.
+    /// </summary>
+    private void Recover()
+    {
+        if (!StoredFile.IsFromFailedRead(_file)) return;
+        FavouriteFile again = Load();
+        if (StoredFile.IsFromFailedRead(again)) return; // still busy: Save refuses to write the stand-in
+        // Songs saved while the file was busy are kept on top of the real list.
+        foreach (FavouriteEntry e in _file.Items)
+        {
+            if (!again.Items.Any(i => i.Key == e.Key)) again.Items.Add(e);
+        }
+
+        _file = again;
+    }
+
     private void Save()
     {
+        if (!StoredFile.MaySave(_file, _path, "favourites.json")) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);

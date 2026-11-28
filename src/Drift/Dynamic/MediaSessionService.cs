@@ -91,37 +91,119 @@ internal static class SessionIds
 }
 
 /// <summary>
+/// The sessions found by the last listing, by id. The whole table is replaced at once and never changed in place, so a command that looks up a
+/// session while a listing is running sees either the old table or the new one, never one that is half rebuilt.
+/// </summary>
+internal sealed class SessionTable<T>
+{
+    private volatile IReadOnlyDictionary<string, T> _current = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+
+    public int Count => _current.Count;
+
+    public void Replace(IEnumerable<KeyValuePair<string, T>> entries)
+    {
+        var next = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, T> e in entries) next[e.Key] = e.Value;
+        _current = next;
+    }
+
+    public bool TryGet(string id, out T value)
+    {
+        if (_current.TryGetValue(id, out T? found))
+        {
+            value = found;
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+}
+
+/// <summary>The artwork remembered per session. Every read and write takes the lock, because listings and commands run on different threads.</summary>
+internal sealed class SessionArtCache<T> where T : class
+{
+    private readonly object _lock = new();
+    private readonly Dictionary<string, T> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+    public int Count
+    {
+        get { lock (_lock) return _entries.Count; }
+    }
+
+    public T? Get(string id)
+    {
+        lock (_lock) return _entries.TryGetValue(id, out T? e) ? e : null;
+    }
+
+    public void Set(string id, T entry)
+    {
+        lock (_lock) _entries[id] = entry;
+    }
+
+    /// <summary>Forgets the artwork of sessions that have gone.</summary>
+    public void KeepOnly(IReadOnlySet<string> alive)
+    {
+        lock (_lock)
+        {
+            foreach (string gone in _entries.Keys.Where(k => !alive.Contains(k)).ToList()) _entries.Remove(gone);
+        }
+    }
+}
+
+/// <summary>
 /// Lists every media session Windows knows (GetSessions, not just the current one) and sends transport commands to a chosen one.
 /// It reads the same sessions as the Windows volume flyout. What each app exposes is up to that app, so every capability
 /// comes from the session's own playback info. Commands go to the very session object that was listed (not a lookup by app name).
 /// </summary>
 internal sealed class GsmtcBackend : IMediaSessionBackend
 {
-    private GlobalSystemMediaTransportControlsSessionManager? _manager;
+    // The listing runs on the thread pool (every poll, and several times after a command) while commands run at the same time, so the shared
+    // state here is either replaced whole (_live), locked (_art) or created once under a lock (the manager).
+    private readonly object _managerLock = new();
+    private Task<GlobalSystemMediaTransportControlsSessionManager>? _manager;
     private sealed record ArtEntry(string Key, byte[]? Art, int Tries, DateTime NextTryUtc);
 
-    private readonly Dictionary<string, ArtEntry> _art = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (GlobalSystemMediaTransportControlsSession Session, string AppId)> _live = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SessionArtCache<ArtEntry> _art = new();
+    private readonly SessionTable<(GlobalSystemMediaTransportControlsSession Session, string AppId)> _live = new();
     private readonly IAppVolume _volume;
 
     public GsmtcBackend(IAppVolume? volume = null) => _volume = volume ?? new CoreAudioVolume();
 
-    private async Task<GlobalSystemMediaTransportControlsSessionManager> ManagerAsync() =>
-        _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+    private Task<GlobalSystemMediaTransportControlsSessionManager> ManagerAsync()
+    {
+        lock (_managerLock)
+        {
+            return _manager ??= GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask();
+        }
+    }
+
+    /// <summary>Forgets the manager after a failure, so the next call asks Windows for a new one (only if it is still the one that failed).</summary>
+    private void ForgetManager(Task<GlobalSystemMediaTransportControlsSessionManager>? failed)
+    {
+        lock (_managerLock)
+        {
+            if (failed is null || ReferenceEquals(_manager, failed)) _manager = null;
+        }
+    }
 
     private void Index(GlobalSystemMediaTransportControlsSessionManager manager, out IReadOnlyList<string> ids, out List<GlobalSystemMediaTransportControlsSession> sessions)
     {
         sessions = manager.GetSessions().ToList();
         ids = SessionIds.Make(sessions.Select(s => s.SourceAppUserModelId ?? "").ToList());
-        _live.Clear();
-        for (int i = 0; i < sessions.Count; i++) _live[ids[i]] = (sessions[i], sessions[i].SourceAppUserModelId ?? "");
+        List<GlobalSystemMediaTransportControlsSession> found = sessions;
+        IReadOnlyList<string> keys = ids;
+        _live.Replace(Enumerable.Range(0, found.Count).Select(i =>
+            new KeyValuePair<string, (GlobalSystemMediaTransportControlsSession, string)>(keys[i], (found[i], found[i].SourceAppUserModelId ?? ""))));
     }
 
     public async Task<IReadOnlyList<MediaSessionInfo>> ListAsync()
     {
+        Task<GlobalSystemMediaTransportControlsSessionManager>? asked = null;
         try
         {
-            GlobalSystemMediaTransportControlsSessionManager manager = await ManagerAsync();
+            asked = ManagerAsync();
+            GlobalSystemMediaTransportControlsSessionManager manager = await asked;
             string? current = manager.GetCurrentSession()?.SourceAppUserModelId;
             Index(manager, out IReadOnlyList<string> ids, out List<GlobalSystemMediaTransportControlsSession> sessions);
             var list = new List<MediaSessionInfo>();
@@ -137,13 +219,12 @@ internal sealed class GsmtcBackend : IMediaSessionBackend
                 }
             }
 
-            var alive = new HashSet<string>(list.Select(l => l.Id), StringComparer.OrdinalIgnoreCase);
-            foreach (string gone in _art.Keys.Where(k => !alive.Contains(k)).ToList()) _art.Remove(gone);
+            _art.KeepOnly(new HashSet<string>(list.Select(l => l.Id), StringComparer.OrdinalIgnoreCase));
             return list;
         }
         catch (Exception ex) when (IsWinRtProblem(ex))
         {
-            _manager = null;
+            ForgetManager(asked);
             return Array.Empty<MediaSessionInfo>();
         }
     }
@@ -173,7 +254,8 @@ internal sealed class GsmtcBackend : IMediaSessionBackend
     private async Task<byte[]?> ArtFor(string id, string key, GlobalSystemMediaTransportControlsSessionMediaProperties props)
     {
         DateTime now = DateTime.UtcNow;
-        bool same = _art.TryGetValue(id, out ArtEntry? e) && e.Key == key;
+        ArtEntry? e = _art.Get(id);
+        bool same = e is not null && e.Key == key;
         if (same && now < e!.NextTryUtc) return e.Art;
 
         byte[]? fresh = await ReadArtAsync(props);
@@ -186,7 +268,7 @@ internal sealed class GsmtcBackend : IMediaSessionBackend
         }
 
         double? delay = ArtPolicy.DelaySeconds(tries, keep is not null);
-        _art[id] = new ArtEntry(key, keep, tries, delay is null ? DateTime.MaxValue : now + TimeSpan.FromSeconds(delay.Value));
+        _art.Set(id, new ArtEntry(key, keep, tries, delay is null ? DateTime.MaxValue : now + TimeSpan.FromSeconds(delay.Value)));
         return keep;
     }
 
@@ -195,10 +277,10 @@ internal sealed class GsmtcBackend : IMediaSessionBackend
         try
         {
             GlobalSystemMediaTransportControlsSessionManager manager = await ManagerAsync();
-            if (!_live.TryGetValue(sessionId, out var entry))
+            if (!_live.TryGet(sessionId, out var entry))
             {
                 Index(manager, out _, out _); // the list changed since the last read
-                if (!_live.TryGetValue(sessionId, out entry)) return CommandResult.SessionGone;
+                if (!_live.TryGet(sessionId, out entry)) return CommandResult.SessionGone;
             }
 
             if (command == MediaCommand.Volume)
@@ -293,14 +375,20 @@ internal sealed class MediaSessionService
             }
         }
 
-        if (start) _ = Task.Run(RefreshAsync);
+        if (start) _ = Task.Run(() => RefreshCoreAsync(fromPoll: true));
         lock (_gate) return _sessions;
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RefreshCoreAsync(fromPoll: false);
+
+    // One listing at a time: the poll and the refreshes after a command used to run side by side, and the Windows backend's state is shared.
+    private readonly SemaphoreSlim _listing = new(1, 1);
+
+    private async Task RefreshCoreAsync(bool fromPoll)
     {
         long mine = Interlocked.Increment(ref _seq);
         IReadOnlyList<MediaSessionInfo> result;
+        await _listing.WaitAsync().ConfigureAwait(false);
         try
         {
             result = await _backend.ListAsync().ConfigureAwait(false);
@@ -309,18 +397,26 @@ internal sealed class MediaSessionService
         {
             result = Array.Empty<MediaSessionInfo>(); // any failure just means "no readable sessions right now"
         }
+        finally
+        {
+            _listing.Release();
+        }
 
         lock (_gate)
         {
-            // Two refreshes can overlap (the poll and one after a command); an older answer never replaces a newer one.
+            // Two refreshes can be queued (the poll and one after a command); an older answer never replaces a newer one.
             if (mine > _applied)
             {
                 _applied = mine;
                 _sessions = result;
             }
 
-            _busy = false;
-            _next = DateTime.UtcNow + _interval;
+            // Only the poll's own refresh ends the poll's "busy": a refresh after a command finishing must not let the poll start a second listing.
+            if (fromPoll)
+            {
+                _busy = false;
+                _next = DateTime.UtcNow + _interval;
+            }
         }
     }
 

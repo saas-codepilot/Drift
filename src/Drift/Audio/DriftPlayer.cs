@@ -99,6 +99,10 @@ internal sealed class DriftPlayer : IDisposable
 
     private readonly PlayerTap _tap;
 
+    // Each output gets a number; closing or replacing it moves the number on. WasapiOut reports PlaybackStopped later (posted to the UI thread
+    // after it was disposed), so an event carrying an old number belongs to an output that is gone and must not mark the new playback stopped.
+    private int _output;
+
     public DriftPlayer(EqEngine eq, PlayerTap? tap = null)
     {
         _eq = eq;
@@ -145,6 +149,7 @@ internal sealed class DriftPlayer : IDisposable
         lock (_lock)
         {
             StopInternal(raise: false);
+            int output = ++_output;
             try
             {
                 using var enumerator = new MMDeviceEnumerator();
@@ -154,17 +159,7 @@ internal sealed class DriftPlayer : IDisposable
                 _volume = new VolumeSampleProvider(chain) { Volume = _volumeValue };
                 _out = new WasapiOut(AudioClientShareMode.Shared, 100);
                 _out.Init(new SampleToWaveProvider(new TapSampleProvider(_volume, _tap))); // the tap only copies what is played, for the visualizer when it is set to the Drift Player
-                _out.PlaybackStopped += (_, e) =>
-                {
-                    if (e.Exception is not null) Error?.Invoke("Playback stopped: " + e.Exception.Message);
-                    lock (_lock)
-                    {
-                        IsPlaying = false;
-                        IsPaused = false;
-                    }
-
-                    Stopped?.Invoke();
-                };
+                _out.PlaybackStopped += (_, e) => OnOutputStopped(output, e.Exception);
                 _out.Play();
                 Title = title;
                 IsPlaying = true;
@@ -176,6 +171,34 @@ internal sealed class DriftPlayer : IDisposable
                 StopInternal(raise: false);
                 Error?.Invoke("Could not play this: " + ex.Message);
             }
+        }
+    }
+
+    /// <summary>An output reported that it stopped. Only the output that is playing now may change the state; a late event from an old one is ignored.</summary>
+    internal void OnOutputStopped(int output, Exception? error)
+    {
+        lock (_lock)
+        {
+            if (output != _output) return;
+            IsPlaying = false;
+            IsPaused = false;
+        }
+
+        if (error is not null) Error?.Invoke("Playback stopped: " + error.Message);
+        Stopped?.Invoke();
+    }
+
+    /// <summary>For tests: starts a new output as Start does, without opening a sound device, and returns its number.</summary>
+    internal int BeginOutputForTests(string title)
+    {
+        lock (_lock)
+        {
+            StopInternal(raise: false);
+            int output = ++_output;
+            Title = title;
+            IsPlaying = true;
+            IsPaused = false;
+            return output;
         }
     }
 
@@ -215,6 +238,7 @@ internal sealed class DriftPlayer : IDisposable
     {
         WasapiOut? o = _out;
         MediaFoundationReader? r = _reader;
+        _output++; // whatever the closed output reports from now on is stale
         _out = null;
         _reader = null;
         _volume = null;

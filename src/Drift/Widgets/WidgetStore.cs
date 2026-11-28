@@ -17,27 +17,26 @@ internal static class WidgetStore
 
     public static WidgetSettings Load()
     {
+        StoredFileRead read = StoredFile.Read(FilePath);
+        if (read.State == StoredFileState.Missing) return WidgetSettings.CreateDefault();
+        if (read.State == StoredFileState.Unreadable)
+        {
+            // Busy or locked, not damaged: the file is left alone, and this default layout is never saved over it.
+            AppLog.Error("Could not read widgets.json (it is in use or cannot be opened); using the default layout for now and keeping the file as it is", read.Error);
+            return StoredFile.MarkUnreadable(WidgetSettings.CreateDefault(), FilePath);
+        }
+
         try
         {
-            if (!File.Exists(FilePath)) return WidgetSettings.CreateDefault();
-            string json = File.ReadAllText(FilePath);
-            WidgetSettings? s = JsonSerializer.Deserialize<WidgetSettings>(json, JsonOptions);
+            WidgetSettings? s = JsonSerializer.Deserialize<WidgetSettings>(read.Text, JsonOptions);
             if (s is null) throw new JsonException("The file is empty.");
             s.Normalize();
             return s;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error("Could not read widgets.json; using the default layout", ex);
-            try
-            {
-                File.Move(FilePath, FilePath + ".bad", overwrite: true);
-            }
-            catch
-            {
-                // Best effort: the damaged copy is only for support.
-            }
-
+            StoredFile.KeepDamagedCopy(FilePath, move: true); // best effort: the damaged copy is only for support
             return WidgetSettings.CreateDefault();
         }
     }
@@ -45,6 +44,7 @@ internal static class WidgetStore
     /// <summary>Saves atomically. The previous file is kept as widgets.json.bak, and a file written by a newer version is never silently replaced.</summary>
     public static bool Save(WidgetSettings settings)
     {
+        if (!StoredFile.MaySave(settings, FilePath, "widgets.json")) return false;
         try
         {
             settings.Normalize();

@@ -17,28 +17,34 @@ internal static class SettingsStore
     /// <summary>Loads settings. Never throws: a missing or damaged file gives defaults.</summary>
     public static SaverSettings Load()
     {
+        StoredFileRead read = StoredFile.Read(FilePath);
+        if (read.State == StoredFileState.Missing)
+        {
+            return new SaverSettings();
+        }
+
+        if (read.State == StoredFileState.Unreadable)
+        {
+            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
+            AppLog.Error("Could not read settings.json (it is in use or cannot be opened); using defaults for now and keeping the file as it is", read.Error);
+            return StoredFile.MarkUnreadable(new SaverSettings(), FilePath);
+        }
+
         try
         {
-            if (!File.Exists(FilePath))
-            {
-                return new SaverSettings();
-            }
-
-            string json = File.ReadAllText(FilePath);
-            SaverSettings settings = JsonSerializer.Deserialize<SaverSettings>(json, JsonOptions)
+            SaverSettings settings = JsonSerializer.Deserialize<SaverSettings>(read.Text, JsonOptions)
                                      ?? new SaverSettings();
             settings.Normalize();
             return settings;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error("Could not read settings; using defaults", ex);
-            TryKeepDamagedCopy();
+            StoredFile.KeepDamagedCopy(FilePath, move: true);
             return new SaverSettings();
         }
     }
 
-    /// <summary>Loads the stored settings, changes them and saves again. For single settings that apply at once (theme, favourites, pause).</summary>
     public static bool Update(Action<SaverSettings> change)
     {
         SaverSettings settings = Load();
@@ -49,6 +55,11 @@ internal static class SettingsStore
     /// <summary>Saves settings. Returns false (and logs) instead of throwing.</summary>
     public static bool Save(SaverSettings settings)
     {
+        if (!StoredFile.MaySave(settings, FilePath, "settings.json"))
+        {
+            return false;
+        }
+
         try
         {
             settings.Normalize();
@@ -64,18 +75,6 @@ internal static class SettingsStore
         {
             AppLog.Error("Could not save settings", ex);
             return false;
-        }
-    }
-
-    private static void TryKeepDamagedCopy()
-    {
-        try
-        {
-            File.Move(FilePath, FilePath + ".bad", overwrite: true);
-        }
-        catch
-        {
-            // Best effort only.
         }
     }
 }
