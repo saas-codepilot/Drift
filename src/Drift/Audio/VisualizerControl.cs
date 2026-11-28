@@ -56,6 +56,13 @@ internal sealed class VisualizerControl : FrameworkElement
 
     internal BandMapper Mapper => _mapper;
 
+    private readonly EdgeEngine _edge = new();
+
+    /// <summary>The motion of the edge picture (only used when this control draws the edge visualizer).</summary>
+    internal EdgeEngine Edge => _edge;
+
+    private bool DrawsEdge => (StyleOverride ?? Settings.Style) == "edge";
+
     public bool IsActive => _active;
 
     private int BandCount(VisualizerSettings s) => _mini ? 28 : s.PowerSaver ? 32 : 64;
@@ -112,6 +119,7 @@ internal sealed class VisualizerControl : FrameworkElement
         if (want != _mapper.Count) _mapper = new BandMapper(want);
         _time += dt * Settings.Speed;
         _mapper.Update(FrameSource(), Settings, dt, Environment.TickCount64);
+        if (DrawsEdge) _edge.Update(_mapper, Settings, dt); // with the real time step, so the attack and release do not depend on the frame rate
     }
 
     internal VisualizerPalette Palette()
@@ -129,7 +137,7 @@ internal sealed class VisualizerControl : FrameworkElement
     {
         var size = new Size(ActualWidth, ActualHeight);
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // keeps the area a stable size for layout
-        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage());
+        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
     }
 
     /// <summary>For tests and previews: draws one frame to a bitmap without a window.</summary>
@@ -139,7 +147,7 @@ internal sealed class VisualizerControl : FrameworkElement
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x14)), null, new Rect(0, 0, width, height));
-            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage());
+            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
         }
 
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

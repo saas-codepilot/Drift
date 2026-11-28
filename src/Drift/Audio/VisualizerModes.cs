@@ -300,6 +300,11 @@ internal static class ModeWin32
         SetWindowPos(h, IntPtr.Zero, (int)pixels.X, (int)pixels.Y, (int)pixels.Width, (int)pixels.Height, SwpNoZOrder | SwpNoActivate);
     }
 
+    /// <summary>True when a window is not where it was asked to be (more than a pixel off in position or size), for example after Windows rescaled it for another monitor's DPI.</summary>
+    public static bool NeedsReplace(Rect actual, Rect wanted, double tolerance = 1.0) =>
+        Math.Abs(actual.X - wanted.X) > tolerance || Math.Abs(actual.Y - wanted.Y) > tolerance
+        || Math.Abs(actual.Width - wanted.Width) > tolerance || Math.Abs(actual.Height - wanted.Height) > tolerance;
+
     public static bool TryGetRect(Window w, out Rect pixels)
     {
         pixels = default;
@@ -481,10 +486,36 @@ internal sealed class EdgeVisualizerWindow : Window, IModeSurface
         Focusable = false;
         Content = new VisualizerControl { Settings = studio.Settings.Visualizer, StyleOverride = "edge", FpsCap = 30, EdgeCoverage = () => studio.Settings.Edge.Coverage };
         SourceInitialized += (_, _) => ModeWin32.AddExStyle(this, ModeWin32.WsExTransparent | ModeWin32.WsExToolWindow | ModeWin32.WsExNoActivate);
+        // Moving a window onto a monitor with another DPI makes Windows (and WPF) rescale it, which leaves it too big or too small. The rectangle that was
+        // asked for is in real pixels, so it is put back whenever the window ends up anywhere else.
+        DpiChanged += (_, _) => Reassert();
+        SizeChanged += (_, _) => Reassert();
+        LocationChanged += (_, _) => Reassert();
         Refresh();
     }
 
-    public void Place(Rect pixels) => ModeWin32.Place(this, pixels);
+    private Rect _wanted;
+    private bool _hasWanted;
+
+    /// <summary>The rectangle (in physical pixels) this window was last asked to cover.</summary>
+    internal Rect Wanted => _wanted;
+
+    public void Place(Rect pixels)
+    {
+        _wanted = pixels;
+        _hasWanted = true;
+        ModeWin32.Place(this, pixels);
+    }
+
+    private void Reassert()
+    {
+        if (!_hasWanted || _disposing) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_disposing) return;
+            if (ModeWin32.TryGetRect(this, out Rect now) && ModeWin32.NeedsReplace(now, _wanted)) ModeWin32.Place(this, _wanted);
+        }), System.Windows.Threading.DispatcherPriority.Send);
+    }
 
     void IModeSurface.Show() => Show();
 
