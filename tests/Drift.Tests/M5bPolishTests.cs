@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using Drift.Audio;
 using Xunit;
@@ -108,7 +109,11 @@ public sealed class AccessibleNamesTests
                 w.Show();
                 M3Ui.Settle();
                 Assert.True(AccessibleNames.Named > before, "the Loaded hook named no control");
-                Assert.Equal("Play", AutomationProperties.GetName(play));
+                string own = AccessibleNames.OwnText(play) ?? "(null)";
+                Assert.True(AutomationProperties.GetName(play) == "Play",
+                    $"name '{AutomationProperties.GetName(play)}', own text '{string.Join(",", own.Select(c => ((int)c).ToString("X4")))}' readable {AccessibleNames.Readable(own)}, " +
+                    $"bound {BindingOperations.IsDataBound(play, AutomationProperties.NameProperty)}, labelled {AutomationProperties.GetLabeledBy(play) is not null}, " +
+                    $"tooltip '{play.ToolTip}', loaded {play.IsLoaded}, name-for '{AccessibleNames.NameFor(play, play.ToolTip)}'");
                 Assert.Equal("Play", Spoken(play));
                 Assert.Equal("Add widget", Spoken(caption));
                 Assert.Equal("Install as my Windows screen saver", Spoken(text)); // its own text, not the tooltip
