@@ -55,7 +55,14 @@ internal sealed class TextPrompt : Window
 internal sealed class AppearanceView : UserControl
 {
     private readonly AppearanceService _svc;
-    private readonly ComboBox _themeBox = new() { MinWidth = 220 };
+    private readonly ComboBox _themeBox = CreateThemeBox();
+
+    private static ComboBox CreateThemeBox()
+    {
+        var box = new ComboBox { MinWidth = 220 };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Theme");
+        return box;
+    }
     private readonly Dictionary<string, ColorField> _fields = new();
     private readonly Slider _opacity = new() { Minimum = 40, Maximum = 100, TickFrequency = 1, IsSnapToTickEnabled = true, MinWidth = 180 };
     private readonly Slider _glow = new() { Minimum = 0, Maximum = 150, TickFrequency = 5, IsSnapToTickEnabled = true, MinWidth = 180 };
@@ -212,6 +219,10 @@ internal sealed class AppearanceView : UserControl
         var box = new TextBox { Text = "A text box", Margin = new Thickness(0, 10, 0, 0) };
         var combo = new ComboBox { Margin = new Thickness(0, 10, 0, 0) };
         combo.Items.Add("A drop-down");
+        // Samples that show how the theme looks; named so a screen reader says what they are.
+        System.Windows.Automation.AutomationProperties.SetName(slider, "Sample slider");
+        System.Windows.Automation.AutomationProperties.SetName(box, "Sample text box");
+        System.Windows.Automation.AutomationProperties.SetName(combo, "Sample drop-down");
         combo.SelectedIndex = 0;
         inner.Children.Add(title);
         inner.Children.Add(sub);

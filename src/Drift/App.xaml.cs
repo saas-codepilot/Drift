@@ -151,8 +151,9 @@ public partial class App : Application
                     if (pass == 1 && tab.Content is DependencyObject tabContent)
                     {
                         await Task.Delay(AccessibleNames.MinPassInterval + TimeSpan.FromMilliseconds(400)); // a naming pass follows a newly opened tab within this time
-                        // Report only: controls a screen reader could not name on this tab.
+                        // Controls a screen reader could not name on this tab: every one is a regression.
                         List<string> unnamed = AccessibleNames.Unnamed(tabContent);
+                        if (unnamed.Count > 0) ok = false;
                         report.AppendLine($"accessibility tab '{name}': {(unnamed.Count == 0 ? "every control has a name" : unnamed.Count + " without a name")}");
                         foreach (string u in unnamed.Take(15)) report.AppendLine("    - " + u);
                     }
