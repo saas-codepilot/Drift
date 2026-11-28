@@ -149,6 +149,13 @@ public partial class App : Application
                     bool clean = _uiErrors.Count == errorsBefore;
                     string extra = ReferenceEquals(tab, window.Tabs.FirstOrDefault(t => t.Header?.ToString() == "Widgets")) && window.Studio is { } studio ? "; " + studio.LayoutReport() : "";
                     report.AppendLine($"pass {pass} tab '{name}': {(shown && clean ? "ok" : "FAIL")} (window visible: {shown}, new errors: {_uiErrors.Count - errorsBefore}){extra}");
+                    if (pass == 1 && tab.Content is DependencyObject tabContent)
+                    {
+                        // Report only: controls a screen reader could not name on this tab.
+                        List<string> unnamed = AccessibleNames.Unnamed(tabContent);
+                        report.AppendLine($"accessibility tab '{name}': {(unnamed.Count == 0 ? "every control has a name" : unnamed.Count + " without a name")}");
+                        foreach (string u in unnamed.Take(15)) report.AppendLine("    - " + u);
+                    }
                     if (!shown || !clean) ok = false;
                 }
             }

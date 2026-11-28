@@ -92,6 +92,29 @@ internal static class AccessibleNames
         return f is TextBox && f.Tag is string placeholder && Readable(placeholder) ? placeholder.Trim() : "";
     }
 
+    /// <summary>
+    /// The visible buttons, sliders, lists and text boxes under <paramref name="root"/> that a screen reader would get no readable name for (parts of a
+    /// control's own template are skipped: they are read as part of that control). Used by the /tabtest check.
+    /// </summary>
+    internal static List<string> Unnamed(DependencyObject root)
+    {
+        var found = new List<string>();
+        void Walk(DependencyObject d)
+        {
+            if (d is FrameworkElement f && f.IsVisible && f.TemplatedParent is null && f is ButtonBase or Slider or ComboBox or TextBox or ListBox)
+            {
+                string name = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(f)?.GetName() ?? "";
+                if (!Readable(name) && !(AutomationProperties.GetLabeledBy(f) is TextBlock label && Readable(label.Text)))
+                    found.Add($"{f.GetType().Name} (tooltip: {f.ToolTip ?? "none"})");
+            }
+
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++) Walk(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
+        }
+
+        Walk(root);
+        return found;
+    }
+
     /// <summary>A text label directly before the control in the same panel ("Start after" [box] "minutes"), if there is one.</summary>
     private static TextBlock? LabelBefore(FrameworkElement f)
     {
