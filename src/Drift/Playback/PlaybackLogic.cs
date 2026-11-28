@@ -659,6 +659,26 @@ internal sealed class CrashGuard
     public static bool UseSafeMode(int uncleanRuns) => uncleanRuns >= SafeModeAfter;
 }
 
+/// <summary>
+/// Which player a safe-mode run starts with. Safe mode prefers the basic player (MediaElement), but that player cannot open WebM, which is what the
+/// built-in catalogue is made of. Starting it for such a playlist leaves nothing to play, so the web player is kept whenever the basic player could
+/// not play every video in the list. The web player still falls back to the basic player by itself if it fails.
+/// </summary>
+internal static class SafeModePolicy
+{
+    public static bool StartWithBasicPlayer(IEnumerable<PlaylistEntry> entries)
+    {
+        bool any = false;
+        foreach (PlaylistEntry e in entries)
+        {
+            any = true;
+            if (!MediaFormats.CanPlayWithMediaElement(e.FilePath)) return false;
+        }
+
+        return any;
+    }
+}
+
 // ---------------------------------------------------------------- what the page is told
 
 internal static class PlaybackConfig

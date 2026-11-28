@@ -516,6 +516,31 @@ public sealed class WidgetStoreTests : IDisposable
         Assert.True(File.Exists(WidgetStore.FilePath + ".bak"));
         Assert.Contains("Old", File.ReadAllText(WidgetStore.FilePath + ".bak"));
     }
+
+    [Fact]
+    public void ALockedFile_GivesTheDefaultLayoutForNow_ButNeverOverwritesTheUsersLayout()
+    {
+        WidgetSettings mine = WidgetSettings.CreateDefault();
+        mine.CleanMode = false;
+        LayoutOps.NewLayout(mine, "Cinema");
+        Assert.True(WidgetStore.Save(mine));
+        string before = File.ReadAllText(WidgetStore.FilePath);
+        using var pauses = new RetryPauses();
+        WidgetSettings standIn;
+        using (new HeldFile(WidgetStore.FilePath))
+        {
+            standIn = WidgetStore.Load();
+            Assert.True(standIn.CleanMode); // the default layout while the file is busy
+        }
+
+        standIn.CleanMode = true;
+        Assert.False(WidgetStore.Save(standIn));
+        Assert.Equal(before, File.ReadAllText(WidgetStore.FilePath));
+        Assert.False(File.Exists(WidgetStore.FilePath + ".bad"));
+        WidgetSettings back = WidgetStore.Load();
+        Assert.False(back.CleanMode);
+        Assert.Contains(back.Layouts, l => l.Name == "Cinema");
+    }
 }
 
 /// <summary>Rendering checks that need WPF, run on a single-threaded-apartment thread.</summary>

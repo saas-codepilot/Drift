@@ -35,6 +35,10 @@ internal sealed class LibraryStore
     private readonly Dictionary<string, StoredVideo> _videos = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, ResolvedVideo> _metadata = new(StringComparer.OrdinalIgnoreCase);
 
+    // True while index.json / metadata.json exist but could not be read (busy, locked). Then they are never overwritten with the
+    // incomplete list in memory: they are read again and merged before the next change (see RecoverIndex and RecoverMetadata).
+    private bool _indexUnreadable, _metadataUnreadable;
+
     public string RootFolder { get; }
 
     public string VideosFolder => Path.Combine(RootFolder, "videos");
@@ -214,6 +218,7 @@ internal sealed class LibraryStore
     {
         lock (_lock)
         {
+            RecoverIndex();
             _videos[video.Id] = video;
             SaveIndex();
         }
@@ -224,6 +229,7 @@ internal sealed class LibraryStore
     {
         lock (_lock)
         {
+            RecoverIndex();
             if (_videos.TryGetValue(id, out StoredVideo? v))
             {
                 TryDelete(Path.Combine(VideosFolder, v.FileName));
@@ -254,9 +260,16 @@ internal sealed class LibraryStore
     {
         lock (_lock)
         {
+            RecoverMetadata();
             foreach (var pair in fresh)
             {
                 _metadata[pair.Key] = pair.Value;
+            }
+
+            if (_metadataUnreadable)
+            {
+                AppLog.Error("Not saving metadata.json: it could not be read, so saving now would drop what it holds. It is tried again next time.");
+                return;
             }
 
             WriteAtomic(MetadataPath, JsonSerializer.Serialize(_metadata, JsonOptions));
@@ -267,18 +280,10 @@ internal sealed class LibraryStore
     {
         lock (_lock)
         {
-            var list = ReadJson<List<StoredVideo>>(IndexPath);
-            if (list is not null)
-            {
-                foreach (StoredVideo v in list.Where(v => !string.IsNullOrWhiteSpace(v.Id) && !string.IsNullOrWhiteSpace(v.FileName)))
-                {
-                    // Never trust a file name from disk to leave the videos folder.
-                    v.FileName = Path.GetFileName(v.FileName);
-                    _videos[v.Id] = v;
-                }
-            }
+            var list = ReadJson<List<StoredVideo>>(IndexPath, out _indexUnreadable);
+            MergeIndex(list, replace: true);
 
-            var meta = ReadJson<Dictionary<string, ResolvedVideo>>(MetadataPath);
+            var meta = ReadJson<Dictionary<string, ResolvedVideo>>(MetadataPath, out _metadataUnreadable);
             if (meta is not null)
             {
                 _metadata = new Dictionary<string, ResolvedVideo>(meta, StringComparer.OrdinalIgnoreCase);
@@ -286,17 +291,75 @@ internal sealed class LibraryStore
         }
     }
 
-    private void SaveIndex() => WriteAtomic(IndexPath, JsonSerializer.Serialize(_videos.Values.ToList(), JsonOptions));
-
-    private static T? ReadJson<T>(string path) where T : class
+    private void MergeIndex(List<StoredVideo>? list, bool replace)
     {
+        if (list is null) return;
+        foreach (StoredVideo v in list.Where(v => v is not null && !string.IsNullOrWhiteSpace(v.Id) && !string.IsNullOrWhiteSpace(v.FileName)))
+        {
+            // Never trust a file name from disk to leave the videos folder.
+            v.FileName = Path.GetFileName(v.FileName);
+            if (replace) _videos[v.Id] = v;
+            else _videos.TryAdd(v.Id, v); // what changed in memory since then wins
+        }
+    }
+
+    /// <summary>index.json could not be read at start: read it again before a change, so the change is made to the full list. Lock held.</summary>
+    private void RecoverIndex()
+    {
+        if (!_indexUnreadable) return;
+        var list = ReadJson<List<StoredVideo>>(IndexPath, out bool still);
+        if (still) return;
+        MergeIndex(list, replace: false);
+        _indexUnreadable = false;
+        AppLog.Info("index.json could be read again; the downloaded videos it lists are back.");
+    }
+
+    /// <summary>metadata.json could not be read at start: read it again and keep what it holds. Lock held.</summary>
+    private void RecoverMetadata()
+    {
+        if (!_metadataUnreadable) return;
+        var meta = ReadJson<Dictionary<string, ResolvedVideo>>(MetadataPath, out bool still);
+        if (still) return;
+        if (meta is not null)
+        {
+            foreach (var pair in meta) _metadata.TryAdd(pair.Key, pair.Value);
+        }
+
+        _metadataUnreadable = false;
+    }
+
+    private void SaveIndex()
+    {
+        if (_indexUnreadable)
+        {
+            // Writing now would replace the user's list of downloaded videos with only what is in memory.
+            AppLog.Error("Not saving index.json: it could not be read, so saving now would drop the videos it lists. It is tried again on the next change.");
+            return;
+        }
+
+        WriteAtomic(IndexPath, JsonSerializer.Serialize(_videos.Values.ToList(), JsonOptions));
+    }
+
+    /// <summary>Reads a JSON file. A busy or locked file sets <paramref name="unreadable"/> and is left alone; a damaged one is copied to .bad.</summary>
+    private static T? ReadJson<T>(string path, out bool unreadable) where T : class
+    {
+        StoredFileRead read = StoredFile.Read(path);
+        unreadable = read.State == StoredFileState.Unreadable;
+        if (unreadable)
+        {
+            AppLog.Error($"Could not read {path} (it is in use or cannot be opened); it is kept as it is and read again before the next change", read.Error);
+            return null;
+        }
+
+        if (read.State == StoredFileState.Missing) return null;
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonOptions) : null;
+            return JsonSerializer.Deserialize<T>(read.Text, JsonOptions);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error($"Could not read {path}; starting with an empty list", ex);
+            StoredFile.KeepDamagedCopy(path, move: false);
             return null;
         }
     }

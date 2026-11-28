@@ -272,14 +272,32 @@ internal sealed class DownloadManager
             }
             catch (IOException ex) when (ex.InnerException is not OperationCanceledException && !ct.IsCancellationRequested)
             {
-                string detail = ex.Message;
-                bool diskFull = detail.Contains("disk", StringComparison.OrdinalIgnoreCase) && detail.Contains("space", StringComparison.OrdinalIgnoreCase);
-                throw new LibraryException(diskFull ? LibraryErrorKind.LowDiskSpace : LibraryErrorKind.Disk,
-                    diskFull ? "The disk filled up during the download." : "Writing the video to disk failed: " + detail, ex);
+                throw WriteFailure(ex);
             }
 
             progress?.Report(new DownloadProgress(DownloadPhase.Downloading, received, total, speed));
         }
+    }
+
+    /// <summary>
+    /// What to tell the user when writing the video failed. A full disk is recognised by Windows' error code (ERROR_DISK_FULL or
+    /// ERROR_HANDLE_DISK_FULL), never by the words of the message, which are in the language of Windows.
+    /// </summary>
+    internal static LibraryException WriteFailure(IOException ex)
+    {
+        bool diskFull = IsDiskFull(ex);
+        return new LibraryException(diskFull ? LibraryErrorKind.LowDiskSpace : LibraryErrorKind.Disk,
+            diskFull ? "The disk filled up during the download." : "Writing the video to disk failed: " + ex.Message, ex);
+    }
+
+    private const int ErrorHandleDiskFull = 39, ErrorDiskFull = 112;
+
+    internal static bool IsDiskFull(IOException ex)
+    {
+        int hr = ex.HResult;
+        // Windows reports Win32 errors as HRESULTs 0x8007xxxx; some paths carry the plain Win32 code.
+        int code = (hr & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000) ? hr & 0xFFFF : hr;
+        return code is ErrorDiskFull or ErrorHandleDiskFull;
     }
 
     private static async Task<string> Sha1HexAsync(string path, CancellationToken ct)

@@ -200,18 +200,28 @@ internal sealed class AudioStudioStore
 
     private AudioStudioSettings Load()
     {
+        StoredFileRead read = StoredFile.Read(_path);
+        if (read.State == StoredFileState.Unreadable)
+        {
+            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
+            AppLog.Error("audio-studio.json could not be read (it is in use or cannot be opened); defaults are used for now and the file is kept as it is", read.Error);
+            var stand = new AudioStudioSettings();
+            stand.Normalize();
+            return StoredFile.MarkUnreadable(stand, _path);
+        }
+
         AudioStudioSettings loaded = new();
         try
         {
-            if (File.Exists(_path))
+            if (read.State == StoredFileState.Read)
             {
-                loaded = JsonSerializer.Deserialize<AudioStudioSettings>(File.ReadAllText(_path)) ?? new AudioStudioSettings();
+                loaded = JsonSerializer.Deserialize<AudioStudioSettings>(read.Text) ?? new AudioStudioSettings();
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             AppLog.Error("audio-studio.json could not be read; defaults are used", ex);
-            try { File.Copy(_path, _path + ".bad", true); } catch (Exception copy) when (copy is IOException or UnauthorizedAccessException) { }
+            StoredFile.KeepDamagedCopy(_path, move: false);
             loaded = new AudioStudioSettings();
         }
 
@@ -223,6 +233,7 @@ internal sealed class AudioStudioStore
     {
         lock (_lock)
         {
+            if (!StoredFile.MaySave(Settings, _path, "audio-studio.json")) return;
             try
             {
                 Settings.Normalize();

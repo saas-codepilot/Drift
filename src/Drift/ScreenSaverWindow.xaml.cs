@@ -180,8 +180,14 @@ public partial class ScreenSaverWindow : Window
             StartOpenTimer();
             if (ForceFallback)
             {
-                StartFallback("the previous runs ended unexpectedly, so the basic player is used this time");
-                return;
+                if (SafeModePolicy.StartWithBasicPlayer(_playlist.Entries))
+                {
+                    StartFallback("the previous runs ended unexpectedly, so the basic player is used this time");
+                    return;
+                }
+
+                // The basic player cannot open WebM (the built-in catalogue): starting it would leave nothing to play.
+                AppLog.Info($"[{_label}] The previous runs ended unexpectedly, but the basic player cannot play these videos (WebM), so the web player is used; it still falls back by itself if it fails.");
             }
 
             await StartWebPlayerAsync();
