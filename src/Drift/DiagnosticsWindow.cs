@@ -21,6 +21,7 @@ internal sealed class DiagnosticsWindow : Window
 
     public DiagnosticsWindow()
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         Title = "Connection test";
         ThemeManager.Attach(this);
         SetResourceReference(BackgroundProperty, "WindowBg");

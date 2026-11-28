@@ -77,6 +77,7 @@ internal sealed class IslandWindow : Window
 
     public IslandWindow(Rect monitorBoundsInPixels, IslandSettings settings, MediaSessionService service, bool desktopMode = false)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         _desktop = desktopMode;
         _monitorPx = monitorBoundsInPixels;
         _settings = settings;

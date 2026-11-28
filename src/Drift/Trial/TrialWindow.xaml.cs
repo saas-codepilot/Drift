@@ -72,6 +72,7 @@ public partial class TrialWindow : Window
 
     public TrialWindow()
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         InitializeComponent();
 
         SetVideo(SettingsStore.Load().VideoPaths.FirstOrDefault());

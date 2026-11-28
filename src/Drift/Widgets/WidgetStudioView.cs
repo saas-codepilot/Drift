@@ -39,7 +39,14 @@ internal sealed class WidgetStudioView : UserControl
     private bool _leftShown = true, _rightShown = true;
     private WidgetTray? _tray;
     private readonly StackPanel _props = new();
-    private readonly ListBox _list = new() { MaxHeight = 150 };
+    private readonly ListBox _list = CreateWidgetList();
+
+    private static ListBox CreateWidgetList()
+    {
+        var list = new ListBox { MaxHeight = 150 };
+        System.Windows.Automation.AutomationProperties.SetName(list, "Widgets on this layout");
+        return list;
+    }
     private readonly ComboBox _layoutBox = new();
     private readonly TextBox _layoutName = new();
     private readonly StackPanel _monitorRows = new();
@@ -143,6 +150,7 @@ internal sealed class WidgetStudioView : UserControl
         };
         var themeLabel = new TextBlock { Text = "Theme for new widgets", Margin = new Thickness(0, 0, 0, 3) };
         var themeBox = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
+        System.Windows.Automation.AutomationProperties.SetName(themeBox, "Theme for new widgets");
         foreach (WidgetTheme th in WidgetThemes.All) themeBox.Items.Add(new ComboBoxItem { Content = th.Name, Tag = th.Id, ToolTip = th.Description });
         themeBox.SelectedItem = themeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _s.DefaultTheme) ?? themeBox.Items[0];
         tray.SetTheme(_s.DefaultTheme);
@@ -637,6 +645,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddVariantCombo()
     {
         var box = new ComboBox();
+        System.Windows.Automation.AutomationProperties.SetName(box, "Layout variant");
         box.SelectionChanged += (_, _) =>
         {
             if (_loading || box.SelectedItem is not ComboBoxItem { Tag: string id }) return;
@@ -748,6 +757,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddText(string label, Func<WidgetConfig, string> get, Action<WidgetConfig, string> set, Func<string, bool>? valid, Func<WidgetConfig, bool> enabled, string hint, bool multiline = false)
     {
         var box = new TextBox();
+        System.Windows.Automation.AutomationProperties.SetName(box, label);
         if (multiline)
         {
             box.AcceptsReturn = true;
@@ -814,6 +824,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddSlider(string label, double min, double max, Func<WidgetConfig, double> get, Action<WidgetConfig, double> set, string format, string unit, Func<WidgetConfig, bool>? enabled = null)
     {
         var slider = new Slider { Minimum = min, Maximum = max, SmallChange = (max - min) / 200, LargeChange = (max - min) / 20 };
+        System.Windows.Automation.AutomationProperties.SetName(slider, label); // the label is outside the small grid that holds the slider and its value
         var value = new TextBlock { Width = 62, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Medium, Margin = new Thickness(8, 0, 0, 0) };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -840,6 +851,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddCombo<T>(string label, List<(string Text, T Value)> items, Func<WidgetConfig, T> get, Action<WidgetConfig, T> set, Func<WidgetConfig, bool>? enabled = null)
     {
         var box = new ComboBox();
+        System.Windows.Automation.AutomationProperties.SetName(box, label);
         foreach ((string text, T value) in items) box.Items.Add(new ComboBoxItem { Content = text, Tag = value });
         box.SelectionChanged += (_, _) =>
         {
@@ -866,6 +878,7 @@ internal sealed class WidgetStudioView : UserControl
     private void AddFontCombo(List<string> fonts)
     {
         var box = new ComboBox { MaxDropDownHeight = 320 };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Font");
         foreach (string f in fonts) box.Items.Add(new ComboBoxItem { Content = f, Tag = f, FontFamily = new FontFamily(f) });
         box.SelectionChanged += (_, _) =>
         {
@@ -1074,6 +1087,7 @@ internal sealed class WidgetStudioView : UserControl
             int index = i;
             var label = new TextBlock { Text = m.Describe(), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 2) };
             var box = new ComboBox { Margin = new Thickness(0, 0, 0, 2) };
+            System.Windows.Automation.AutomationProperties.SetName(box, "Layout for " + m.Describe());
             var none = new ComboBoxItem { Content = "Default layout", Tag = "" };
             box.Items.Add(none);
             box.SelectedItem = none;

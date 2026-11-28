@@ -186,6 +186,7 @@ internal sealed class VisualizerWindow : Window
 
     public VisualizerWindow()
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         Title = "Drift visualizer";
         WindowStyle = WindowStyle.None;
         WindowState = WindowState.Maximized;

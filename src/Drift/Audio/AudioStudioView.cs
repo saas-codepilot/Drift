@@ -58,6 +58,7 @@ internal sealed class NamePrompt : Window
 
     public NamePrompt(string title, string initial, Func<string, string?> validate)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         Title = title;
         ThemeManager.Attach(this);
         SetResourceReference(BackgroundProperty, "WindowBg");
@@ -230,6 +231,7 @@ internal sealed class AudioStudioView : Grid
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        System.Windows.Automation.AutomationProperties.SetName(s, label); // read as its label, e.g. "Sensitivity"
         s.Minimum = min;
         s.Maximum = max;
         s.SmallChange = step;
@@ -285,6 +287,7 @@ internal sealed class AudioStudioView : Grid
             Edit(s => EqPresets.Apply(s, name));
             Load();
         };
+        System.Windows.Automation.AutomationProperties.SetName(_preset, "Equalizer preset");
         top.Children.Add(_preset);
         _modified.VerticalAlignment = VerticalAlignment.Center;
         _modified.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -373,6 +376,9 @@ internal sealed class AudioStudioView : Grid
         slider.HorizontalAlignment = HorizontalAlignment.Center;
         slider.VerticalAlignment = VerticalAlignment.Center;
         slider.ToolTip = "Double-click to set 0 dB";
+        // Read as "Equalizer 1k" (or "Equalizer Preamp"), not as the tip text; the tip stays available as help.
+        System.Windows.Automation.AutomationProperties.SetName(slider, "Equalizer " + label);
+        System.Windows.Automation.AutomationProperties.SetHelpText(slider, "Double-click to set 0 dB");
         slider.MouseDoubleClick += (_, _) => slider.Value = 0;
         value.HorizontalAlignment = HorizontalAlignment.Center;
         value.Margin = new Thickness(0, 4, 0, 0);
@@ -506,6 +512,7 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(Note("What the visualizer and the tempo detector listen to: everything Windows plays, one application (a browser, Spotify, VLC...), or only the Drift Player. Listening to one application uses Windows' own per-application capture: nothing is installed and the application's sound is not changed."));
         var sourceRow = Wrap();
         _source.MinWidth = 320;
+        System.Windows.Automation.AutomationProperties.SetName(_source, "Sound the visualizer listens to");
         _source.Margin = new Thickness(0, 0, 12, 6);
         _source.SelectionChanged += (_, _) =>
         {
@@ -548,6 +555,7 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(PresetPicker);
         var presetRow = Wrap();
         _vpreset.MinWidth = 200;
+        System.Windows.Automation.AutomationProperties.SetName(_vpreset, "Visualizer preset");
         _vpreset.Margin = new Thickness(0, 0, 12, 6);
         _vpreset.SelectionChanged += (_, _) =>
         {

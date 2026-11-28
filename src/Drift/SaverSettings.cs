@@ -45,6 +45,12 @@ internal sealed class SaverSettings
     /// <summary>Minutes the screen saver runs before the PC sleeps (only used when <see cref="SleepAfterSaver"/> is on).</summary>
     public int SleepAfterMinutes { get; set; } = SleepTimer.DefaultMinutes;
 
+    /// <summary>
+    /// When true, moving the mouse ends the screen saver, like Windows' own screen savers. Off by default: then the mouse only shows the pointer, so
+    /// the Dynamic Island and the player controls in the screen saver can be used with it (a key, click, wheel or touch still ends the saver).
+    /// </summary>
+    public bool EndOnMouseMove { get; set; }
+
     /// <summary>When true the screen saver does not start (Windows idle start or tray "Start screensaver" still works manually).</summary>
     public bool Paused { get; set; }
 

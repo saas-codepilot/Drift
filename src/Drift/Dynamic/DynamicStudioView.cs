@@ -740,7 +740,7 @@ internal sealed class DynamicStudioView : Grid
     private void ShowShortcutResult(ShortcutResult result, bool showReset = false)
     {
         _shortcutNote.Text = result.Message;
-        _shortcutNote.Foreground = result.Ok ? (Brush)TryFindResource("Muted") ?? Brushes.Gray : Brushes.OrangeRed;
+        _shortcutNote.SetResourceReference(TextBlock.ForegroundProperty, result.Ok ? "Muted" : "Danger"); // the theme's own colours, readable in Light and Dark
         if (showReset) _shortcutButton.Content = _s.ToggleShortcut;
     }
 

@@ -37,6 +37,7 @@ internal sealed class WidgetStylePicker : Window
 
     public WidgetStylePicker(WidgetTypeInfo type, IReadOnlyList<WidgetPreset> highlighted, string theme, IReadOnlyCollection<string> favourites)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         _type = type;
         _theme = theme;
         _favourites = favourites.ToList();

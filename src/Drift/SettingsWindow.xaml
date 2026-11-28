@@ -334,11 +334,11 @@
                             <!-- filters: one row of equal-height controls that wraps cleanly on a narrow window -->
                     <WrapPanel>
                         <TextBox x:Name="SearchBox" Width="260" Margin="0,0,10,8" Tag="Search videos, places, descriptions" ToolTip="Search titles, places and descriptions" />
-                        <ComboBox x:Name="ResolutionBox" Width="150" Margin="0,0,10,8" />
-                        <ComboBox x:Name="DurationBox" Width="150" Margin="0,0,10,8" />
-                        <ComboBox x:Name="StatusBox" Width="160" Margin="0,0,10,8" />
+                        <ComboBox x:Name="ResolutionBox" AutomationProperties.Name="Filter by resolution" Width="150" Margin="0,0,10,8" />
+                        <ComboBox x:Name="DurationBox" AutomationProperties.Name="Filter by length" Width="150" Margin="0,0,10,8" />
+                        <ComboBox x:Name="StatusBox" AutomationProperties.Name="Filter by download status" Width="160" Margin="0,0,10,8" />
                         <ComboBox x:Name="SortBox" Width="170" Margin="0,0,10,8" ToolTip="Sort order" />
-                        <ComboBox x:Name="ViewBox" Width="100" Margin="0,0,0,8" />
+                        <ComboBox x:Name="ViewBox" AutomationProperties.Name="Show as grid or list" Width="100" Margin="0,0,0,8" />
                     </WrapPanel>
 
                     <WrapPanel Margin="0,2,0,0">
@@ -431,7 +431,7 @@
                                Text="Add your own video files. MP4 with H.264 video works everywhere; WebM, OGV and MKV need the WebView2 Runtime. They are mixed with your library videos. A low-resolution file is shown at its real size and is never enlarged and relabelled as HD." />
 
                     <Grid Grid.Row="1" Margin="0,10,0,0">
-                        <ListBox x:Name="CustomList" SelectionMode="Extended" HorizontalContentAlignment="Stretch">
+                        <ListBox x:Name="CustomList" AutomationProperties.Name="Your own videos" SelectionMode="Extended" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="4,6" LastChildFill="True">
@@ -525,6 +525,11 @@
                                                 <TextBlock Text="minutes without keyboard or mouse use" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             </StackPanel>
 
+                                            <TextBlock Text="Ending the screen saver" FontWeight="SemiBold" Margin="0,20,0,0" />
+                                            <CheckBox x:Name="MouseEndsCheck" Margin="0,6,0,0" Content="End the screen saver when the mouse moves" />
+                                            <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyMuted}" Margin="22,6,0,0"
+                                                       Text="Off: moving the mouse only shows the pointer, so you can use the Dynamic Island and the player controls in the screen saver. A key, a click, the wheel or a touch ends it. On: a small movement is ignored, a real one ends the screen saver like Windows' own, and the Island can then not be used with the mouse." />
+
                                             <TextBlock Text="Sleep the PC afterwards" FontWeight="SemiBold" Margin="0,20,0,0" />
                                             <CheckBox x:Name="SleepCheck" Margin="0,6,0,0" Content="Put the PC to sleep after the screen saver has been running without a break"
                                                       Checked="OnSleepOptionChanged" Unchecked="OnSleepOptionChanged" />
@@ -534,7 +539,7 @@
                                                 <TextBlock Text="minutes of screen saver" VerticalAlignment="Center" Margin="8,0,0,0" />
                                             </StackPanel>
                                             <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyMuted}" Margin="22,6,0,0"
-                                                       Text="The count starts when the screen saver itself starts (from Windows after the idle time, or from Start Screensaver / Save and test), not when this window opens. Moving the mouse or pressing a key ends the saver and cancels the count. Windows' power settings still apply: if sleep is turned off there, or another program refuses it, nothing happens and the reason is written to the log. 1 minute is for testing only." />
+                                                       Text="The count starts when the screen saver itself starts (from Windows after the idle time, or from Start Screensaver / Save and test), not when this window opens. Ending the screen saver (see above) cancels the count. Windows' power settings still apply: if sleep is turned off there, or another program refuses it, nothing happens and the reason is written to the log. 1 minute is for testing only." />
 
                                             <WrapPanel Margin="0,16,0,0">
                                                 <Button Content="Install as my Windows screen saver" Style="{StaticResource PrimaryButton}" Click="OnInstallScrClick" Margin="0,0,8,8" />
@@ -545,7 +550,7 @@
                                             <TextBlock x:Name="ScrResultText" TextWrapping="Wrap" Margin="0,12,0,0" />
 
                                             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,20,0,0"
-                                                       Text="Install saves your settings, copies this program to your user folder as Drift.scr and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The small preview box in Windows' own dialog shows the Drift icon (not the video); the Settings button there opens this window. Your own copy stays where it is." />
+                                                       Text="Install saves your settings, puts this program as Drift.scr in Drift's program folder (%LocalAppData%\Programs\Drift, where the installer also keeps it) and selects it in Windows (no administrator rights needed). Windows then runs it with /s after the idle time. The small preview box in Windows' own dialog shows the Drift icon (not the video); the Settings button there opens this window. Your own copy stays where it is." />
                                         </StackPanel></ContentControl>
                                     </ScrollViewer>
                                 </TabItem>
@@ -676,7 +681,7 @@
                                             </StackPanel>
                                         </ContentControl>
                                         <Grid Grid.Row="1">
-                                            <ListBox x:Name="PlaylistList" SelectionMode="Single" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
+                                            <ListBox x:Name="PlaylistList" AutomationProperties.Name="Videos in the playlist" SelectionMode="Single" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
                                                 <ListBox.ItemTemplate>
                                                     <DataTemplate>
                                                         <DockPanel Margin="4,5" LastChildFill="True">
