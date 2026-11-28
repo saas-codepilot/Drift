@@ -8,9 +8,22 @@ name: Build and test
 # What it does NOT check: fullscreen display, video playback, crossfades, real downloads from the video
 # source, exit-on-input, or the playback trial. A hosted CI runner has no real monitor, sound
 # device, or user input, so those must be tested by hand on a Windows PC (see the README).
+#
+# Release policy (permanent):
+#   - Pushes and merges to main, pull requests and manual runs compile and test only. They upload nothing
+#     and never create or update a release: bug fixes, refactoring and code-only changes publish no build.
+#   - A downloadable build (Drift-win.zip with the installer, Drift.exe and Drift.scr, plus the 'latest-build'
+#     release) is published only when someone asks for it: Actions > Build and test > Run workflow, branch
+#     main, with "Publish a downloadable build" ticked. It is meant for UI/UX changes and for main features
+#     being added, removed or changed. Every normal check must pass first; the publishing steps run last.
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a downloadable build (installer, Drift-win.zip and the 'latest-build' release). Only on main; only when a release was asked for."
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -40,9 +53,16 @@ jobs:
   build:
     runs-on: windows-latest
     permissions:
-      contents: write # only used by the fallback release step below
-      actions: write # only used to delete this repository's older build artifacts before uploading new ones
+      contents: write # only used by the manual release step below
+      actions: write # only used by a manual release, to delete older build artifacts before uploading new ones
     steps:
+      - name: Refuse to publish from a branch other than main
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref != 'refs/heads/main'
+        shell: pwsh
+        run: |
+          Write-Host "::error title=Release not published::A downloadable build is only published from main. Run the workflow again on main with 'Publish a downloadable build' ticked, or untick it to run the checks only."
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
@@ -92,7 +112,7 @@ jobs:
       # The free plan has 500 MB of artifact storage for the whole account. Each run uploads about 50 MB, so the uploads of earlier runs are
       # deleted first: only the newest build and test results are kept. Never fails the run; the log says what was removed.
       - name: Free artifact storage (delete older runs' Drift-win and test-results)
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         continue-on-error: true
         shell: pwsh
         env:
@@ -108,9 +128,9 @@ jobs:
           }
           Write-Host "Deleted $count older artifact(s)."
 
-      # Pull requests only verify: they compile and test, but upload nothing (no downloadable build). Pushes to main still upload.
+      # Normal runs only compile and test; nothing is uploaded unless a release was asked for (see the release policy at the top).
       - name: Upload test results
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         continue-on-error: true # a full artifact quota must not skip the installer and smoke tests below; the step's own log says when it happens
         uses: actions/upload-artifact@v4
         with:
@@ -423,9 +443,10 @@ jobs:
             Write-Host "::warning title=LIVE::no live reports were written"
           }
 
-      - name: Publish the build as the rolling 'latest-build' release (fallback when artifact storage is full)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
+      # Only for a release that was asked for (manual run on main with "Publish a downloadable build"). A failure here fails the run, so a
+      # requested release that did not happen is never shown as green.
+      - name: Publish the build as the rolling 'latest-build' release (manual release only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -436,10 +457,10 @@ jobs:
           gh release create latest-build Drift-win.zip --prerelease --target $env:GITHUB_SHA --title "Latest CI build ($($env:GITHUB_SHA.Substring(0,7)))" --notes "Built by CI run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA. Installer (Drift-Setup.exe), Drift.scr and Drift.exe are inside Drift-win.zip. CI-built: not tested on a real PC."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # A full storage quota is not a problem with the code, so it must not fail the run: the step then only warns. On main the same build is
-      # also published as the 'latest-build' release above, which does not count against the artifact quota.
+      # Manual release only. A full storage quota must not fail it: the step then only warns, because the same build is already in the
+      # 'latest-build' release above, which does not count against the artifact quota.
       - name: Upload Windows build
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         id: upload_build
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -451,4 +472,4 @@ jobs:
       - name: Note when the Windows build could not be uploaded
         if: steps.upload_build.outcome == 'failure'
         shell: pwsh
-        run: Write-Host "::warning title=Drift-win not uploaded::The build passed, but GitHub refused the upload (usually the account's artifact storage quota, which GitHub recalculates every 6 to 12 hours). On main the build is also in the 'latest-build' release."
+        run: Write-Host "::warning title=Drift-win not uploaded::The build passed, but GitHub refused the upload (usually the account's artifact storage quota, which GitHub recalculates every 6 to 12 hours). The same build is in the 'latest-build' release."
