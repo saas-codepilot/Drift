@@ -67,6 +67,13 @@ internal static class LegacyMigration
             }
 
             ScreenSaverRegistration reg = ScreenSaverRegistration.CreateDefault();
+            if (reg.MigrateLegacyCopy())
+            {
+                // Windows reads the new path when it next starts the screen saver; tell it the settings changed, keeping the user's idle time.
+                ScreenSaverStatus moved = reg.GetStatus();
+                if (moved.Active && moved.TimeoutSeconds > 0) WindowsDesktop.ApplyScreenSaverSettings(moved.TimeoutSeconds);
+            }
+
             ScreenSaverStatus status = reg.GetStatus();
             if (status.Path is not null && string.Equals(Path.GetFileName(status.Path), OldScreenSaver, StringComparison.OrdinalIgnoreCase)
                 && exe is not null && !reg.IsMultiFileBuild)

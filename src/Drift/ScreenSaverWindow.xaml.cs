@@ -125,6 +125,7 @@ public partial class ScreenSaverWindow : Window
     internal void MoveTo(Rect boundsInPixels)
     {
         _boundsInPixels = boundsInPixels;
+        _placementRetries = 0;
         _label = $"monitor {boundsInPixels.X:0},{boundsInPixels.Y:0} ({boundsInPixels.Width:0}x{boundsInPixels.Height:0})";
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
@@ -144,6 +145,15 @@ public partial class ScreenSaverWindow : Window
         // Position in physical pixels so the window covers the monitor exactly,
         // regardless of DPI scaling or monitor arrangement.
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
+
+        // Moving onto a monitor with another scaling (or a Panorama window that spans several) makes Windows and WPF rescale the window, which
+        // leaves it too big or too small. The hook answers Windows' size question with the pixels asked for; anything that still moves or
+        // resizes the window afterwards is put back (see Reassert).
+        HwndSource.FromHwnd(hwnd)?.AddHook(PlacementHook);
+        DpiChanged += (_, _) => QueueReassert();
+        SizeChanged += (_, _) => QueueReassert();
+        LocationChanged += (_, _) => QueueReassert();
+
         bool ok = SetWindowPos(
             hwnd,
             HwndTopmost,
@@ -156,8 +166,67 @@ public partial class ScreenSaverWindow : Window
         if (!ok)
         {
             AppLog.Error($"SetWindowPos failed (Win32 error {Marshal.GetLastWin32Error()}); falling back to maximized.");
+            _placementFailed = true;
             WindowState = WindowState.Maximized;
+            return;
         }
+
+        Reassert();
+    }
+
+    // ---- exact placement on monitors with different scaling ----
+
+    private bool _placementFailed, _reassertQueued;
+    private int _placementRetries;
+
+    /// <summary>The monitor area (physical pixels) this window must cover.</summary>
+    internal Rect WantedBoundsInPixels => _boundsInPixels;
+
+    private IntPtr PlacementHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == SaverPlacement.WmGetDpiScaledSize && !_placementFailed && SaverPlacement.AnswerScaledSize(lParam, _boundsInPixels))
+        {
+            handled = true;
+            return new IntPtr(1);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void QueueReassert()
+    {
+        if (_reassertQueued || _closed || _placementFailed) return;
+        _reassertQueued = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _reassertQueued = false;
+            Reassert();
+        }), DispatcherPriority.Send);
+    }
+
+    /// <summary>Puts the window back on its monitor area when its real rectangle is anywhere else (after a DPI change, for example).</summary>
+    private void Reassert()
+    {
+        if (_placementFailed || _closed) return;
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out NativeRect r)) return;
+        var now = new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        if (!SaverPlacement.NeedsReplace(now, _boundsInPixels))
+        {
+            _placementRetries = 0;
+            return;
+        }
+
+        if (++_placementRetries > SaverPlacement.MaxRetries)
+        {
+            if (_placementRetries == SaverPlacement.MaxRetries + 1)
+                AppLog.Error($"[{_label}] Windows keeps the window at {now} instead of {_boundsInPixels}; leaving it there.");
+            return;
+        }
+
+        AppLog.Info($"[{_label}] The window was moved or resized to {now} (a display scaling change); putting it back on {_boundsInPixels}.");
+        SetWindowPos(hwnd, HwndTopmost, (int)_boundsInPixels.X, (int)_boundsInPixels.Y, (int)_boundsInPixels.Width, (int)_boundsInPixels.Height,
+            SwpShowWindow | SwpNoActivate);
     }
 
     // ---- start ----
@@ -678,11 +747,50 @@ public partial class ScreenSaverWindow : Window
 
     private static readonly IntPtr HwndTopmost = new(-1);
     private const uint SwpShowWindow = 0x0040;
+    private const uint SwpNoActivate = 0x0010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(
         IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+}
+
+/// <summary>
+/// How a screen saver window keeps covering exactly its monitor area in physical pixels when monitors use different scaling. Windows asks a
+/// per-monitor-aware window what size it wants at a new DPI (WM_GETDPISCALEDSIZE) and then resizes it (WM_DPICHANGED); the answer here is
+/// always the same pixels, and a window that still ends up elsewhere is put back.
+/// </summary>
+internal static class SaverPlacement
+{
+    public const int WmDpiChanged = 0x02E0;
+    public const int WmGetDpiScaledSize = 0x02E4;
+
+    /// <summary>How many times in a row the window is put back before Drift accepts where Windows keeps it (no endless tug of war).</summary>
+    public const int MaxRetries = 3;
+
+    /// <summary>True when the window is more than half a pixel away from the area it must cover.</summary>
+    public static bool NeedsReplace(Rect actual, Rect wanted) =>
+        Math.Abs(actual.X - wanted.X) > 0.5 || Math.Abs(actual.Y - wanted.Y) > 0.5
+        || Math.Abs(actual.Width - wanted.Width) > 0.5 || Math.Abs(actual.Height - wanted.Height) > 0.5;
+
+    /// <summary>
+    /// Answers WM_GETDPISCALEDSIZE: writes the wanted size in pixels into the SIZE that <paramref name="sizePointer"/> points to, so the DPI
+    /// change keeps the window's pixel size. Returns false (Windows then scales as usual) when there is no usable size.
+    /// </summary>
+    public static bool AnswerScaledSize(IntPtr sizePointer, Rect wanted)
+    {
+        if (sizePointer == IntPtr.Zero || wanted.IsEmpty || wanted.Width < 1 || wanted.Height < 1) return false;
+        Marshal.WriteInt32(sizePointer, 0, (int)wanted.Width);
+        Marshal.WriteInt32(sizePointer, 4, (int)wanted.Height);
+        return true;
+    }
 }
 
 /// <summary>Which keys do not count as "the user came back" for the screen saver.</summary>

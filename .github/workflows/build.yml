@@ -8,9 +8,22 @@ name: Build and test
 # What it does NOT check: fullscreen display, video playback, crossfades, real downloads from the video
 # source, exit-on-input, or the playback trial. A hosted CI runner has no real monitor, sound
 # device, or user input, so those must be tested by hand on a Windows PC (see the README).
+#
+# Release policy (permanent):
+#   - Pushes and merges to main, pull requests and manual runs compile and test only. They upload nothing
+#     and never create or update a release: bug fixes, refactoring and code-only changes publish no build.
+#   - A downloadable build (Drift-win.zip with the installer, Drift.exe and Drift.scr, plus the 'latest-build'
+#     release) is published only when someone asks for it: Actions > Build and test > Run workflow, branch
+#     main, with "Publish a downloadable build" ticked. It is meant for UI/UX changes and for main features
+#     being added, removed or changed. Every normal check must pass first; the publishing steps run last.
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a downloadable build (installer, Drift-win.zip and the 'latest-build' release). Only on main; only when a release was asked for."
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -40,9 +53,16 @@ jobs:
   build:
     runs-on: windows-latest
     permissions:
-      contents: write # only used by the fallback release step below
-      actions: write # only used to delete this repository's older build artifacts before uploading new ones
+      contents: write # only used by the manual release step below
+      actions: write # only used by a manual release, to delete older build artifacts before uploading new ones
     steps:
+      - name: Refuse to publish from a branch other than main
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref != 'refs/heads/main'
+        shell: pwsh
+        run: |
+          Write-Host "::error title=Release not published::A downloadable build is only published from main. Run the workflow again on main with 'Publish a downloadable build' ticked, or untick it to run the checks only."
+          exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
@@ -92,7 +112,7 @@ jobs:
       # The free plan has 500 MB of artifact storage for the whole account. Each run uploads about 50 MB, so the uploads of earlier runs are
       # deleted first: only the newest build and test results are kept. Never fails the run; the log says what was removed.
       - name: Free artifact storage (delete older runs' Drift-win and test-results)
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         continue-on-error: true
         shell: pwsh
         env:
@@ -108,8 +128,9 @@ jobs:
           }
           Write-Host "Deleted $count older artifact(s)."
 
+      # Normal runs only compile and test; nothing is uploaded unless a release was asked for (see the release policy at the top).
       - name: Upload test results
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         continue-on-error: true # a full artifact quota must not skip the installer and smoke tests below; the step's own log says when it happens
         uses: actions/upload-artifact@v4
         with:
@@ -206,6 +227,63 @@ jobs:
           if (Test-Path $lnk) { throw "Start Menu shortcut remains after uninstall" }
           if (Test-Path (Join-Path $dir "Drift.exe")) { throw "Drift.exe remains after uninstall" }
           Write-Host "Uninstalled OK."
+
+          # ---- Without the .NET 8 Desktop Runtime the setup stops, installs nothing and fails (an empty folder stands in for a PC without it) ----
+          $noRuntime = Join-Path $env:RUNNER_TEMP "no-dotnet"
+          New-Item -ItemType Directory -Force -Path $noRuntime | Out-Null
+          $dirNo = Join-Path $env:RUNNER_TEMP "drift-install-noruntime"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dirNo`"","/DOTNETROOT=`"$noRuntime`"","/LOG=`"$env:RUNNER_TEMP\setup-noruntime.log`"" -Wait -PassThru
+          if ($p.ExitCode -eq 0) { throw "setup reported success although the .NET 8 Desktop Runtime is missing" }
+          if (Test-Path (Join-Path $dirNo "Drift.exe")) { throw "setup installed Drift although the .NET 8 Desktop Runtime is missing" }
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\setup-noruntime.log" -Pattern ".NET 8 Desktop Runtime (x64) is not installed" -SimpleMatch -Quiet)) { throw "the setup log does not say why it stopped" }
+          Write-Host "Missing runtime: setup stopped with exit code $($p.ExitCode) and installed nothing."
+          # The runner's real .NET folder passes the same check.
+          $real = Join-Path $env:ProgramFiles "dotnet"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dirNo`"","/DOTNETROOT=`"$real`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path (Join-Path $dirNo "Drift.exe"))) { throw "setup refused the runner's real .NET 8 Desktop Runtime in $real (exit $($p.ExitCode))" }
+          Start-Process (Join-Path $dirNo "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Write-Host "Runtime present: setup installed normally."
+
+          # ---- "Use Drift as my screen saver" takes effect at once; uninstall removes it and Drift's own start-up entry ----
+          Add-Type -Namespace Native -Name Spi -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint winIni);'
+          function Get-SaverActive { $v = 0; [void][Native.Spi]::SystemParametersInfo(0x0010, 0, [ref]$v, 0); return $v }
+          function Get-SaverTimeout { $v = 0; [void][Native.Spi]::SystemParametersInfo(0x000E, 0, [ref]$v, 0); return $v }
+          $desktop = "HKCU:\Control Panel\Desktop"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          if (-not (Test-Path $run)) { New-Item -Path $run -Force | Out-Null } # a fresh runner profile may not have the key yet; Drift creates it the same way
+          # Windows' live setting is switched off WITHOUT writing the registry: only a setup that tells Windows can switch it on again.
+          $off = 0; [void][Native.Spi]::SystemParametersInfo(0x0011, 0, [ref]$off, 0)
+          if ((Get-SaverActive) -ne 0) { throw "could not prepare the test (screen saver still active)" }
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"","/TASKS=`"setscr`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer (setscr) exit code $($p.ExitCode)" }
+          $scr = (Get-ItemProperty -Path $desktop -Name "SCRNSAVE.EXE" -ErrorAction SilentlyContinue)."SCRNSAVE.EXE"
+          if ($scr -ine (Join-Path $dir "Drift.scr")) { throw "SCRNSAVE.EXE is '$scr', expected the installed Drift.scr" }
+          if ((Get-SaverActive) -ne 1) { throw "Windows was not told: the live screen saver setting is still off after setup" }
+          if ((Get-SaverTimeout) -le 0) { throw "no idle time is set after setup" }
+          Write-Host "Screen saver applied at once: active $(Get-SaverActive), idle $(Get-SaverTimeout) s, $scr"
+          # Drift's own "Start with Windows" switch writes this value; setup did not, but uninstall must still remove it.
+          Set-ItemProperty -Path $run -Name "Drift" -Value "`"$(Join-Path $dir 'Drift.exe')`" /tray"
+          # A copy left by older versions' "Install" button.
+          $legacy = Join-Path $env:LOCALAPPDATA "Drift\Drift.scr"
+          New-Item -ItemType Directory -Force -Path (Split-Path $legacy) | Out-Null
+          Copy-Item (Join-Path $dir "Drift.scr") $legacy
+          Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Start-Sleep -Seconds 3
+          if ((Get-ItemProperty -Path $desktop -Name "SCRNSAVE.EXE" -ErrorAction SilentlyContinue)."SCRNSAVE.EXE") { throw "SCRNSAVE.EXE remains after uninstall" }
+          if ((Get-SaverActive) -ne 0) { throw "Windows still has the screen saver switched on after uninstall" }
+          if ((Get-ItemProperty -Path $run -Name "Drift" -ErrorAction SilentlyContinue).Drift) { throw "the Drift start-up entry remains after uninstall" }
+          if (Test-Path $legacy) { throw "the old copy $legacy remains after uninstall" }
+          Write-Host "Uninstall removed the screen saver setting (applied at once), the start-up entry and the old copy."
+
+          # ---- A start-up entry that starts another copy of Drift is not this installation's, and stays ----
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "reinstall exit code $($p.ExitCode)" }
+          Set-ItemProperty -Path $run -Name "Drift" -Value "`"C:\Portable\Drift\Drift.exe`" /tray"
+          Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Start-Sleep -Seconds 3
+          if (-not (Get-ItemProperty -Path $run -Name "Drift" -ErrorAction SilentlyContinue).Drift) { throw "uninstall removed a start-up entry of another Drift copy" }
+          Remove-ItemProperty -Path $run -Name "Drift"
+          Write-Host "A start-up entry of another copy is left alone."
           Copy-Item $setup dist/Drift-Setup.exe
 
       - name: Smoke test - the .scr starts in /p mode and exits cleanly
@@ -366,9 +444,10 @@ jobs:
             Write-Host "::warning title=LIVE::no live reports were written"
           }
 
-      - name: Publish the build as the rolling 'latest-build' release (fallback when artifact storage is full)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
+      # Only for a release that was asked for (manual run on main with "Publish a downloadable build"). A failure here fails the run, so a
+      # requested release that did not happen is never shown as green.
+      - name: Publish the build as the rolling 'latest-build' release (manual release only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -379,9 +458,10 @@ jobs:
           gh release create latest-build Drift-win.zip --prerelease --target $env:GITHUB_SHA --title "Latest CI build ($($env:GITHUB_SHA.Substring(0,7)))" --notes "Built by CI run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA. Installer (Drift-Setup.exe), Drift.scr and Drift.exe are inside Drift-win.zip. CI-built: not tested on a real PC."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # A full storage quota is not a problem with the code, so it must not fail the run: the step then only warns. On main the same build is
-      # also published as the 'latest-build' release above, which does not count against the artifact quota.
+      # Manual release only. A full storage quota must not fail it: the step then only warns, because the same build is already in the
+      # 'latest-build' release above, which does not count against the artifact quota.
       - name: Upload Windows build
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         id: upload_build
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -393,4 +473,4 @@ jobs:
       - name: Note when the Windows build could not be uploaded
         if: steps.upload_build.outcome == 'failure'
         shell: pwsh
-        run: Write-Host "::warning title=Drift-win not uploaded::The build passed, but GitHub refused the upload (usually the account's artifact storage quota, which GitHub recalculates every 6 to 12 hours). On main the build is also in the 'latest-build' release."
+        run: Write-Host "::warning title=Drift-win not uploaded::The build passed, but GitHub refused the upload (usually the account's artifact storage quota, which GitHub recalculates every 6 to 12 hours). The same build is in the 'latest-build' release."

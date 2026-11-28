@@ -3,8 +3,9 @@
   Installs Drift as your Windows screen saver.
 
 .DESCRIPTION
-  Default (no administrator needed): copies Drift.scr to %LOCALAPPDATA%\Drift and tells
-  Windows (current user) to use it after -Minutes of inactivity.
+  Default (no administrator needed): copies Drift.scr to %LOCALAPPDATA%\Programs\Drift (the same folder
+  the installer uses, so there is only ever one Drift.scr that Windows runs) and tells Windows (current user)
+  to use it after -Minutes of inactivity. An older copy in %LOCALAPPDATA%\Drift is removed.
 
   With -System (run PowerShell as administrator): also copies it to C:\Windows\System32 so it appears in the list inside
   Windows' own Screen Saver Settings dialog.
@@ -28,12 +29,14 @@ if ($System) {
   if (-not $isAdmin) { throw "-System needs PowerShell started as administrator (right-click, Run as administrator)." }
   $target = Join-Path $env:SystemRoot "System32\Drift.scr"
 } else {
-  $folder = Join-Path $env:LOCALAPPDATA "Drift"
+  $folder = Join-Path $env:LOCALAPPDATA "Programs\Drift"
   New-Item -ItemType Directory -Force -Path $folder | Out-Null
   $target = Join-Path $folder "Drift.scr"
 }
 
-Copy-Item -Path $ScrPath -Destination $target -Force
+if ((Resolve-Path $ScrPath).Path -ine $target) { Copy-Item -Path $ScrPath -Destination $target -Force }
+$legacy = Join-Path $env:LOCALAPPDATA "Drift\Drift.scr"
+if (Test-Path $legacy) { try { Remove-Item $legacy -Force } catch { Write-Host "Could not delete the old copy $legacy ($($_.Exception.Message))." } }
 $key = "HKCU:\Control Panel\Desktop"
 Set-ItemProperty -Path $key -Name "SCRNSAVE.EXE" -Value $target
 Set-ItemProperty -Path $key -Name "ScreenSaveActive" -Value "1"
