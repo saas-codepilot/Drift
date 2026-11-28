@@ -36,7 +36,7 @@ internal sealed class EdgeRenderer
                 case EdgeStyle.Wave: DrawWave(dc, sz, e, pal, edge, reach, swell); break;
                 case EdgeStyle.Aurora: DrawAurora(dc, sz, e, pal, edge, reach, swell, lowPower); break;
                 case EdgeStyle.Fluid: DrawFluid(dc, sz, e, pal, edge, reach, swell); break;
-                case EdgeStyle.Particles: DrawColumns(dc, sz, e, pal, edge, reach, swell, lowPower, 0.45); break;
+                case EdgeStyle.Particles: DrawColumns(dc, sz, e, pal, edge, reach, swell, lowPower, 0.6); break;
                 default: DrawColumns(dc, sz, e, pal, edge, reach, swell, lowPower, 1.0); break;
             }
         }
@@ -195,9 +195,12 @@ internal sealed class EdgeRenderer
         double len = Length(sz, side);
         int bars = (int)Math.Clamp(Math.Round(len / 18), 12, 120);
         double gap = Math.Min(4.0, len / bars * 0.25) / len;
+        // the side edges stop short of the corners, where the top and bottom bars already are, so the corners are not a pile of overlapping bars
+        double cut = side is EdgeSide.Left or EdgeSide.Right ? Math.Min(0.25, reach / len) : 0;
         for (int i = 0; i < bars; i++)
         {
             double a0 = i / (double)bars, a1 = (i + 1) / (double)bars, ac = (a0 + a1) / 2;
+            if (ac < cut || ac > 1 - cut) continue;
             double v = Sample(h, ac) * swell;
             Color c = Hue(pal, e, side, ac);
             if (v >= 0.012)
