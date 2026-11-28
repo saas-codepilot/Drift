@@ -104,9 +104,11 @@ public sealed class AccessibleNamesTests
             Window w = M3Ui.Host(root);
             try
             {
+                int before = AccessibleNames.Named;
                 w.Show();
                 M3Ui.Settle();
-
+                Assert.True(AccessibleNames.Named > before, "the Loaded hook named no control");
+                Assert.Equal("Play", AutomationProperties.GetName(play));
                 Assert.Equal("Play", Spoken(play));
                 Assert.Equal("Add widget", Spoken(caption));
                 Assert.Equal("Install as my Windows screen saver", Spoken(text)); // its own text, not the tooltip
@@ -144,7 +146,8 @@ public sealed class AccessibleNamesTests
                 var missing = new List<string>();
                 void Walk(DependencyObject d)
                 {
-                    if (d is FrameworkElement f && f.IsVisible && f is ButtonBase or Slider or ComboBox or TextBox && !AccessibleNames.Readable(Spoken(f)))
+                    // Parts of a control's own template (a slider's step buttons, a combo box's drop-down toggle) are read as part of that control.
+                    if (d is FrameworkElement f && f.IsVisible && f.TemplatedParent is null && f is ButtonBase or Slider or ComboBox or TextBox && !AccessibleNames.Readable(Spoken(f)))
                         missing.Add($"{f.GetType().Name} (content: {(f as ContentControl)?.Content}, tooltip: {f.ToolTip})");
                     for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
                 }

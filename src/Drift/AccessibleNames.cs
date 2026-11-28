@@ -18,6 +18,10 @@ namespace Drift;
 internal static class AccessibleNames
 {
     private static bool s_registered;
+    private static int s_named;
+
+    /// <summary>How many controls were given a name so far (for tests and diagnostics).</summary>
+    internal static int Named => Volatile.Read(ref s_named);
 
     /// <summary>Called once when Drift starts: every such control that loads anywhere in the app is checked.</summary>
     public static void Register()
@@ -60,6 +64,7 @@ internal static class AccessibleNames
         name.Bindings.Add(f is ContentControl ? new Binding(nameof(ContentControl.Content)) { RelativeSource = RelativeSource.Self } : new Binding { Source = "" });
         name.Bindings.Add(f is TextBox ? new Binding(nameof(FrameworkElement.Tag)) { RelativeSource = RelativeSource.Self } : new Binding { Source = "" });
         BindingOperations.SetBinding(f, AutomationProperties.NameProperty, name);
+        Interlocked.Increment(ref s_named);
 
         if (!Readable(AutomationProperties.GetName(f)) && LabelBefore(f) is { } label) AutomationProperties.SetLabeledBy(f, label);
     }

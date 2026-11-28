@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Windows;
 using Drift.Library;
@@ -601,14 +602,19 @@ public sealed class SaverInputPolicyTests
     }
 
     [Fact]
-    public void TheSaverWindow_MouseMoveOnlyChangesTheCursor_NeverEndsTheSaver()
+    public void TheSaverWindow_MouseMoveOnlyChangesTheCursor_UnlessTheUserChoseToEndOnMouseMove()
     {
         string code = Source("ScreenSaverWindow.xaml.cs");
         Assert.DoesNotContain("MouseMove +=", code);
-        foreach (string signature in new[] { "private void OnCursorActivity", "private void WakeCursor", "private void PollPointer" })
+        foreach (string signature in new[] { "private void OnCursorActivity", "private void WakeCursor" })
         {
             Assert.DoesNotContain("Exit", Method(code, signature));
         }
+
+        // The pointer poll may end the saver only behind the user's option (off by default, so the Island can be used with the mouse).
+        string poll = Method(code, "private void PollPointer");
+        Assert.Single(Regex.Matches(poll, "Exit"));
+        Assert.Contains("if (_settings.EndOnMouseMove && _mouseEnd.Observe(", poll);
 
         string wake = Method(code, "private void WakeCursor");
         Assert.Contains("Cursors.Arrow", wake);
