@@ -227,7 +227,7 @@ internal sealed class AudioAnalysisService
                 if (analyzer is null || analyzer.SampleRate != Math.Max(8000, rate)) _analyzer = analyzer = new SpectrumAnalyzer(rate);
                 analyzer.Write(buffer, count, started.Channels);
             };
-            cap.Stopped += _ => OnStopped(started);
+            cap.Stopped += error => OnStopped(started, error);
             cap.Start();
             Volatile.Write(ref _capture, cap);
             Volatile.Write(ref live, true);
@@ -236,30 +236,40 @@ internal sealed class AudioAnalysisService
         }
         catch (Exception ex)
         {
-            if (ex is AudioSourceUnavailableException) AppLog.Info("The chosen audio source is not available: " + ex.Message);
-            else AppLog.Error("The visualizer could not listen to the chosen sound", ex);
+            ReportProblem(ex);
             try { cap?.Dispose(); } catch (Exception) { }
-            Problem = ex is AudioSourceUnavailableException ? ex.Message : "Drift could not listen to the sound that is playing: " + ex.Message;
             Running = false;
             _capture = null;
             ScheduleRetry();
         }
     }
 
-    private void OnStopped(ILoopbackCapture which)
+    private void ReportProblem(Exception ex)
+    {
+        if (ex is AudioSourceUnavailableException) AppLog.Info("The chosen audio source is not available: " + ex.Message);
+        else AppLog.Error("The visualizer could not listen to the chosen sound", ex);
+        Problem = ex is AudioSourceUnavailableException ? ex.Message : "Drift could not listen to the sound that is playing: " + ex.Message;
+    }
+
+    private void OnStopped(ILoopbackCapture which, Exception? error)
     {
         // This is called on the capture's own thread (or a watcher's). Disposing a capture from its own thread waits for that thread to end, which
         // never happens, and the lock would freeze whoever opens or closes a visualizer: so the clean-up is handed to the thread pool.
-        ThreadPool.QueueUserWorkItem(_ => HandleStopped(which));
+        ThreadPool.QueueUserWorkItem(_ => HandleStopped(which, error));
     }
 
-    internal void HandleStopped(ILoopbackCapture which)
+    /// <summary>
+    /// A capture ended by itself. Without an error (the default device was switched) it is opened again quickly. With an error (Windows refused, or a
+    /// capture that starts in the background failed late) the reason is shown and it is tried again at the normal pace, not hammered every half second.
+    /// </summary>
+    internal void HandleStopped(ILoopbackCapture which, Exception? error = null)
     {
         lock (_lock)
         {
             if (!ReferenceEquals(which, _capture)) return;
             StopCapture();
-            if (_leases > 0) ScheduleRetry(TimeSpan.FromMilliseconds(500));
+            if (error is not null) ReportProblem(error);
+            if (_leases > 0) ScheduleRetry(error is null ? TimeSpan.FromMilliseconds(500) : null);
         }
     }
 

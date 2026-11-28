@@ -28,12 +28,8 @@ internal sealed class WidgetHost : Canvas
     {
         ClipToBounds = false;
         _timer.Tick += (_, _) => Tick();
-        Loaded += (_, _) =>
-        {
-            Tick();
-            if (!ManualTicks) _timer.Start();
-        };
-        Unloaded += (_, _) => _timer.Stop();
+        Loaded += (_, _) => Tick();
+        VisibleTimer.Bind(this, _timer, () => !ManualTicks, Tick); // only while on screen: a hidden settings window does no clock work
     }
 
     /// <summary>The widgets drawn right now, in layer order (back to front).</summary>

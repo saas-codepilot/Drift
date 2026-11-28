@@ -249,8 +249,7 @@ internal sealed class WidgetTray : Border
             if (!IsVisible) return;
             foreach (WidgetHost h in _hosts) h.TickNow();
         };
-        Loaded += (_, _) => _timer.Start();
-        Unloaded += (_, _) => _timer.Stop();
+        VisibleTimer.Bind(this, _timer); // only while the gallery is on screen (also not while the settings window is hidden)
     }
 
     private void Open(WidgetTypeMatch match)

@@ -18,6 +18,11 @@ internal interface IModeSurface : IDisposable
 
     /// <summary>Reads the opacity (and similar options) from the saved settings again.</summary>
     void Refresh();
+
+    /// <summary>Hides the window without closing it while a full-screen app, a game or Drift's screen saver is in front, and shows it again after.</summary>
+    void StepAside(bool aside)
+    {
+    }
 }
 
 /// <summary>
@@ -37,15 +42,53 @@ internal sealed class VisualizerModes : IDisposable
     private IReadOnlyList<Rect> _edgeAreas = Array.Empty<Rect>();
     private IModeSurface? _floating;
     private Rect _floatingRect;
-    private DispatcherTimer? _settle;
+    private DispatcherTimer? _settle, _frontCheck;
     private bool _started;
+    private readonly Func<bool> _somethingInFront;
 
-    public VisualizerModes(AudioStudio studio, Func<IReadOnlyList<Widgets.MonitorInfo>> monitors, Func<Action<Rect>, Action, IModeSurface> floating, Func<IModeSurface> edge)
+    /// <param name="somethingInFront">True while the edge visualizer must step aside: a full-screen app, game or presentation, or Drift's screen saver.</param>
+    public VisualizerModes(AudioStudio studio, Func<IReadOnlyList<Widgets.MonitorInfo>> monitors, Func<Action<Rect>, Action, IModeSurface> floating, Func<IModeSurface> edge,
+        Func<bool>? somethingInFront = null)
     {
         _studio = studio;
         _monitors = monitors;
         _floatingFactory = floating;
         _edgeFactory = edge;
+        _somethingInFront = somethingInFront ?? (() => Dynamic.DesktopContext.ScreensaverRunning() || Dynamic.DesktopContext.FullScreenAppInFront());
+    }
+
+    /// <summary>How often the edge visualizer checks whether a full-screen app or the screen saver came to the front (the Island checks as often).</summary>
+    public static readonly TimeSpan FrontCheckInterval = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// True while the edge windows are hidden because a full-screen app, game or presentation, or Drift's screen saver is in front. A full-monitor
+    /// see-through window on top of a full-screen game costs it frames and smoothness, and the picture would only cover the game or the saver.
+    /// </summary>
+    public bool EdgeSteppedAside { get; private set; }
+
+    /// <summary>Looks whether something full-screen is in front and hides or shows the edge windows to match. Called every <see cref="FrontCheckInterval"/>.</summary>
+    public void CheckFront()
+    {
+        bool aside;
+        try
+        {
+            aside = _edges.Count > 0 && _somethingInFront();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The edge visualizer could not check for full-screen apps", ex);
+            aside = false;
+        }
+
+        if (aside == EdgeSteppedAside) return;
+        EdgeSteppedAside = aside;
+        AppLog.Info(aside ? "Edge visualizer: a full-screen app or the screen saver is in front; hiding until it is gone." : "Edge visualizer: shown again.");
+        foreach (IModeSurface s in _edges) StepAside(s, aside);
+    }
+
+    private static void StepAside(IModeSurface s, bool aside)
+    {
+        try { s.StepAside(aside); } catch (Exception ex) { AppLog.Error("Hiding or showing an edge window failed", ex); }
     }
 
     public static VisualizerModes Shared => SharedLazy.Value;
@@ -75,6 +118,8 @@ internal sealed class VisualizerModes : IDisposable
             Apply();
         };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        _frontCheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = FrontCheckInterval };
+        _frontCheck.Tick += (_, _) => CheckFront();
         Apply();
     }
 
@@ -174,6 +219,9 @@ internal sealed class VisualizerModes : IDisposable
                 }
 
                 _edgeAreas = areas;
+                EdgeSteppedAside = false;
+                CheckFront(); // a full-screen app may already be in front
+                _frontCheck?.Start(); // checked only while edge windows exist
             }
             else
             {
@@ -242,6 +290,8 @@ internal sealed class VisualizerModes : IDisposable
         foreach (IModeSurface s in _edges) TryDispose(s);
         _edges.Clear();
         _edgeAreas = Array.Empty<Rect>();
+        _frontCheck?.Stop();
+        EdgeSteppedAside = false;
     }
 
     private static void TryDispose(IModeSurface? s)
@@ -256,6 +306,7 @@ internal sealed class VisualizerModes : IDisposable
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             _settle?.Stop();
+            _frontCheck?.Stop();
             _started = false;
         }
 
@@ -520,6 +571,13 @@ internal sealed class EdgeVisualizerWindow : Window, IModeSurface
     void IModeSurface.Show() => Show();
 
     public void Refresh() => Opacity = _studio.Settings.Edge.Opacity;
+
+    /// <summary>Hidden, its visualizer stops drawing and gives up its audio listener (it follows IsVisible); shown again without taking the focus.</summary>
+    public void StepAside(bool aside)
+    {
+        if (_disposing) return;
+        Visibility = aside ? Visibility.Hidden : Visibility.Visible;
+    }
 
     public void Dispose()
     {

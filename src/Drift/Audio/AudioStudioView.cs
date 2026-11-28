@@ -162,9 +162,9 @@ internal sealed class AudioStudioView : Grid
             UpdatePlayerStatus();
             UpdateSourceStatus();
         };
+        VisibleTimer.Bind(this, _tick); // the status lines only need updating while they can be seen
         Loaded += (_, _) =>
         {
-            _tick.Start();
             _studio.VisualizerChanged += OnVisualizerChanged;
             _studio.EqEdited += OnEqEdited;
             _modes.Changed += OnVisualizerChanged;
@@ -176,7 +176,6 @@ internal sealed class AudioStudioView : Grid
             _studio.VisualizerChanged -= OnVisualizerChanged;
             _studio.EqEdited -= OnEqEdited;
             _modes.Changed -= OnVisualizerChanged;
-            _tick.Stop();
             _player.Stop();
             _studio.SaveNow();
         };

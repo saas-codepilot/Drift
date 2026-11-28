@@ -172,62 +172,81 @@ internal sealed class ProcessLoopbackCapture : ILoopbackCapture
     private float[] _buffer = new float[16384];
     private short[] _pcm = new short[16384];
 
-    public ProcessLoopbackCapture(int processId) => _pid = processId;
+    private readonly Func<int, TimeSpan, IAudioClient> _activate;
+
+    /// <param name="activate">Asks Windows for the application's audio client; tests pass a stand-in. It can take seconds, so it never runs on the caller's thread.</param>
+    public ProcessLoopbackCapture(int processId, Func<int, TimeSpan, IAudioClient>? activate = null)
+    {
+        _pid = processId;
+        _activate = activate ?? ProcessLoopbackNative.Activate;
+    }
 
     public int SampleRate => Rate;
     public int Channels => Chan;
     public event Action<float[], int>? Samples;
     public event Action<Exception?>? Stopped;
 
+    /// <summary>
+    /// Starts listening without waiting for Windows. The quick checks (Windows version, the application still running) fail here at once; asking
+    /// Windows for the application's audio can take up to five seconds, so it runs on the capture's own thread, and a failure there is reported
+    /// through <see cref="Stopped"/> with the reason. Opening a visualizer or switching the source therefore never freezes the window.
+    /// </summary>
     public void Start()
     {
         if (!AudioSources.ProcessLoopbackSupported()) throw new AudioSourceUnavailableException("Listening to a single application needs Windows 10 version 2004 or newer.");
+        if (!IsAlive()) throw new AudioSourceUnavailableException("The application closed.");
+
+        _thread = new Thread(Run) { IsBackground = true, Name = "Drift process loopback" };
+        _thread.Start();
+    }
+
+    private void Run()
+    {
         try
         {
-            using Process p = Process.GetProcessById(_pid); // fails when the application has just closed
+            Open();
         }
-        catch (ArgumentException)
+        catch (Exception ex)
         {
-            throw new AudioSourceUnavailableException("The application closed.");
+            if (!_stop) Stopped?.Invoke(ex is TimeoutException or COMException or InvalidOperationException
+                ? new AudioSourceUnavailableException("Windows did not let Drift listen to this application: " + ex.Message)
+                : ex);
+            return;
         }
 
-        IAudioClient client = ProcessLoopbackNative.Activate(_pid, TimeSpan.FromSeconds(5));
+        if (!_stop) Loop();
+    }
+
+    /// <summary>Activates and starts the audio client (on the capture's thread). Throws when Windows refuses; quietly does nothing when stopped meanwhile.</summary>
+    private void Open()
+    {
+        IAudioClient client = _activate(_pid, TimeSpan.FromSeconds(5));
         _client = client; // from here on Dispose gives it back, whatever fails below
+        if (_stop) return;
+        IntPtr format = Marshal.AllocHGlobal(18);
         try
         {
-            IntPtr format = Marshal.AllocHGlobal(18);
-            try
-            {
-                // 16-bit PCM, 48 kHz, stereo: Windows converts the application's sound to this (process loopback cannot be asked for its own format)
-                Marshal.WriteInt16(format, 0, 1);
-                Marshal.WriteInt16(format, 2, Chan);
-                Marshal.WriteInt32(format, 4, Rate);
-                Marshal.WriteInt32(format, 8, Rate * Chan * 2);
-                Marshal.WriteInt16(format, 12, Chan * 2);
-                Marshal.WriteInt16(format, 14, 16);
-                Marshal.WriteInt16(format, 16, 0);
-                const uint flags = 0x00020000u | 0x00040000u | 0x08000000u | 0x80000000u; // loopback | event callback | default-quality conversion | automatic PCM conversion
-                Check(client.Initialize(0, flags, 0, 0, format, IntPtr.Zero), "initialise the application capture");
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(format);
-            }
-
-            _event = new AutoResetEvent(false);
-            Check(client.SetEventHandle(_event.SafeWaitHandle.DangerousGetHandle()), "set the capture event");
-            Check(client.GetService(ProcessLoopbackNative.IidAudioCaptureClient, out object reader), "get the capture reader");
-            _reader = (IAudioCaptureClient)reader;
-            Check(client.Start(), "start the application capture");
-            _thread = new Thread(Loop) { IsBackground = true, Name = "Drift process loopback" };
-            _thread.Start();
+            // 16-bit PCM, 48 kHz, stereo: Windows converts the application's sound to this (process loopback cannot be asked for its own format)
+            Marshal.WriteInt16(format, 0, 1);
+            Marshal.WriteInt16(format, 2, Chan);
+            Marshal.WriteInt32(format, 4, Rate);
+            Marshal.WriteInt32(format, 8, Rate * Chan * 2);
+            Marshal.WriteInt16(format, 12, Chan * 2);
+            Marshal.WriteInt16(format, 14, 16);
+            Marshal.WriteInt16(format, 16, 0);
+            const uint flags = 0x00020000u | 0x00040000u | 0x08000000u | 0x80000000u; // loopback | event callback | default-quality conversion | automatic PCM conversion
+            Check(client.Initialize(0, flags, 0, 0, format, IntPtr.Zero), "initialise the application capture");
         }
-        catch
+        finally
         {
-            // A failed start (the application's audio format was refused, it closed meanwhile) must not leave an audio client open.
-            Dispose();
-            throw;
+            Marshal.FreeHGlobal(format);
         }
+
+        _event = new AutoResetEvent(false);
+        Check(client.SetEventHandle(_event.SafeWaitHandle.DangerousGetHandle()), "set the capture event");
+        Check(client.GetService(ProcessLoopbackNative.IidAudioCaptureClient, out object reader), "get the capture reader");
+        _reader = (IAudioCaptureClient)reader;
+        Check(client.Start(), "start the application capture");
     }
 
     private static void Check(int hr, string what)

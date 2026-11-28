@@ -121,6 +121,67 @@ internal interface IAppVolume
 }
 
 /// <summary>
+/// Remembers each app's volume for a few seconds. The Island lists the media sessions every second, and reading a volume walks every audio session on
+/// the speaker and opens every process behind them, so asking Windows each time cost a lot for a number that rarely changes. A volume Drift sets itself
+/// is remembered at once (the slider never jumps back); a change made in Windows' own volume mixer shows within <see cref="FreshFor"/>.
+/// </summary>
+internal sealed class CachedAppVolume : IAppVolume
+{
+    public static readonly TimeSpan DefaultFreshFor = TimeSpan.FromSeconds(5);
+
+    private readonly IAppVolume _inner;
+    private readonly Func<DateTime> _clock;
+    private readonly object _lock = new();
+    private readonly Dictionary<string, (double? Level, DateTime At)> _known = new(StringComparer.Ordinal);
+
+    public CachedAppVolume(IAppVolume inner, TimeSpan? freshFor = null, Func<DateTime>? clock = null)
+    {
+        _inner = inner;
+        FreshFor = freshFor ?? DefaultFreshFor;
+        _clock = clock ?? (() => DateTime.UtcNow);
+    }
+
+    public TimeSpan FreshFor { get; }
+
+    private static string KeyOf(IReadOnlyList<string> names) => string.Join("|", names.Select(n => (n ?? "").ToLowerInvariant()));
+
+    public double? Get(IReadOnlyList<string> processNames)
+    {
+        string key = KeyOf(processNames);
+        DateTime now = _clock();
+        lock (_lock)
+        {
+            if (_known.TryGetValue(key, out var known) && now - known.At < FreshFor && now >= known.At) return known.Level;
+        }
+
+        double? level = _inner.Get(processNames);
+        lock (_lock)
+        {
+            _known[key] = (level, now);
+            if (_known.Count > 64) // only a handful of apps play media; forget long-gone ones
+            {
+                foreach (string old in _known.Where(k => now - k.Value.At > TimeSpan.FromMinutes(1)).Select(k => k.Key).ToList()) _known.Remove(old);
+            }
+        }
+
+        return level;
+    }
+
+    public bool Set(IReadOnlyList<string> processNames, double level)
+    {
+        bool set = _inner.Set(processNames, level);
+        string key = KeyOf(processNames);
+        lock (_lock)
+        {
+            if (set) _known[key] = (Math.Clamp(level, 0, 1), _clock());
+            else _known.Remove(key); // read it again next time
+        }
+
+        return set;
+    }
+}
+
+/// <summary>
 /// App volume through the Windows audio sessions on the default speaker (the volume mixer's list). An app only has an entry while it is making sound,
 /// so the volume control is available only then. Anything that goes wrong means "no volume control", never a pretend one.
 /// </summary>

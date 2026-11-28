@@ -110,7 +110,22 @@ internal sealed class FavouritesView : Grid
         SetRow(_tabs, 1);
         Children.Add(_tabs);
 
-        _service.Store.Changed += () => Dispatcher.BeginInvoke(new Action(Refresh));
+        // The store lives for the whole app; this view only listens while it is loaded, so a closed settings window is not kept alive by it. A change
+        // that arrives while the view is hidden (window in the tray, another tab) is drawn once when it is shown again, not while nobody can see it.
+        Loaded += (_, _) =>
+        {
+            _service.Store.Changed += OnStoreChanged;
+            if (_stale) RefreshNow();
+        };
+        Unloaded += (_, _) =>
+        {
+            _service.Store.Changed -= OnStoreChanged;
+            _stale = true; // changes made meanwhile are not heard
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && _stale) RefreshNow();
+        };
         Refresh();
     }
 
@@ -126,6 +141,20 @@ internal sealed class FavouritesView : Grid
         using var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = "Where should free copies of your favourites be saved?", SelectedPath = _service.Store.Settings.ResolvedFolder() };
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
         Change(s => s.Folder = dialog.SelectedPath);
+    }
+
+    private bool _stale;
+
+    private void OnStoreChanged() => Dispatcher.BeginInvoke(new Action(() =>
+    {
+        if (IsVisible) RefreshNow();
+        else _stale = true;
+    }));
+
+    private void RefreshNow()
+    {
+        _stale = false;
+        Refresh();
     }
 
     internal void Refresh()
