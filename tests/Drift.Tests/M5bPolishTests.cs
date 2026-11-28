@@ -120,8 +120,10 @@ public sealed class AccessibleNamesTests
                 Assert.Equal("Search widgets and styles", Spoken(search));
                 Assert.Equal("Start after", Spoken(minutes));
                 Assert.Equal("Volume", Spoken(volume));
-                Assert.DoesNotContain("chrome.exe", Spoken(idOnly));
-                Assert.DoesNotContain("\uE711", Spoken(idOnly), StringComparison.Ordinal); // and never the icon-font character (culture rules would ignore it)
+                Assert.DoesNotContain("chrome.exe", Spoken(idOnly), StringComparison.Ordinal); // an internal id is never made into a name
+                // Nothing readable to go on (no tooltip, no text): no name is invented, and the audit lists it so it can be given a tooltip.
+                Assert.Contains(AccessibleNames.Unnamed(root), u => u.StartsWith("Button", StringComparison.Ordinal));
+                Assert.Single(AccessibleNames.Unnamed(root));
 
                 play.ToolTip = "Pause"; // the button changes with the playback state
                 Assert.Equal("Pause", Spoken(play));
