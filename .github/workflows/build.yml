@@ -41,6 +41,7 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write # only used by the fallback release step below
+      actions: write # only used to delete this repository's older build artifacts before uploading new ones
     steps:
       - uses: actions/checkout@v4
 
@@ -88,6 +89,25 @@ jobs:
           dotnet test tests/Drift.Tests/Drift.Tests.csproj -c Release --no-build --filter "Category=Live" --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath (Join-Path $env:MAS_LIVE_DIR "0-testlog.txt")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # The free plan has 500 MB of artifact storage for the whole account. Each run uploads about 50 MB, so the uploads of earlier runs are
+      # deleted first: only the newest build and test results are kept. Never fails the run; the log says what was removed.
+      - name: Free artifact storage (delete older runs' Drift-win and test-results)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $artifacts = gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "Drift-win" or .name == "test-results") | select(.workflow_run.id != ${{ github.run_id }}) | "\(.id) \(.name) \(.size_in_bytes)"'
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning title=Artifacts::could not list artifacts; nothing deleted"; exit 0 }
+          $count = 0
+          foreach ($line in @($artifacts | Where-Object { $_ })) {
+            $id, $name, $bytes = $line -split ' '
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" | Out-Null
+            if ($LASTEXITCODE -eq 0) { $count++; Write-Host "Deleted $name ($([math]::Round([double]$bytes / 1MB, 1)) MB, artifact $id)" }
+          }
+          Write-Host "Deleted $count older artifact(s)."
+
       - name: Upload test results
         if: always()
         continue-on-error: true # a full artifact quota must not skip the installer and smoke tests below; the step's own log says when it happens
@@ -98,6 +118,7 @@ jobs:
             tests/**/TestResults/*.trx
             tests/**/island-previews/*.png
           if-no-files-found: warn
+          retention-days: 3
 
       - name: Publish app
         run: dotnet publish src/Drift/Drift.csproj -c Release -o publish
@@ -358,8 +379,18 @@ jobs:
           gh release create latest-build Drift-win.zip --prerelease --target $env:GITHUB_SHA --title "Latest CI build ($($env:GITHUB_SHA.Substring(0,7)))" --notes "Built by CI run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA. Installer (Drift-Setup.exe), Drift.scr and Drift.exe are inside Drift-win.zip. CI-built: not tested on a real PC."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # A full storage quota is not a problem with the code, so it must not fail the run: the step then only warns. On main the same build is
+      # also published as the 'latest-build' release above, which does not count against the artifact quota.
       - name: Upload Windows build
+        id: upload_build
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Drift-win
           path: dist/
+          retention-days: 3
+
+      - name: Note when the Windows build could not be uploaded
+        if: steps.upload_build.outcome == 'failure'
+        shell: pwsh
+        run: Write-Host "::warning title=Drift-win not uploaded::The build passed, but GitHub refused the upload (usually the account's artifact storage quota, which GitHub recalculates every 6 to 12 hours). On main the build is also in the 'latest-build' release."
