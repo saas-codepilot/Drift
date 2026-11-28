@@ -150,6 +150,7 @@ public partial class App : Application
                     report.AppendLine($"pass {pass} tab '{name}': {(shown && clean ? "ok" : "FAIL")} (window visible: {shown}, new errors: {_uiErrors.Count - errorsBefore}){extra}");
                     if (pass == 1 && tab.Content is DependencyObject tabContent)
                     {
+                        await Task.Delay(AccessibleNames.MinPassInterval + TimeSpan.FromMilliseconds(400)); // a naming pass follows a newly opened tab within this time
                         // Report only: controls a screen reader could not name on this tab.
                         List<string> unnamed = AccessibleNames.Unnamed(tabContent);
                         report.AppendLine($"accessibility tab '{name}': {(unnamed.Count == 0 ? "every control has a name" : unnamed.Count + " without a name")}");
