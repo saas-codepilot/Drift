@@ -361,14 +361,16 @@ public sealed class MediaSessionConcurrencyTests
         string[] ids = Enumerable.Range(0, 40).Select(i => "app" + i).ToArray();
         table.Replace(ids.Select((id, i) => new KeyValuePair<string, int>(id, i)));
         var problems = new System.Collections.Concurrent.ConcurrentBag<string>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
-        Task writer = Task.Run(() =>
+        using var start = new Barrier(5); // a fixed amount of work per thread, all started together: the same race on a slow or a fast machine
+        var writer = new Thread(() =>
         {
-            while (!stop.IsCancellationRequested) table.Replace(ids.Select((id, i) => new KeyValuePair<string, int>(id, i)));
+            start.SignalAndWait();
+            for (int r = 0; r < 3_000; r++) table.Replace(ids.Select((id, i) => new KeyValuePair<string, int>(id, i)));
         });
-        Task[] readers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        Thread[] readers = Enumerable.Range(0, 4).Select(_ => new Thread(() =>
         {
-            while (!stop.IsCancellationRequested)
+            start.SignalAndWait();
+            for (int r = 0; r < 3_000; r++)
             {
                 foreach (string id in ids)
                 {
@@ -377,7 +379,8 @@ public sealed class MediaSessionConcurrencyTests
             }
         })).ToArray();
 
-        Task.WaitAll(readers.Append(writer).ToArray());
+        foreach (Thread t in readers.Append(writer)) t.Start();
+        foreach (Thread t in readers.Append(writer)) t.Join();
         Assert.Empty(problems); // the old Clear-then-refill let a command miss a session that was there all along
     }
 
@@ -385,20 +388,21 @@ public sealed class MediaSessionConcurrencyTests
     public void TheArtworkCache_TakesReadsWritesAndCleanUpFromManyThreads()
     {
         var cache = new SessionArtCache<string>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
-        Task[] workers = Enumerable.Range(0, 6).Select(n => Task.Run(() =>
+        using var start = new Barrier(6); // a fixed amount of work per thread, all started together: the same race on a slow or a fast machine
+        Thread[] workers = Enumerable.Range(0, 6).Select(n => new Thread(() =>
         {
-            int i = 0;
-            while (!stop.IsCancellationRequested)
+            start.SignalAndWait();
+            for (int i = 1; i <= 20_000; i++)
             {
-                string id = "s" + (i++ % 50);
+                string id = "s" + (i % 50);
                 cache.Set(id, id);
                 _ = cache.Get(id);
                 if (n == 0 && i % 7 == 0) cache.KeepOnly(new HashSet<string>(Enumerable.Range(0, 25).Select(k => "s" + k)));
             }
         })).ToArray();
 
-        Task.WaitAll(workers); // a plain Dictionary throws or corrupts itself here
+        foreach (Thread t in workers) t.Start();
+        foreach (Thread t in workers) t.Join(); // a plain Dictionary throws or corrupts itself here
         cache.KeepOnly(new HashSet<string> { "s1" });
         Assert.Equal("s1", cache.Get("s1"));
         Assert.Equal(1, cache.Count);
