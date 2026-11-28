@@ -198,36 +198,23 @@ internal sealed class AudioStudioStore
 
     public string FilePath => _path;
 
-    private AudioStudioSettings Load()
-    {
-        StoredFileRead read = StoredFile.Read(_path);
-        if (read.State == StoredFileState.Unreadable)
+    private AudioStudioSettings Load() => StoredFile.LoadJson(
+        _path,
+        () =>
         {
-            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
-            AppLog.Error("audio-studio.json could not be read (it is in use or cannot be opened); defaults are used for now and the file is kept as it is", read.Error);
-            var stand = new AudioStudioSettings();
-            stand.Normalize();
-            return StoredFile.MarkUnreadable(stand, _path);
-        }
-
-        AudioStudioSettings loaded = new();
-        try
+            var fresh = new AudioStudioSettings();
+            fresh.Normalize();
+            return fresh;
+        },
+        text =>
         {
-            if (read.State == StoredFileState.Read)
-            {
-                loaded = JsonSerializer.Deserialize<AudioStudioSettings>(read.Text) ?? new AudioStudioSettings();
-            }
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            AppLog.Error("audio-studio.json could not be read; defaults are used", ex);
-            StoredFile.KeepDamagedCopy(_path, move: false);
-            loaded = new AudioStudioSettings();
-        }
-
-        loaded.Normalize();
-        return loaded;
-    }
+            AudioStudioSettings loaded = JsonSerializer.Deserialize<AudioStudioSettings>(text) ?? new AudioStudioSettings();
+            loaded.Normalize();
+            return loaded;
+        },
+        moveDamaged: false,
+        "audio-studio.json could not be read (it is in use or cannot be opened); defaults are used for now and the file is kept as it is",
+        "audio-studio.json could not be read; defaults are used");
 
     public void Save()
     {

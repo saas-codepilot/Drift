@@ -18,30 +18,18 @@ internal sealed class AppearanceStore
 
     public AppearanceSettings Settings { get; }
 
-    private AppearanceSettings Load()
-    {
-        StoredFileRead read = StoredFile.Read(_path);
-        if (read.State == StoredFileState.Missing) return new AppearanceSettings();
-        if (read.State == StoredFileState.Unreadable)
+    private AppearanceSettings Load() => StoredFile.LoadJson(
+        _path,
+        () => new AppearanceSettings(),
+        text =>
         {
-            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
-            AppLog.Error("Could not read appearance.json (it is in use or cannot be opened); using defaults for now and keeping the file as it is", read.Error);
-            return StoredFile.MarkUnreadable(new AppearanceSettings(), _path);
-        }
-
-        try
-        {
-            AppearanceSettings s = JsonSerializer.Deserialize<AppearanceSettings>(read.Text, Json) ?? new AppearanceSettings();
+            AppearanceSettings s = JsonSerializer.Deserialize<AppearanceSettings>(text, Json) ?? new AppearanceSettings();
             s.Normalize();
             return s;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            AppLog.Error("Could not read appearance.json; using defaults", ex);
-            StoredFile.KeepDamagedCopy(_path, move: false); // best effort only
-            return new AppearanceSettings();
-        }
-    }
+        },
+        moveDamaged: false,
+        "Could not read appearance.json (it is in use or cannot be opened); using defaults for now and keeping the file as it is",
+        "Could not read appearance.json; using defaults");
 
     public bool Save()
     {

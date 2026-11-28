@@ -303,27 +303,17 @@ internal static class IslandStore
 
     public static string FilePath => Path.Combine(Folder, "dynamic-island.json");
 
-    public static IslandSettings Load()
-    {
-        StoredFileRead read = StoredFile.Read(FilePath);
-        if (read.State == StoredFileState.Missing)
+    public static IslandSettings Load() => StoredFile.LoadJson(
+        FilePath,
+        () =>
         {
             var fresh = new IslandSettings();
             fresh.Normalize();
             return fresh;
-        }
-
-        if (read.State == StoredFileState.Unreadable)
+        },
+        text =>
         {
-            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
-            AppLog.Error("Could not read dynamic-island.json (it is in use or cannot be opened); using the defaults for now and keeping the file as it is", read.Error);
-            return StoredFile.MarkUnreadable(new IslandSettings(), FilePath);
-        }
-
-        try
-        {
-            IslandSettings? s = JsonSerializer.Deserialize<IslandSettings>(read.Text, JsonOptions);
-            if (s is null) throw new JsonException("The file is empty.");
+            IslandSettings s = JsonSerializer.Deserialize<IslandSettings>(text, JsonOptions) ?? throw new JsonException("The file is empty.");
             if (s.Revision < IslandSettings.CurrentRevision)
             {
                 s.AutoArtworkTheme = true; // one-time: older builds left it off for users who had picked a gradient, so the artwork never showed
@@ -332,14 +322,10 @@ internal static class IslandStore
 
             s.Normalize();
             return s;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            AppLog.Error("Could not read dynamic-island.json; using the defaults", ex);
-            StoredFile.KeepDamagedCopy(FilePath, move: true); // best effort: the damaged copy is only for support
-            return new IslandSettings();
-        }
-    }
+        },
+        moveDamaged: true,
+        "Could not read dynamic-island.json (it is in use or cannot be opened); using the defaults for now and keeping the file as it is",
+        "Could not read dynamic-island.json; using the defaults");
 
     public static bool Save(IslandSettings settings)
     {
