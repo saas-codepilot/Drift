@@ -92,7 +92,7 @@ jobs:
       # The free plan has 500 MB of artifact storage for the whole account. Each run uploads about 50 MB, so the uploads of earlier runs are
       # deleted first: only the newest build and test results are kept. Never fails the run; the log says what was removed.
       - name: Free artifact storage (delete older runs' Drift-win and test-results)
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         shell: pwsh
         env:
@@ -108,8 +108,9 @@ jobs:
           }
           Write-Host "Deleted $count older artifact(s)."
 
+      # Pull requests only verify: they compile and test, but upload nothing (no downloadable build). Pushes to main still upload.
       - name: Upload test results
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         continue-on-error: true # a full artifact quota must not skip the installer and smoke tests below; the step's own log says when it happens
         uses: actions/upload-artifact@v4
         with:
@@ -206,6 +207,62 @@ jobs:
           if (Test-Path $lnk) { throw "Start Menu shortcut remains after uninstall" }
           if (Test-Path (Join-Path $dir "Drift.exe")) { throw "Drift.exe remains after uninstall" }
           Write-Host "Uninstalled OK."
+
+          # ---- Without the .NET 8 Desktop Runtime the setup stops, installs nothing and fails (an empty folder stands in for a PC without it) ----
+          $noRuntime = Join-Path $env:RUNNER_TEMP "no-dotnet"
+          New-Item -ItemType Directory -Force -Path $noRuntime | Out-Null
+          $dirNo = Join-Path $env:RUNNER_TEMP "drift-install-noruntime"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dirNo`"","/DOTNETROOT=`"$noRuntime`"","/LOG=`"$env:RUNNER_TEMP\setup-noruntime.log`"" -Wait -PassThru
+          if ($p.ExitCode -eq 0) { throw "setup reported success although the .NET 8 Desktop Runtime is missing" }
+          if (Test-Path (Join-Path $dirNo "Drift.exe")) { throw "setup installed Drift although the .NET 8 Desktop Runtime is missing" }
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\setup-noruntime.log" -Pattern ".NET 8 Desktop Runtime (x64) is not installed" -SimpleMatch -Quiet)) { throw "the setup log does not say why it stopped" }
+          Write-Host "Missing runtime: setup stopped with exit code $($p.ExitCode) and installed nothing."
+          # The runner's real .NET folder passes the same check.
+          $real = Join-Path $env:ProgramFiles "dotnet"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dirNo`"","/DOTNETROOT=`"$real`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path (Join-Path $dirNo "Drift.exe"))) { throw "setup refused the runner's real .NET 8 Desktop Runtime in $real (exit $($p.ExitCode))" }
+          Start-Process (Join-Path $dirNo "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Write-Host "Runtime present: setup installed normally."
+
+          # ---- "Use Drift as my screen saver" takes effect at once; uninstall removes it and Drift's own start-up entry ----
+          Add-Type -Namespace Native -Name Spi -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint winIni);'
+          function Get-SaverActive { $v = 0; [void][Native.Spi]::SystemParametersInfo(0x0010, 0, [ref]$v, 0); return $v }
+          function Get-SaverTimeout { $v = 0; [void][Native.Spi]::SystemParametersInfo(0x000E, 0, [ref]$v, 0); return $v }
+          $desktop = "HKCU:\Control Panel\Desktop"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          # Windows' live setting is switched off WITHOUT writing the registry: only a setup that tells Windows can switch it on again.
+          $off = 0; [void][Native.Spi]::SystemParametersInfo(0x0011, 0, [ref]$off, 0)
+          if ((Get-SaverActive) -ne 0) { throw "could not prepare the test (screen saver still active)" }
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"","/TASKS=`"setscr`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer (setscr) exit code $($p.ExitCode)" }
+          $scr = (Get-ItemProperty -Path $desktop -Name "SCRNSAVE.EXE" -ErrorAction SilentlyContinue)."SCRNSAVE.EXE"
+          if ($scr -ine (Join-Path $dir "Drift.scr")) { throw "SCRNSAVE.EXE is '$scr', expected the installed Drift.scr" }
+          if ((Get-SaverActive) -ne 1) { throw "Windows was not told: the live screen saver setting is still off after setup" }
+          if ((Get-SaverTimeout) -le 0) { throw "no idle time is set after setup" }
+          Write-Host "Screen saver applied at once: active $(Get-SaverActive), idle $(Get-SaverTimeout) s, $scr"
+          # Drift's own "Start with Windows" switch writes this value; setup did not, but uninstall must still remove it.
+          Set-ItemProperty -Path $run -Name "Drift" -Value "`"$(Join-Path $dir 'Drift.exe')`" /tray"
+          # A copy left by older versions' "Install" button.
+          $legacy = Join-Path $env:LOCALAPPDATA "Drift\Drift.scr"
+          New-Item -ItemType Directory -Force -Path (Split-Path $legacy) | Out-Null
+          Copy-Item (Join-Path $dir "Drift.scr") $legacy
+          Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Start-Sleep -Seconds 3
+          if ((Get-ItemProperty -Path $desktop -Name "SCRNSAVE.EXE" -ErrorAction SilentlyContinue)."SCRNSAVE.EXE") { throw "SCRNSAVE.EXE remains after uninstall" }
+          if ((Get-SaverActive) -ne 0) { throw "Windows still has the screen saver switched on after uninstall" }
+          if ((Get-ItemProperty -Path $run -Name "Drift" -ErrorAction SilentlyContinue).Drift) { throw "the Drift start-up entry remains after uninstall" }
+          if (Test-Path $legacy) { throw "the old copy $legacy remains after uninstall" }
+          Write-Host "Uninstall removed the screen saver setting (applied at once), the start-up entry and the old copy."
+
+          # ---- A start-up entry that starts another copy of Drift is not this installation's, and stays ----
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "reinstall exit code $($p.ExitCode)" }
+          Set-ItemProperty -Path $run -Name "Drift" -Value "`"C:\Portable\Drift\Drift.exe`" /tray"
+          Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait | Out-Null
+          Start-Sleep -Seconds 3
+          if (-not (Get-ItemProperty -Path $run -Name "Drift" -ErrorAction SilentlyContinue).Drift) { throw "uninstall removed a start-up entry of another Drift copy" }
+          Remove-ItemProperty -Path $run -Name "Drift"
+          Write-Host "A start-up entry of another copy is left alone."
           Copy-Item $setup dist/Drift-Setup.exe
 
       - name: Smoke test - the .scr starts in /p mode and exits cleanly
@@ -382,6 +439,7 @@ jobs:
       # A full storage quota is not a problem with the code, so it must not fail the run: the step then only warns. On main the same build is
       # also published as the 'latest-build' release above, which does not count against the artifact quota.
       - name: Upload Windows build
+        if: github.event_name != 'pull_request'
         id: upload_build
         continue-on-error: true
         uses: actions/upload-artifact@v4
