@@ -149,8 +149,18 @@ internal sealed class EdgeEngine
             for (int k = 0; k < half; k++)
             {
                 double n = Math.Clamp((samples[g][k] - _floor[g]) / span, 0, 1);
-                samples[g][k] = (float)Math.Clamp(Math.Pow(n, 1.35) * sens * gate, 0, 1);
+                samples[g][k] = (float)Math.Clamp(Math.Pow(n, 1.1) * sens * gate, 0, 1);
             }
+        }
+
+        // The body of each region: its average height. A whole edge swells with the energy of its region (so it reads as one continuous shape that
+        // breathes), and the individual frequencies rise out of that body. It is made only from the measured bands, so it is zero when they are zero.
+        var body = new float[3];
+        for (int g = 0; g < 3; g++)
+        {
+            float sum = 0;
+            foreach (float v in samples[g]) sum += v;
+            body[g] = sum / half;
         }
 
         for (int side = 0; side < 4; side++)
@@ -166,12 +176,20 @@ internal sealed class EdgeEngine
                 _tmp[c] = samples[g][i] + (samples[g][j] - samples[g][i]) * (float)(pos - i);
             }
 
-            // a light 3-tap smoothing along the edge removes single-cell spikes without blurring the shape
-            for (int c = 0; c < Cells; c++)
+            // two passes of a [1 2 1] smoothing along the edge: neighbouring frequencies blend into flowing shapes instead of single-cell needles
+            for (int pass = 0; pass < 2; pass++)
             {
-                float l = _tmp[Math.Max(0, c - 1)], r = _tmp[Math.Min(Cells - 1, c + 1)];
-                _target[c] = 0.25f * l + 0.5f * _tmp[c] + 0.25f * r;
+                for (int c = 0; c < Cells; c++)
+                {
+                    float l = _tmp[Math.Max(0, c - 1)], r = _tmp[Math.Min(Cells - 1, c + 1)];
+                    _target[c] = 0.25f * l + 0.5f * _tmp[c] + 0.25f * r;
+                }
+
+                Array.Copy(_target, _tmp, Cells);
             }
+
+            float floorBody = 0.45f * body[g];
+            for (int c = 0; c < Cells; c++) _target[c] = Math.Max(_target[c], floorBody);
 
             float[] h = _height[side], p = _peak[side];
             for (int c = 0; c < Cells; c++)

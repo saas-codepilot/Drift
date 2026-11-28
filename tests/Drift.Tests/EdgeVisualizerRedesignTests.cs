@@ -27,6 +27,20 @@ public class EdgeVisualizerRedesignTests
         return new AudioFrame(f.Spectrum, f.Waveform, f.SampleRate, f.Rms, Environment.TickCount64);
     }
 
+    /// <summary>A fuller, music-like spectrum for the preview pictures: 1/f harmonics from the bass up (fixed phases, no randomness) plus a kick-like low pulse.</summary>
+    private static AudioFrame RichMusic(double gain = 1)
+    {
+        var tones = new List<(double, double)>();
+        for (int k = 0; k < 90; k++)
+        {
+            double hz = 45 * Math.Pow(14000.0 / 45, k / 89.0);
+            tones.Add((hz, gain * 0.16 / Math.Pow(hz / 45, 0.62) * (1 + 0.6 * Math.Sin(k * 1.7))));
+        }
+
+        tones.Add((62, gain * 0.35));
+        return Frame(tones.ToArray());
+    }
+
     private static AudioFrame Music() => Frame((70, 0.45), (110, 0.25), (900, 0.22), (2500, 0.16), (6000, 0.12), (11000, 0.08));
 
     private static (BandMapper Mapper, EdgeEngine Engine, VisualizerSettings S) Rig(VisualizerSettings? s = null) => (new BandMapper(64), new EdgeEngine(), s ?? new VisualizerSettings());
@@ -496,10 +510,12 @@ public class EdgeVisualizerRedesignTests
         }
 
         foreach (string style in new[] { "edge", "bars", "waveform", "aurora", "fluid", "particles" })
-            Save("edge-" + style, new VisualizerSettings { Style = style }, Music());
-        Save("edge-neon-bars", new VisualizerSettings { Style = "bars", ColorMode = "custom", CustomColor1 = "#FF00C8", CustomColor2 = "#00F0FF", CustomColor3 = "#FCEE0A" }, Music());
-        Save("edge-bass-only", new VisualizerSettings { Style = "bars" }, Frame((60, 0.5), (90, 0.4)));
-        Save("edge-treble-only", new VisualizerSettings { Style = "bars" }, Frame((5000, 0.3), (9000, 0.3)));
-        Assert.True(System.IO.Directory.GetFiles(dir, "edge-*.png").Length >= 9);
+            Save("edge-" + style, new VisualizerSettings { Style = style, ColorMode = "drift", ArtworkColors = false }, RichMusic());
+        Save("edge-neon-bars", new VisualizerSettings { Style = "bars", ColorMode = "custom", CustomColor1 = "#FF00C8", CustomColor2 = "#00F0FF", CustomColor3 = "#FCEE0A" }, RichMusic());
+        Save("edge-rainbow-aurora", new VisualizerSettings { Style = "aurora", ColorMode = "spectrum" }, RichMusic());
+        Save("edge-quiet-fluid", new VisualizerSettings { Style = "fluid", ColorMode = "custom", CustomColor1 = "#00B4D8", CustomColor2 = "#0077B6", CustomColor3 = "#90E0EF" }, RichMusic(0.25));
+        Save("edge-bass-only", new VisualizerSettings { Style = "bars", ColorMode = "drift", ArtworkColors = false }, Frame((60, 0.5), (90, 0.4)));
+        Save("edge-treble-only", new VisualizerSettings { Style = "bars", ColorMode = "drift", ArtworkColors = false }, Frame((5000, 0.3), (9000, 0.3)));
+        Assert.True(System.IO.Directory.GetFiles(dir, "edge-*.png").Length >= 11);
     }
 }
