@@ -11,6 +11,7 @@ using Drift.Library;
 using Drift.Playback;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using static Drift.NativeWindowPos;
 
 namespace Drift;
 
@@ -748,9 +749,6 @@ public partial class ScreenSaverWindow : Window
         Application.Current?.Shutdown();
     }
 
-    private static readonly IntPtr HwndTopmost = new(-1);
-    private const uint SwpShowWindow = 0x0040;
-    private const uint SwpNoActivate = 0x0010;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect { public int Left, Top, Right, Bottom; }
@@ -759,10 +757,6 @@ public partial class ScreenSaverWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(
-        IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }
 
 /// <summary>

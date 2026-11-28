@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using static Drift.NativeWindowPos;
 
 namespace Drift.Widgets;
 
@@ -17,9 +18,6 @@ internal sealed class WidgetOverlayWindow : Window
     private const int WsExTransparent = 0x20;
     private const int WsExToolWindow = 0x80;
     private const int WsExNoActivate = 0x08000000;
-    private static readonly IntPtr HwndTopmost = new(-1);
-    private const uint SwpNoActivate = 0x0010;
-    private const uint SwpShowWindow = 0x0040;
 
     private readonly Rect _monitorPx;
     private readonly IReadOnlyList<WidgetConfig> _widgets;
@@ -109,8 +107,6 @@ internal sealed class WidgetOverlayWindow : Window
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 }
 
 /// <summary>Creates the widget overlays for a screen saver run. Any failure is logged and the saver carries on without widgets.</summary>

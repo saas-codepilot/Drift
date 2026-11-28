@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using static Drift.NativeWindowPos;
 
 namespace Drift.Audio;
 
@@ -325,10 +326,7 @@ internal static class ModeWin32
 {
     public const int GwlExStyle = -20;
     public const int WsExTransparent = 0x20, WsExToolWindow = 0x80, WsExNoActivate = 0x08000000;
-    private const uint SwpNoZOrder = 0x4, SwpNoActivate = 0x10;
 
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out RectInt rect);

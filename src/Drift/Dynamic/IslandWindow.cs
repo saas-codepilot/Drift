@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Drift.Widgets;
+using static Drift.NativeWindowPos;
 
 namespace Drift.Dynamic;
 
@@ -50,10 +51,6 @@ internal sealed class IslandWindow : Window
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x80;
     private const int WsExNoActivate = 0x08000000;
-    private static readonly IntPtr HwndTopmost = new(-1);
-    private const uint SwpNoActivate = 0x0010;
-    private const uint SwpShowWindow = 0x0040;
-    private const uint SwpHideWindow = 0x0080;
 
     private readonly Rect _monitorPx;
     private readonly bool _desktop;
@@ -488,8 +485,6 @@ internal sealed class IslandWindow : Window
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 }
 
 /// <summary>Whether another always-on-top window lies over the Island, so it has to be raised again.</summary>
