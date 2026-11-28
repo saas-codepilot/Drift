@@ -44,11 +44,12 @@ public class EdgeVisualizerRedesignTests
     // ---------- FFT -> renderer data flow & frequency response ----------
 
     [Theory]
-    [InlineData(60, EdgeGroup.Bass)]
-    [InlineData(1000, EdgeGroup.Mid)]
-    [InlineData(8000, EdgeGroup.Treble)]
-    public void ARealTone_RaisesItsOwnRegionMost_BassBottom_MidSides_TrebleTop(double hz, EdgeGroup expected)
+    [InlineData(60, 0)]
+    [InlineData(1000, 1)]
+    [InlineData(8000, 2)]
+    public void ARealTone_RaisesItsOwnRegionMost_BassBottom_MidSides_TrebleTop(double hz, int group)
     {
+        var expected = (EdgeGroup)group; // 0 bass, 1 mid, 2 treble
         var (m, e, s) = Rig();
         Run(m, e, s, Frame((hz, 0.5)), 90);
         float own = e.GroupLevel(expected);
