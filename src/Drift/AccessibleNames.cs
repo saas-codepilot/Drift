@@ -85,7 +85,7 @@ internal static class AccessibleNames
 
     /// <summary>True for text a person can read: at least one letter or digit that is not an icon-font glyph (Unicode private use area).</summary>
     internal static bool Readable(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && text.Any(c => char.IsLetterOrDigit(c) && !(c >= '' && c <= ''));
+        !string.IsNullOrWhiteSpace(text) && text.Any(c => char.IsLetterOrDigit(c) && !(c >= '\uE000' && c <= '\uF8FF'));
 
     /// <summary>Gives <paramref name="f"/> a readable name when it has none. Safe to call more than once.</summary>
     internal static void Ensure(FrameworkElement f)

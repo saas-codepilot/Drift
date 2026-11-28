@@ -91,9 +91,9 @@ public sealed class AccessibleNamesTests
     {
         DynamicFixtures.Sta(() =>
         {
-            var play = new Button { Content = Glyph(""), ToolTip = "Play" };
-            var idOnly = new Button { Content = Glyph(""), Tag = "chrome.exe#2" }; // an internal id must never be read out
-            var caption = new Button { Content = new StackPanel { Children = { Glyph(""), new TextBlock { Text = "Add widget" } } } };
+            var play = new Button { Content = Glyph("\uE768"), ToolTip = "Play" };
+            var idOnly = new Button { Content = Glyph("\uE711"), Tag = "chrome.exe#2" }; // an internal id must never be read out
+            var caption = new Button { Content = new StackPanel { Children = { Glyph("\uE710"), new TextBlock { Text = "Add widget" } } } };
             var text = new Button { Content = "Install as my Windows screen saver", ToolTip = "Copies Drift and selects it in Windows" };
             var search = new TextBox { Tag = "Search widgets and styles" };
             var label = new TextBlock { Text = "Start after" };
@@ -121,7 +121,7 @@ public sealed class AccessibleNamesTests
                 Assert.Equal("Start after", Spoken(minutes));
                 Assert.Equal("Volume", Spoken(volume));
                 Assert.DoesNotContain("chrome.exe", Spoken(idOnly));
-                Assert.DoesNotContain("", Spoken(idOnly)); // and never the icon-font character
+                Assert.DoesNotContain("\uE711", Spoken(idOnly), StringComparison.Ordinal); // and never the icon-font character (culture rules would ignore it)
 
                 play.ToolTip = "Pause"; // the button changes with the playback state
                 Assert.Equal("Pause", Spoken(play));
