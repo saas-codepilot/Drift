@@ -82,8 +82,8 @@ public partial class ScreenSaverWindow : Window
         {
             if (InputRules.KeyEndsSaver(e.Key == Key.System ? e.SystemKey : e.Key)) ExitIfArmed();
         };
-        // Moving the mouse never ends the saver (deliberately, no mouse-move handler exists). Clicks, the wheel and touch do,
-        // unless they land on an interactive control (see InputRules.KeepAlive).
+        // Moving the mouse ends the saver only when the user chose so (EndOnMouseMove, off by default so the Island can be used; see PollPointer).
+        // Clicks, the wheel and touch do, unless they land on an interactive control (see InputRules.KeepAlive).
         _cursorTimer.Tick += (_, _) =>
         {
             _cursorTimer.Stop();
@@ -709,12 +709,15 @@ public partial class ScreenSaverWindow : Window
         if (_web?.CoreWebView2 is { } core) _ = core.ExecuteScriptAsync("window.aeroCursor && window.aeroCursor()");
     }
 
+    private readonly MouseEndRule _mouseEnd = new();
+
     private void PollPointer()
     {
         if (!GetCursorPos(out PointNative p)) return;
         bool moved = CursorPolicy.Moved(_lastPointer, (p.X, p.Y));
         _lastPointer = (p.X, p.Y);
         if (moved) WakeCursor();
+        if (_settings.EndOnMouseMove && _mouseEnd.Observe((p.X, p.Y), IsArmed)) RequestExit();
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -863,7 +866,32 @@ internal static class InputRules
     }
 }
 
-/// <summary>When the pointer shows and hides in the saver. Moving it never ends the saver; it only makes the pointer visible.</summary>
+/// <summary>
+/// The "End the screen saver when the mouse moves" option. The pointer's position when the start-up grace period ends is the starting point; only a
+/// move of more than <see cref="Threshold"/> pixels from there ends the saver, so a desk that is nudged or an optical mouse that jitters does not.
+/// </summary>
+internal sealed class MouseEndRule
+{
+    public const int Threshold = 12;
+
+    private (int X, int Y)? _start;
+
+    /// <summary>Takes a pointer reading; true when the user moved the mouse on purpose. Readings before <paramref name="armed"/> are ignored.</summary>
+    public bool Observe((int X, int Y) now, bool armed)
+    {
+        if (!armed) return false;
+        if (_start is not { } start)
+        {
+            _start = now;
+            return false;
+        }
+
+        long dx = now.X - start.X, dy = now.Y - start.Y;
+        return dx * dx + dy * dy > (long)Threshold * Threshold;
+    }
+}
+
+/// <summary>When the pointer shows and hides in the saver. Moving it ends the saver only when the user chose that (<see cref="MouseEndRule"/>).</summary>
 internal static class CursorPolicy
 {
     public static readonly TimeSpan HideAfter = TimeSpan.FromSeconds(2.5);

@@ -127,13 +127,26 @@ internal sealed class VisualizerPresetPicker : Border
         _empty.Visibility = _cards.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// A category label. In the Island it uses the Island's own colours; in Audio Studio it follows the app theme (fixed white text was invisible on the
+    /// Light theme's pale background).
+    /// </summary>
+    private TextBlock ChipLabel(string label, bool on)
+    {
+        var text = new TextBlock { Text = label, FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal };
+        Brush? island = on ? _fg : _fgDim;
+        if (island is not null) text.Foreground = island;
+        else text.SetResourceReference(TextBlock.ForegroundProperty, on ? "Text" : "Muted");
+        return text;
+    }
+
     private void AddChip(string key, string label)
     {
         bool on = _category == key;
         var b = new Button
         {
-            Content = new TextBlock { Text = label, FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = on ? _fg ?? Brushes.White : _fgDim ?? Brushes.Gray },
-            Template = Template(), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 4, 4), Cursor = System.Windows.Input.Cursors.Hand, Focusable = false, Tag = key,
+            Content = ChipLabel(label, on),
+            Template = Template(), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 4, 4), Cursor = System.Windows.Input.Cursors.Hand, Focusable = !_compact, Tag = key, // reachable with Tab in Audio Studio; the Island never takes the keyboard
             Background = on ? new SolidColorBrush(Color.FromArgb(0x55, 0x80, 0x80, 0x80)) : Brushes.Transparent, BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 0x80, 0x80, 0x80)),
         };
