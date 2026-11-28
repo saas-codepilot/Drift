@@ -58,6 +58,7 @@ internal sealed class NamePrompt : Window
 
     public NamePrompt(string title, string initial, Func<string, string?> validate)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         Title = title;
         ThemeManager.Attach(this);
         SetResourceReference(BackgroundProperty, "WindowBg");

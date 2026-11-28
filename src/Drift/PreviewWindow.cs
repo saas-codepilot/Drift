@@ -34,6 +34,7 @@ internal sealed class PreviewWindow : Window
 
     public PreviewWindow(LibraryItemViewModel item, string? localPath, Func<LibraryItemViewModel, Task> download)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         _item = item;
         _localPath = localPath is not null && File.Exists(localPath) ? localPath : null;
         _download = download;

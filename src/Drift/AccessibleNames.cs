@@ -13,28 +13,63 @@ namespace Drift;
 /// already read a real text from the control, nothing is changed. Otherwise the name follows, in order, the control's tooltip, the readable text inside
 /// it, or (text boxes only, where Drift keeps the placeholder there) its Tag; failing those, the text label just before it in the same panel is used as
 /// its label. A button's Tag is never used: it often holds an internal id. The name is a live
-/// binding, so a button whose tooltip changes (Play / Pause) is read correctly afterwards too.
+/// binding, so a button whose tooltip changes (Play / Pause) is read correctly afterwards too. Each window with controls calls <see cref="Watch"/>.
 /// </summary>
 internal static class AccessibleNames
 {
-    private static bool s_registered;
     private static int s_named;
 
     /// <summary>How many controls were given a name so far (for tests and diagnostics).</summary>
     internal static int Named => Volatile.Read(ref s_named);
 
-    /// <summary>Called once when Drift starts: every such control that loads anywhere in the app is checked.</summary>
-    public static void Register()
+    /// <summary>Shortest time between two naming passes over one window.</summary>
+    internal static readonly TimeSpan MinPassInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Keeps the controls in <paramref name="window"/> named, including ones added later (a tab opened, a list rebuilt). After layout settles, one pass
+    /// at idle time looks at the window's controls; already-named ones are skipped at once, and passes are at least <see cref="MinPassInterval"/> apart.
+    /// (A global Loaded hook is not enough: WPF raises Loaded only on elements that have Loaded handlers of their own, which plain buttons do not.)
+    /// </summary>
+    public static void Watch(Window window)
     {
-        if (s_registered) return;
-        s_registered = true;
-        foreach (Type t in new[] { typeof(ButtonBase), typeof(Slider), typeof(ComboBox), typeof(TextBox), typeof(ListBox), typeof(PasswordBox) })
+        bool queued = false;
+        DateTime last = DateTime.MinValue;
+        void Queue()
         {
-            EventManager.RegisterClassHandler(t, FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
+            if (queued) return;
+            queued = true;
+            TimeSpan wait = MinPassInterval - (DateTime.UtcNow - last);
+            void Run()
             {
-                if (sender is FrameworkElement f) Ensure(f);
-            }));
+                queued = false;
+                last = DateTime.UtcNow;
+                try { Apply(window); } catch (Exception ex) { AppLog.Error("Naming controls for screen readers failed", ex); }
+            }
+
+            if (wait <= TimeSpan.Zero)
+            {
+                window.Dispatcher.BeginInvoke(new Action(Run), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+            else
+            {
+                var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle, window.Dispatcher) { Interval = wait };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    Run();
+                };
+                timer.Start();
+            }
         }
+
+        window.LayoutUpdated += (_, _) => Queue();
+    }
+
+    /// <summary>Names every button, slider, list and text box under <paramref name="root"/> that has no readable name yet.</summary>
+    public static void Apply(DependencyObject root)
+    {
+        if (root is FrameworkElement f && f.TemplatedParent is null && f is ButtonBase or Slider or ComboBox or TextBox or ListBox or PasswordBox) Ensure(f);
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++) Apply(System.Windows.Media.VisualTreeHelper.GetChild(root, i));
     }
 
     /// <summary>The text WPF itself reads for this control when nothing else is set, or null.</summary>

@@ -18,7 +18,6 @@ public partial class App : Application
         base.OnStartup(e);
         LegacyMigration.Run();
         AppIdentity.Apply();
-        AccessibleNames.Register(); // screen readers get a name for icon buttons, picture cards and unlabeled sliders everywhere
         ThemeManager.Apply(SettingsStore.Load().Theme);
 
         // A screen saver must never get stuck fullscreen, so any crash there logs and exits. In the settings window a crash must NOT end the app:

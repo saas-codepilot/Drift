@@ -387,6 +387,7 @@ internal sealed class FloatingVisualizerWindow : Window, IModeSurface
 
     public FloatingVisualizerWindow(AudioStudio studio, Action<Rect> moved, Action closedByUser)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         _studio = studio;
         _moved = moved;
         _closedByUser = closedByUser;

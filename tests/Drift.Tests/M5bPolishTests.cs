@@ -91,7 +91,6 @@ public sealed class AccessibleNamesTests
     {
         DynamicFixtures.Sta(() =>
         {
-            AccessibleNames.Register();
             var play = new Button { Content = Glyph(""), ToolTip = "Play" };
             var idOnly = new Button { Content = Glyph(""), Tag = "chrome.exe#2" }; // an internal id must never be read out
             var caption = new Button { Content = new StackPanel { Children = { Glyph(""), new TextBlock { Text = "Add widget" } } } };
@@ -103,6 +102,7 @@ public sealed class AccessibleNamesTests
             var volume = new Slider { ToolTip = "Volume" };
             var root = new StackPanel { Children = { play, idOnly, caption, text, search, row, volume } };
             Window w = M3Ui.Host(root);
+            AccessibleNames.Watch(w); // as every Drift window with controls does
             try
             {
                 int before = AccessibleNames.Named;
@@ -138,15 +138,21 @@ public sealed class AccessibleNamesTests
     {
         DynamicFixtures.Sta(() =>
         {
-            AccessibleNames.Register();
             var studio = new AudioStudio(new AudioStudioStore(Path.Combine(AudioFixtures.Temp(), "audio-studio.json")), new AudioAnalysisService(() => throw new InvalidOperationException("no device")));
             var view = new AudioStudioView(studio);
             Window w = M3Ui.Host(new ScrollViewer { Content = view });
+            AccessibleNames.Watch(w);
             w.Width = 1200;
             w.Height = 900;
             try
             {
                 w.Show();
+                for (int i = 0; i < 4; i++) // past the shortest time between two passes, so controls added after the first pass are covered too
+                {
+                    M3Ui.Settle();
+                    Thread.Sleep(450);
+                }
+
                 M3Ui.Settle();
                 var missing = new List<string>();
                 void Walk(DependencyObject d)

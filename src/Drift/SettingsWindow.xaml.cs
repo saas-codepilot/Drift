@@ -34,6 +34,7 @@ public partial class SettingsWindow : Window
 
     public SettingsWindow()
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         InitializeComponent();
 
         // The Widget Studio is built after the window is shown so opening the gallery stays quick.

@@ -12,6 +12,7 @@ internal sealed class TextPrompt : Window
 
     public TextPrompt(string title, string label, string initial, Func<string, string?> validate)
     {
+        AccessibleNames.Watch(this); // names for screen readers, also for controls added later
         Title = title;
         ThemeManager.Attach(this);
         SetResourceReference(BackgroundProperty, "WindowBg");
