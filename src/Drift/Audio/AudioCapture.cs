@@ -30,8 +30,26 @@ internal sealed class NAudioLoopback : ILoopbackCapture
     private Timer? _watch;
     private string _deviceId = "";
     private float[] _buffer = new float[16384];
-    private bool _float, _stopping;
+    private bool _float, _stopping, _deviceChangeReported;
     private int _bytesPer = 4;
+    private readonly Func<string?> _defaultDeviceId;
+
+    /// <param name="defaultDeviceId">Reads the id of Windows' default playback device now; tests pass a stand-in.</param>
+    public NAudioLoopback(Func<string?>? defaultDeviceId = null) => _defaultDeviceId = defaultDeviceId ?? ReadDefaultDeviceId;
+
+    /// <summary>
+    /// The default playback device's id, read with an enumerator made on the calling thread. The check runs on a thread-pool timer; the COM enumerator
+    /// made when the capture started belongs to the thread that started it and is not used from here.
+    /// </summary>
+    private static string? ReadDefaultDeviceId()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        using MMDevice device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+        return device.ID;
+    }
+
+    /// <summary>For tests: the device the capture listens to, as if Start had opened it.</summary>
+    internal void ListenToForTests(string deviceId) => _deviceId = deviceId;
 
     public int SampleRate { get; private set; } = 48000;
     public int Channels { get; private set; } = 2;
@@ -64,16 +82,20 @@ internal sealed class NAudioLoopback : ILoopbackCapture
         wf.Encoding == WaveFormatEncoding.IeeeFloat
         || (wf is WaveFormatExtensible ext && ext.ToStandardWaveFormat().Encoding == WaveFormatEncoding.IeeeFloat);
 
-    private void CheckDevice()
+    /// <summary>Every few seconds: when Windows' default playback device is another one now, the capture ends once, so the service opens the new one.</summary>
+    internal void CheckDevice()
     {
+        if (_stopping || _deviceChangeReported || _deviceId.Length == 0) return;
         try
         {
-            if (_stopping || _enumerator is null) return;
-            using MMDevice now = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            if (now.ID != _deviceId) Stopped?.Invoke(null);
+            string? now = _defaultDeviceId();
+            if (now == _deviceId) return;
+            _deviceChangeReported = true;
+            Stopped?.Invoke(null);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or InvalidCastException)
         {
+            _deviceChangeReported = true; // no device at all right now (all unplugged): reported once, the service tries again at its own pace
             Stopped?.Invoke(ex);
         }
     }

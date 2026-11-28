@@ -370,7 +370,9 @@ internal sealed class IslandWindow : Window
             if (visible && now >= _nextRaiseUtc)
             {
                 _nextRaiseUtc = now.AddSeconds(2); // other topmost windows (the saver window, other apps) can slip above it
-                RaiseToTop();
+                // Only when one really covers it: raising it every two seconds regardless reorders the always-on-top windows of other apps all day.
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero && IslandZOrder.IsCovered(hwnd, _lastRectPx)) RaiseToTop();
             }
             SetShown(visible);
         }
@@ -489,6 +491,75 @@ internal sealed class IslandWindow : Window
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 }
 
+/// <summary>Whether another always-on-top window lies over the Island, so it has to be raised again.</summary>
+internal static class IslandZOrder
+{
+    internal readonly record struct Above(Rect Bounds, bool Visible, bool Topmost, bool Cloaked);
+
+    /// <summary>True when one of the windows above the Island (nearest first) is a visible, always-on-top window that overlaps it.</summary>
+    public static bool CoveredBy(IEnumerable<Above> above, Rect island)
+    {
+        if (island.IsEmpty || island.Width < 1 || island.Height < 1) return false;
+        foreach (Above w in above)
+        {
+            if (!w.Visible || !w.Topmost || w.Cloaked) continue;
+            Rect overlap = Rect.Intersect(w.Bounds, island);
+            if (!overlap.IsEmpty && overlap.Width > 0 && overlap.Height > 0) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Looks at the real windows above <paramref name="hwnd"/> in Windows' order.</summary>
+    public static bool IsCovered(IntPtr hwnd, Rect islandPx)
+    {
+        try
+        {
+            return CoveredBy(WindowsAbove(hwnd), islandPx);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return true; // cannot tell: behave as before
+        }
+    }
+
+    private static IEnumerable<Above> WindowsAbove(IntPtr hwnd)
+    {
+        const uint GwHwndPrev = 3;
+        const int WsExTopmost = 0x8, DwmwaCloaked = 14;
+        IntPtr w = hwnd;
+        for (int i = 0; i < 500; i++) // only windows above it; topmost ones come first, so this ends quickly in practice
+        {
+            w = GetWindow(w, GwHwndPrev);
+            if (w == IntPtr.Zero) yield break;
+            bool visible = IsWindowVisible(w);
+            bool topmost = (GetWindowLong(w, -20) & WsExTopmost) != 0;
+            if (!topmost) yield break; // below the always-on-top band: nothing further up can cover a topmost Island
+            bool cloaked = DwmGetWindowAttribute(w, DwmwaCloaked, out int c, sizeof(int)) == 0 && c != 0;
+            Rect bounds = GetWindowRect(w, out RECT r) ? new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : Rect.Empty;
+            yield return new Above(bounds, visible, topmost, cloaked);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+}
+
 /// <summary>Creates the Island for a screen saver run: on the main monitor, only when the user switched it on. Failures are logged; the saver carries on.</summary>
 internal static class IslandHost
 {
@@ -567,11 +638,20 @@ internal sealed class DesktopIslandController
 
     public static DesktopIslandController Shared { get; } = new();
 
+    private readonly Func<Rect> _workArea;
+    private Rect _area;
+
+    /// <param name="workArea">The main monitor's work area in pixels (without the taskbar); tests pass a stand-in.</param>
+    internal DesktopIslandController(Func<Rect>? workArea = null) => _workArea = workArea ?? WorkAreaPx;
+
     public IslandSettings Settings => _settings ??= IslandStore.Load();
 
     public bool IsRunning => _window is not null;
 
     internal IslandWindow? Window => _window;
+
+    /// <summary>The area the running Island was placed in (pixels).</summary>
+    internal Rect Area => _area;
 
     /// <summary>Raised when the Island is started or stopped, so the tray item and the Studio switch can follow.</summary>
     public event Action? Changed;
@@ -642,13 +722,15 @@ internal sealed class DesktopIslandController
 
     private void Start(bool userAction = false)
     {
-        Rect area = WorkAreaPx();
+        Rect area = _workArea();
+        _area = area;
         _window = new IslandWindow(area, Settings, MediaSessionService.Shared, desktopMode: true);
         _window.Show();
         if (userAction) _window.ShowFor(TimeSpan.FromSeconds(8));
         if (!_subscribed)
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             _subscribed = true;
         }
 
@@ -663,6 +745,7 @@ internal sealed class DesktopIslandController
         if (_subscribed)
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
             _subscribed = false;
         }
 
@@ -687,6 +770,38 @@ internal sealed class DesktopIslandController
             Stop();
             Apply();
         }));
+    }
+
+    // Moving, resizing or auto-hiding the taskbar changes the work area without a display change; Windows reports it as a desktop preference change.
+    private void OnPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != Microsoft.Win32.UserPreferenceCategory.Desktop) return;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => WorkAreaMaybeChanged()));
+    }
+
+    /// <summary>Puts the Island on the new work area when it changed (the taskbar moved); otherwise leaves it alone. Returns true when it was moved.</summary>
+    internal bool WorkAreaMaybeChanged()
+    {
+        if (_window is null) return false;
+        Rect now;
+        try
+        {
+            now = _workArea();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Desktop Island: could not read the work area", ex);
+            return false;
+        }
+
+        if (now == _area) return false;
+        AppLog.Info($"Desktop Island: the work area changed to {now.Width:0}x{now.Height:0} at {now.X:0},{now.Y:0}; moving the Island.");
+        bool transient = _transient;
+        Stop();
+        _transient = transient;
+        if (transient) ToggleFromHotkey();
+        else Apply();
+        return true;
     }
 
     private static Rect WorkAreaPx()
