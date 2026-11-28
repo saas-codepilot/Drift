@@ -168,7 +168,7 @@ internal sealed class GsmtcBackend : IMediaSessionBackend
     private readonly SessionTable<(GlobalSystemMediaTransportControlsSession Session, string AppId)> _live = new();
     private readonly IAppVolume _volume;
 
-    public GsmtcBackend(IAppVolume? volume = null) => _volume = volume ?? new CoreAudioVolume();
+    public GsmtcBackend(IAppVolume? volume = null) => _volume = volume ?? new CachedAppVolume(new CoreAudioVolume());
 
     private Task<GlobalSystemMediaTransportControlsSessionManager> ManagerAsync()
     {

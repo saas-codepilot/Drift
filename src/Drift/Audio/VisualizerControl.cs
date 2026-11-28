@@ -107,9 +107,29 @@ internal sealed class VisualizerControl : FrameworkElement
         if (FpsCap is { } cap) fps = Math.Min(fps, Math.Max(5, cap));
         if (now - _lastTick < 1.0 / fps - 0.002) return;
         if (Window.GetWindow(this) is { WindowState: WindowState.Minimized }) return;
-        Tick(now - _lastTick);
+        if (Advance(now - _lastTick)) InvalidateVisual();
         _lastTick = now;
-        InvalidateVisual();
+    }
+
+    private bool _restingFrameShown;
+
+    /// <summary>
+    /// Moves the picture on by <paramref name="dt"/> seconds and says whether it has to be drawn again. The edge picture draws nothing at all while it
+    /// is at rest (no sound), so once one empty frame is on screen it is not drawn again until the sound comes back: a full-monitor see-through
+    /// window that repaints 30 times a second for nothing costs real CPU and GPU time. The other styles move by themselves and always redraw.
+    /// </summary>
+    internal bool Advance(double dt)
+    {
+        Tick(dt);
+        if (!DrawsEdge || !_edge.IsResting)
+        {
+            _restingFrameShown = false;
+            return true;
+        }
+
+        if (_restingFrameShown) return false;
+        _restingFrameShown = true; // draw this one empty frame, so the last picture does not stay behind
+        return true;
     }
 
     /// <summary>Reads the newest audio numbers (one frame of animation). Public to the tests, which call it instead of waiting for the screen.</summary>
