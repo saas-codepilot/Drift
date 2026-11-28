@@ -250,6 +250,7 @@ jobs:
           function Get-SaverTimeout { $v = 0; [void][Native.Spi]::SystemParametersInfo(0x000E, 0, [ref]$v, 0); return $v }
           $desktop = "HKCU:\Control Panel\Desktop"
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          if (-not (Test-Path $run)) { New-Item -Path $run -Force | Out-Null } # a fresh runner profile may not have the key yet; Drift creates it the same way
           # Windows' live setting is switched off WITHOUT writing the registry: only a setup that tells Windows can switch it on again.
           $off = 0; [void][Native.Spi]::SystemParametersInfo(0x0011, 0, [ref]$off, 0)
           if ((Get-SaverActive) -ne 0) { throw "could not prepare the test (screen saver still active)" }
