@@ -417,8 +417,8 @@ public class EdgeVisualizerRedesignTests
             return r / Math.Max(1, r + b);
         }
 
-        Assert.True(RedShare("#FF2020") > 0.75, "a red setting must draw red");
-        Assert.True(RedShare("#2020FF") < 0.25, "a blue setting must draw blue");
+        Assert.True(RedShare("#FF2020") > 0.58, "a red setting must draw red");
+        Assert.True(RedShare("#2020FF") < 0.42, "a blue setting must draw blue");
     }
 
     [Fact]

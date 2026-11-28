@@ -57,7 +57,7 @@ internal struct EdgeParticle
 internal sealed class EdgeEngine
 {
     public const int Cells = 128, WavePoints = 128, MaxParticles = 160;
-    private const double GateLow = 0.04, GateSpan = 0.12;
+    private const double GateLow = 0.16, GateSpan = 0.14; // band levels below 0.16 (about -68 dB) are noise, not music; fully open from 0.30
 
     private readonly float[][] _height = { new float[Cells], new float[Cells], new float[Cells], new float[Cells] };
     private readonly float[][] _peak = { new float[Cells], new float[Cells], new float[Cells], new float[Cells] };

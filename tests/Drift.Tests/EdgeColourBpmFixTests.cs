@@ -9,6 +9,17 @@ namespace Drift.Tests;
 
 public class EdgeCoverageTests
 {
+    /// <summary>Music-like sound: bass, mids and treble together (a single tone only moves one region of the edge, by design).</summary>
+    private static AudioFrame Broad()
+    {
+        var a = new SpectrumAnalyzer(48000);
+        var s = new float[4096];
+        foreach ((double hz, double amp) in new[] { (70.0, 0.45), (110.0, 0.25), (900.0, 0.22), (2500.0, 0.16), (6000.0, 0.12), (11000.0, 0.08) })
+            for (int i = 0; i < s.Length; i++) s[i] += (float)(amp * Math.Sin(2 * Math.PI * hz * i / 48000.0));
+        a.Write(s, s.Length, 1);
+        return a.Latest!;
+    }
+
     private static AudioFrame Fresh(AudioFrame f) => new(f.Spectrum, f.Waveform, f.SampleRate, f.Rms, Environment.TickCount64);
 
     private static byte[] Draw(double coverage, int w = 400, int h = 300)
@@ -17,7 +28,7 @@ public class EdgeCoverageTests
         DynamicFixtures.Sta(() =>
         {
             var v = new VisualizerControl { Settings = new VisualizerSettings { Style = "edge" }, StyleOverride = "edge", AutoCapture = false, EdgeCoverage = () => coverage };
-            v.FrameSource = () => Fresh(AudioFixtures.FrameOf(300, 0.8));
+            v.FrameSource = () => Fresh(Broad());
             for (int i = 0; i < 120; i++) v.Tick(1 / 60.0);
             BitmapSource bmp = v.Snapshot(w, h);
             px = new byte[bmp.PixelWidth * bmp.PixelHeight * 4];
