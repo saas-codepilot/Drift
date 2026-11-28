@@ -472,4 +472,34 @@ public class EdgeVisualizerRedesignTests
         Assert.Equal(EdgeStyle.Particles, EdgeStyles.For("particles"));
         Assert.Equal(EdgeStyle.Glow, EdgeStyles.For("not a style"));
     }
+
+    /// <summary>Writes pictures of the edge visualizer (every style, and bass-only / treble-only sound) to island-previews so the look can be reviewed.</summary>
+    [Fact]
+    public void WritePreviewPictures()
+    {
+        string dir = System.IO.Path.Combine(AppContext.BaseDirectory, "island-previews");
+        System.IO.Directory.CreateDirectory(dir);
+        void Save(string name, VisualizerSettings s, AudioFrame f, double cov = 0.16)
+        {
+            BitmapSource bmp = null!;
+            DynamicFixtures.Sta(() =>
+            {
+                var v = new VisualizerControl { Settings = s, StyleOverride = "edge", AutoCapture = false, EdgeCoverage = () => cov };
+                v.FrameSource = () => new AudioFrame(f.Spectrum, f.Waveform, f.SampleRate, f.Rms, Environment.TickCount64);
+                for (int i = 0; i < 100; i++) v.Tick(1 / 60.0);
+                bmp = v.Snapshot(960, 540);
+            });
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var fs = System.IO.File.Create(System.IO.Path.Combine(dir, name + ".png"));
+            enc.Save(fs);
+        }
+
+        foreach (string style in new[] { "edge", "bars", "waveform", "aurora", "fluid", "particles" })
+            Save("edge-" + style, new VisualizerSettings { Style = style }, Music());
+        Save("edge-neon-bars", new VisualizerSettings { Style = "bars", ColorMode = "custom", CustomColor1 = "#FF00C8", CustomColor2 = "#00F0FF", CustomColor3 = "#FCEE0A" }, Music());
+        Save("edge-bass-only", new VisualizerSettings { Style = "bars" }, Frame((60, 0.5), (90, 0.4)));
+        Save("edge-treble-only", new VisualizerSettings { Style = "bars" }, Frame((5000, 0.3), (9000, 0.3)));
+        Assert.True(System.IO.Directory.GetFiles(dir, "edge-*.png").Length >= 9);
+    }
 }
