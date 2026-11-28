@@ -56,17 +56,40 @@ internal static class AccessibleNames
     internal static void Ensure(FrameworkElement f)
     {
         if (Readable(AutomationProperties.GetName(f)) || BindingOperations.IsDataBound(f, AutomationProperties.NameProperty)) return;
-        if (Readable(OwnText(f))) return; // WPF reads the button's own text
+        if (Readable(OwnText(f))) return; // WPF reads the control's own text
         if (AutomationProperties.GetLabeledBy(f) is not null) return;
 
-        var name = new MultiBinding { Converter = FirstReadable.Instance };
-        name.Bindings.Add(new Binding(nameof(FrameworkElement.ToolTip)) { RelativeSource = RelativeSource.Self });
-        name.Bindings.Add(f is ContentControl ? new Binding(nameof(ContentControl.Content)) { RelativeSource = RelativeSource.Self } : new Binding { Source = "" });
-        name.Bindings.Add(f is TextBox ? new Binding(nameof(FrameworkElement.Tag)) { RelativeSource = RelativeSource.Self } : new Binding { Source = "" });
-        BindingOperations.SetBinding(f, AutomationProperties.NameProperty, name);
-        Interlocked.Increment(ref s_named);
+        string now = NameFor(f, f.ToolTip);
+        if (!Readable(now))
+        {
+            if (LabelBefore(f) is { } label) AutomationProperties.SetLabeledBy(f, label);
+            return;
+        }
 
-        if (!Readable(AutomationProperties.GetName(f)) && LabelBefore(f) is { } label) AutomationProperties.SetLabeledBy(f, label);
+        // Live: the name follows the tooltip (a Play button becomes Pause), falling back to the text inside or the placeholder.
+        BindingOperations.SetBinding(f, AutomationProperties.NameProperty,
+            new Binding(nameof(FrameworkElement.ToolTip)) { RelativeSource = RelativeSource.Self, Converter = NameFromTip.Instance, ConverterParameter = f });
+        if (!Readable(AutomationProperties.GetName(f)))
+        {
+            BindingOperations.ClearBinding(f, AutomationProperties.NameProperty); // never leave it nameless: use the name worked out now
+            AutomationProperties.SetName(f, now);
+        }
+
+        Interlocked.Increment(ref s_named);
+    }
+
+    /// <summary>The name for a control: its tooltip text, else the readable text inside it, else (text boxes only) its placeholder; or "".</summary>
+    internal static string NameFor(FrameworkElement f, object? tooltip)
+    {
+        string? tip = tooltip switch
+        {
+            string s => s,
+            ToolTip { Content: string s } => s,
+            _ => null,
+        };
+        if (Readable(tip)) return tip!.Trim();
+        if (f is ContentControl cc && TextInside(cc.Content) is { Length: > 0 } inside) return inside;
+        return f is TextBox && f.Tag is string placeholder && Readable(placeholder) ? placeholder.Trim() : "";
     }
 
     /// <summary>A text label directly before the control in the same panel ("Start after" [box] "minutes"), if there is one.</summary>
@@ -102,25 +125,13 @@ internal static class AccessibleNames
         return string.Join(" ", parts);
     }
 
-    private sealed class FirstReadable : IMultiValueConverter
+    private sealed class NameFromTip : IValueConverter
     {
-        public static readonly FirstReadable Instance = new();
+        public static readonly NameFromTip Instance = new();
 
-        // values: the tooltip, the content (or ""), the placeholder (or "").
-        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
-        {
-            string? tip = values.ElementAtOrDefault(0) switch
-            {
-                string s => s,
-                ToolTip { Content: string s } => s,
-                _ => null,
-            };
-            if (Readable(tip)) return tip!.Trim();
-            string inside = TextInside(values.ElementAtOrDefault(1));
-            if (inside.Length > 0) return inside;
-            return values.ElementAtOrDefault(2) is string placeholder && Readable(placeholder) ? placeholder.Trim() : "";
-        }
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+            parameter is FrameworkElement f ? NameFor(f, value) : "";
 
-        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
     }
 }

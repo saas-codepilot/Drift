@@ -230,6 +230,7 @@ internal sealed class AudioStudioView : Grid
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        System.Windows.Automation.AutomationProperties.SetName(s, label); // read as its label, e.g. "Sensitivity"
         s.Minimum = min;
         s.Maximum = max;
         s.SmallChange = step;
