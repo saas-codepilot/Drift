@@ -15,35 +15,18 @@ internal static class SettingsStore
     public static string FilePath => Path.Combine(FolderPath, "settings.json");
 
     /// <summary>Loads settings. Never throws: a missing or damaged file gives defaults.</summary>
-    public static SaverSettings Load()
-    {
-        StoredFileRead read = StoredFile.Read(FilePath);
-        if (read.State == StoredFileState.Missing)
+    public static SaverSettings Load() => StoredFile.LoadJson(
+        FilePath,
+        () => new SaverSettings(),
+        text =>
         {
-            return new SaverSettings();
-        }
-
-        if (read.State == StoredFileState.Unreadable)
-        {
-            // Busy or locked, not damaged: the file is left alone, and these defaults are never saved over it.
-            AppLog.Error("Could not read settings.json (it is in use or cannot be opened); using defaults for now and keeping the file as it is", read.Error);
-            return StoredFile.MarkUnreadable(new SaverSettings(), FilePath);
-        }
-
-        try
-        {
-            SaverSettings settings = JsonSerializer.Deserialize<SaverSettings>(read.Text, JsonOptions)
-                                     ?? new SaverSettings();
+            SaverSettings settings = JsonSerializer.Deserialize<SaverSettings>(text, JsonOptions) ?? new SaverSettings();
             settings.Normalize();
             return settings;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            AppLog.Error("Could not read settings; using defaults", ex);
-            StoredFile.KeepDamagedCopy(FilePath, move: true);
-            return new SaverSettings();
-        }
-    }
+        },
+        moveDamaged: true,
+        "Could not read settings.json (it is in use or cannot be opened); using defaults for now and keeping the file as it is",
+        "Could not read settings; using defaults");
 
     public static bool Update(Action<SaverSettings> change)
     {

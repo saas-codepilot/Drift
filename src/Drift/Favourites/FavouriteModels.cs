@@ -200,21 +200,12 @@ internal sealed class FavouriteStore
         Changed?.Invoke();
     }
 
-    private FavouriteFile Load()
-    {
-        StoredFileRead read = StoredFile.Read(_path);
-        if (read.State == StoredFileState.Missing) return new FavouriteFile();
-        if (read.State == StoredFileState.Unreadable)
+    private FavouriteFile Load() => StoredFile.LoadJson(
+        _path,
+        () => new FavouriteFile(),
+        text =>
         {
-            // Busy or locked, not damaged: the file is left alone, and this empty list is never saved over it (see Recover).
-            AppLog.Error("Could not read favourites.json (it is in use or cannot be opened); keeping the file as it is and trying again on the next change", read.Error);
-            return StoredFile.MarkUnreadable(new FavouriteFile(), _path);
-        }
-
-        try
-        {
-            FavouriteFile? f = JsonSerializer.Deserialize<FavouriteFile>(read.Text, JsonOptions);
-            if (f is null) throw new JsonException("The file is empty.");
+            FavouriteFile f = JsonSerializer.Deserialize<FavouriteFile>(text, JsonOptions) ?? throw new JsonException("The file is empty.");
             f.Settings ??= new FavouriteSettings();
             f.Settings.Normalize();
             f.Items ??= new List<FavouriteEntry>();
@@ -229,14 +220,10 @@ internal sealed class FavouriteStore
             }
 
             return f;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
-        {
-            AppLog.Error("Could not read favourites.json; the damaged file is kept as .bad", ex);
-            StoredFile.KeepDamagedCopy(_path, move: true);
-            return new FavouriteFile();
-        }
-    }
+        },
+        moveDamaged: true,
+        "Could not read favourites.json (it is in use or cannot be opened); keeping the file as it is and trying again on the next change",
+        "Could not read favourites.json; the damaged file is kept as .bad");
 
     /// <summary>
     /// When the file could not be read at start (it was busy), reads it again before a change, so the change is made to the user's real list

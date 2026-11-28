@@ -89,6 +89,33 @@ internal static class StoredFile
         return new StoredFileRead(StoredFileState.Unreadable, "", last);
     }
 
+    /// <summary>
+    /// Loads a JSON settings file the way every Drift store does. A missing file gives <paramref name="create"/>(); a busy or locked one is left alone and
+    /// gives defaults that are marked so they are never saved over it; a damaged one is kept as .bad (moved or copied, see <paramref name="moveDamaged"/>)
+    /// and gives defaults. <paramref name="parse"/> turns the text into the value (it throws JsonException for a file that holds nothing).
+    /// </summary>
+    public static T LoadJson<T>(string path, Func<T> create, Func<string, T> parse, bool moveDamaged, string unreadableMessage, string damagedMessage) where T : class
+    {
+        StoredFileRead read = Read(path);
+        if (read.State == StoredFileState.Missing) return create();
+        if (read.State == StoredFileState.Unreadable)
+        {
+            AppLog.Error(unreadableMessage, read.Error);
+            return MarkUnreadable(create(), path);
+        }
+
+        try
+        {
+            return parse(read.Text);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException)
+        {
+            AppLog.Error(damagedMessage, ex);
+            KeepDamagedCopy(path, moveDamaged); // best effort: the damaged copy is only for support
+            return create();
+        }
+    }
+
     /// <summary>Marks defaults that stand in for a file that could not be read. They must never be saved over that file.</summary>
     public static T MarkUnreadable<T>(T value, string path) where T : class
     {
