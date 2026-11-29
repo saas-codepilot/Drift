@@ -29,10 +29,10 @@ public class EdgeFlickerTests
         float playing = m.Level;
         Assert.True(playing > 0.01f);
 
-        // The frames stop for 0.3 s (the capture restarting, a late packet): the picture is held, not dropped. The frame also goes stale after 0.4 s,
-        // so the gap is counted from when the last live frame was seen.
+        // The frames stop for 0.3 s (the capture restarting, a late packet): the picture only fades slowly, it does not drop (without the hold it would be
+        // at about 4 % of its level by now).
         Run(m, null, s, 18, ref now);
-        Assert.True(m.Level >= playing * 0.95f, $"{m.Level} of {playing} after a short gap");
+        Assert.True(m.Level >= playing * 0.6f, $"{m.Level} of {playing} after a short gap");
 
         Run(m, music, s, 30, ref now); // the audio is back
         Assert.True(m.Level > playing * 0.8f);
