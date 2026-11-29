@@ -111,7 +111,7 @@ internal sealed class AudioStudioView : Grid
     private readonly ComboBox _vpreset = new();
     private readonly Button _vSave = new(), _vSaveAs = new(), _vDuplicate = new(), _vRename = new(), _vDelete = new(), _vReset = new();
     private readonly TextBlock _vModified = new(), _vMessage = new();
-    private readonly CheckBox _floatOn = new(), _floatTop = new(), _edgeOn = new(), _edgeAll = new();
+    private readonly CheckBox _floatOn = new(), _floatTop = new(), _edgeOn = new(), _edgeAll = new(), _edgeHide = new();
     private readonly Slider _floatOpacity = new(), _edgeOpacity = new(), _edgeCoverage = new();
     private readonly Slider[] _band = new Slider[EqBands.Count];
     private readonly TextBlock[] _bandValue = new TextBlock[EqBands.Count];
@@ -672,6 +672,7 @@ internal sealed class AudioStudioView : Grid
         root.Children.Add(Check(_floatTop, "Keep the floating visualizer on top of other windows", x => { _studio.Settings.Floating.AlwaysOnTop = x; _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(Check(_edgeOn, "Edge visualizer (a glow along the screen edges that reacts to the sound; clicks pass through it)", x => { _modes.SetEdge(x); Load(); }));
         root.Children.Add(Check(_edgeAll, "Edge visualizer on every monitor (off: only the main monitor)", x => { _studio.Settings.Edge.AllMonitors = x; _studio.SaveSoon(); _modes.Apply(); }));
+        root.Children.Add(Check(_edgeHide, "Hide the edge visualizer while a full-screen app, game or video is in front (off: it stays on top of them; Drift's screen saver always hides it)", x => { _studio.Settings.Edge.HideInFullscreen = x; _studio.SaveSoon(); _modes.CheckFront(); }));
         root.Children.Add(SliderRow(_edgeCoverage, "How far the edge glow reaches into the screen", EdgeModeSettings.MinCoverage, EdgeModeSettings.MaxCoverage, 0.01, x => $"{x * 100:0}% of the screen", x => { _studio.Settings.Edge.Coverage = x; _studio.Settings.Edge.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(SliderRow(_edgeOpacity, "Edge intensity", 0.2, 1, 0.05, x => $"{x * 100:0}%", x => { _studio.Settings.Edge.Opacity = x; _studio.Settings.Edge.Normalize(); _studio.SaveSoon(); _modes.Apply(); }));
         root.Children.Add(Note("The edge visualizer shows nothing while no sound is playing. Switch it off here if it is ever in the way."));
@@ -872,6 +873,7 @@ internal sealed class AudioStudioView : Grid
             Set(_floatOpacity, fl.Opacity);
             _edgeOn.IsChecked = eg.Enabled;
             _edgeAll.IsChecked = eg.AllMonitors;
+            _edgeHide.IsChecked = eg.HideInFullscreen;
             Set(_edgeOpacity, eg.Opacity);
             Set(_edgeCoverage, eg.Coverage);
         }
@@ -907,6 +909,8 @@ internal sealed class AudioStudioView : Grid
     internal string VizMessage => _vMessage.Text;
     internal CheckBox FloatingBox => _floatOn;
     internal CheckBox EdgeBox => _edgeOn;
+
+    internal CheckBox EdgeHideBox => _edgeHide;
 
     internal Slider EdgeCoverageSlider => _edgeCoverage;
 

@@ -64,6 +64,7 @@ public sealed class EdgeStepAsideTests
         public readonly AudioStudio Studio;
         public readonly VisualizerModes Modes;
         public bool InFront;
+        public bool SaverRunning;
         public int Checks;
 
         public Rig(Func<bool>? front = null)
@@ -78,10 +79,77 @@ public sealed class EdgeStepAsideTests
             {
                 Checks++;
                 return InFront;
-            }));
+            }), () => SaverRunning);
         }
 
         public IEnumerable<Surface> Open => Edges.Where(e => !e.Disposed);
+    }
+
+    [Fact]
+    public void HideInFullscreen_IsOnByDefault_AndOlderFilesKeepIt()
+    {
+        Assert.True(new EdgeModeSettings().HideInFullscreen);
+        var old = System.Text.Json.JsonSerializer.Deserialize<EdgeModeSettings>("{\"Enabled\":true,\"Opacity\":0.5}")!;
+        Assert.True(old.HideInFullscreen);
+    }
+
+    [Fact]
+    public void HideInFullscreen_IsSaved_AndReadBack()
+    {
+        string path = Path.Combine(AudioFixtures.Temp(), "audio-studio.json");
+        var store = new AudioStudioStore(path);
+        store.Settings.Edge.HideInFullscreen = false;
+        store.Save();
+        Assert.False(new AudioStudioStore(path).Settings.Edge.HideInFullscreen);
+    }
+
+    [Fact]
+    public void WithHidingOff_AFullScreenAppDoesNotHideTheEdgeWindows()
+    {
+        var r = new Rig();
+        r.Studio.Settings.Edge.Enabled = true;
+        r.Studio.Settings.Edge.HideInFullscreen = false;
+        r.Modes.Apply();
+        r.InFront = true;
+        r.Modes.CheckFront();
+        Assert.False(r.Modes.EdgeSteppedAside);
+        Assert.All(r.Open, s => Assert.False(s.Aside));
+    }
+
+    [Fact]
+    public void WithHidingOff_TheScreenSaverStillHidesTheEdgeWindows()
+    {
+        var r = new Rig();
+        r.Studio.Settings.Edge.Enabled = true;
+        r.Studio.Settings.Edge.HideInFullscreen = false;
+        r.Modes.Apply();
+        r.InFront = true;
+        r.SaverRunning = true;
+        r.Modes.CheckFront();
+        Assert.True(r.Modes.EdgeSteppedAside);
+        r.SaverRunning = false;
+        r.Modes.CheckFront();
+        Assert.False(r.Modes.EdgeSteppedAside);
+    }
+
+    [Fact]
+    public void TurningHidingOff_WhileHidden_BringsTheEdgeWindowsBack_AndOnHidesThemAgain()
+    {
+        var r = new Rig();
+        r.Studio.Settings.Edge.Enabled = true;
+        r.Modes.Apply();
+        r.InFront = true;
+        r.Modes.CheckFront();
+        Assert.True(r.Modes.EdgeSteppedAside);
+
+        r.Studio.Settings.Edge.HideInFullscreen = false;
+        r.Modes.CheckFront();
+        Assert.False(r.Modes.EdgeSteppedAside);
+        Assert.All(r.Open, s => Assert.False(s.Aside));
+
+        r.Studio.Settings.Edge.HideInFullscreen = true;
+        r.Modes.CheckFront();
+        Assert.True(r.Modes.EdgeSteppedAside);
     }
 
     [Fact]
