@@ -61,6 +61,26 @@ internal sealed class VisualizerModes : IDisposable
         _screenSaverRunning = screenSaverRunning ?? (somethingInFront is null ? Dynamic.DesktopContext.ScreensaverRunning : () => false);
     }
 
+    /// <summary>How many checks in a row must find nothing full-screen in front before the edge windows are shown again (2 checks, about 4 seconds).</summary>
+    public const int ClearChecksToShow = 2;
+
+    private int _clearChecks;
+    private readonly Queue<DateTime> _recentChanges = new();
+    private DateTime _flapLoggedUtc = DateTime.MinValue;
+
+    /// <summary>Writes one line to the log when the edge windows hide and show over and over, so a flicker can be traced to its cause afterwards.</summary>
+    private void NoteChange()
+    {
+        DateTime now = DateTime.UtcNow;
+        _recentChanges.Enqueue(now);
+        while (_recentChanges.Count > 0 && now - _recentChanges.Peek() > TimeSpan.FromSeconds(60)) _recentChanges.Dequeue();
+        if (_recentChanges.Count >= 6 && now - _flapLoggedUtc > TimeSpan.FromSeconds(60))
+        {
+            _flapLoggedUtc = now;
+            AppLog.Error($"Edge visualizer: hidden and shown {_recentChanges.Count} times in the last minute. Windows keeps reporting a full-screen app or presentation coming and going; this is what makes it blink.");
+        }
+    }
+
     /// <summary>How often the edge visualizer checks whether a full-screen app or the screen saver came to the front (the Island checks as often).</summary>
     public static readonly TimeSpan FrontCheckInterval = TimeSpan.FromSeconds(2);
 
@@ -70,22 +90,37 @@ internal sealed class VisualizerModes : IDisposable
     /// </summary>
     public bool EdgeSteppedAside { get; private set; }
 
-    /// <summary>Looks whether something full-screen is in front and hides or shows the edge windows to match. Called every <see cref="FrontCheckInterval"/>.</summary>
-    public void CheckFront()
+    /// <summary>Looks whether something full-screen is in front and hides or shows the edge windows to match. Called every <see cref="FrontCheckInterval"/>; <paramref name="showAtOnce"/> skips the wait before showing again (the user just changed the setting).</summary>
+    public void CheckFront(bool showAtOnce = false)
     {
-        bool aside;
+        bool front;
         try
         {
-            aside = _edges.Count > 0 && (_screenSaverRunning() || (_studio.Settings.Edge.HideInFullscreen && _fullScreenInFront()));
+            front = _edges.Count > 0 && (_screenSaverRunning() || (_studio.Settings.Edge.HideInFullscreen && _fullScreenInFront()));
         }
         catch (Exception ex)
         {
             AppLog.Error("The edge visualizer could not check for full-screen apps", ex);
-            aside = false;
+            front = false;
+        }
+
+        // Hiding is immediate (a game must not lose frames), but showing again waits for ClearChecksToShow clear checks in a row. A full-screen report that
+        // flips on and off (some players and browsers do while a song plays) then leaves the edge hidden, instead of blinking it on and off.
+        bool aside = front;
+        if (front)
+        {
+            _clearChecks = 0;
+        }
+        else if (EdgeSteppedAside && !showAtOnce)
+        {
+            _clearChecks++;
+            aside = _clearChecks < ClearChecksToShow;
         }
 
         if (aside == EdgeSteppedAside) return;
+        _clearChecks = 0;
         EdgeSteppedAside = aside;
+        NoteChange();
         AppLog.Info(aside ? "Edge visualizer: a full-screen app or the screen saver is in front; hiding until it is gone." : "Edge visualizer: shown again.");
         foreach (IModeSurface s in _edges) StepAside(s, aside);
     }

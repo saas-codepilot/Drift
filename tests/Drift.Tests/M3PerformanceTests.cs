@@ -129,6 +129,7 @@ public sealed class EdgeStepAsideTests
         Assert.True(r.Modes.EdgeSteppedAside);
         r.SaverRunning = false;
         r.Modes.CheckFront();
+        r.Modes.CheckFront();
         Assert.False(r.Modes.EdgeSteppedAside);
     }
 
@@ -143,7 +144,7 @@ public sealed class EdgeStepAsideTests
         Assert.True(r.Modes.EdgeSteppedAside);
 
         r.Studio.Settings.Edge.HideInFullscreen = false;
-        r.Modes.CheckFront();
+        r.Modes.CheckFront(showAtOnce: true); // the user just changed the setting: no waiting
         Assert.False(r.Modes.EdgeSteppedAside);
         Assert.All(r.Open, s => Assert.False(s.Aside));
 
@@ -171,8 +172,33 @@ public sealed class EdgeStepAsideTests
 
         r.InFront = false;
         r.Modes.CheckFront();
+        Assert.True(r.Modes.EdgeSteppedAside); // one clear check is not enough to show it again
+        r.Modes.CheckFront();
         Assert.False(r.Modes.EdgeSteppedAside);
         Assert.All(r.Open, s => Assert.False(s.Aside));
+    }
+
+    [Fact]
+    public void AFullScreenReportThatFlipsOnAndOff_DoesNotBlinkTheEdgeWindows()
+    {
+        var r = new Rig();
+        r.Studio.Settings.Edge.Enabled = true;
+        r.Modes.Apply();
+        r.InFront = true;
+        r.Modes.CheckFront();
+        Assert.All(r.Open, s => Assert.Equal(1, s.StepAsideCalls));
+        for (int i = 0; i < 20; i++)
+        {
+            r.InFront = i % 2 == 1; // clear, in front, clear, in front ...
+            r.Modes.CheckFront();
+            Assert.True(r.Modes.EdgeSteppedAside, "it stays hidden instead of blinking");
+        }
+
+        Assert.All(r.Open, s => Assert.Equal(1, s.StepAsideCalls)); // hidden once, never shown in between
+        r.InFront = false;
+        r.Modes.CheckFront();
+        r.Modes.CheckFront();
+        Assert.False(r.Modes.EdgeSteppedAside); // steadily clear: it comes back
     }
 
     [Fact]

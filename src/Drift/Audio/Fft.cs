@@ -197,6 +197,14 @@ internal sealed class BandMapper
     private long _lastBeatMs;
     private double _minHz, _maxHz;
     private int _rate;
+    private double _sinceLive = 10; // seconds since a live frame; starts "long ago" so a mapper that never heard anything holds nothing
+
+    /// <summary>
+    /// When the frames stop for a moment (the capture restarting, a late packet, a busy moment), the last measured bands are held this long instead of
+    /// dropping to zero at once, so a short gap does not blank the picture. After that the picture falls away exactly as before, so a real pause or
+    /// silence still settles; nothing is invented, the held numbers are the last real ones.
+    /// </summary>
+    internal const double HoldSeconds = 0.5;
 
     public BandMapper(int bands)
     {
@@ -235,6 +243,8 @@ internal sealed class BandMapper
     {
         dt = Math.Clamp(dt, 0.001, 0.25);
         bool live = frame is not null && nowMs - frame.TickMs < 400;
+        _sinceLive = live ? 0 : _sinceLive + dt;
+        bool holding = !live && _sinceLive < HoldSeconds;
         double sens = Math.Clamp(s.Sensitivity, 0.1, 6);
         double minHz = Math.Clamp(s.MinHz, 20, 4000), maxHz = Math.Clamp(s.MaxHz, minHz * 2, 22000);
         if (live && (frame!.SampleRate != _rate || minHz != _minHz || maxHz != _maxHz)) Layout(minHz, maxHz, frame.SampleRate);
@@ -245,6 +255,12 @@ internal sealed class BandMapper
         double sum = 0;
         for (int i = 0; i < Count; i++)
         {
+            if (holding)
+            {
+                sum += Bands[i];
+                continue;
+            }
+
             double target = 0;
             if (live)
             {
@@ -271,12 +287,12 @@ internal sealed class BandMapper
             bassNow = Math.Clamp((20 * Math.Log10(mag + 1e-9) - FloorDb) / RangeDb, 0, 1);
         }
 
-        Bass = (float)(Bass + (bassNow - Bass) * Rate(0.5, dt));
+        if (!holding) Bass = (float)(Bass + (bassNow - Bass) * Rate(0.5, dt));
 
         // The tempo is the detector's real finding, shown only when it is confident; it shapes the beat below (spacing and fade) and never invents beats.
         double bpmNow = live && frame!.BpmConfidence >= BpmEstimator.ShowConfidence ? frame.Bpm : 0;
         BpmConfidence = live ? frame!.BpmConfidence : 0;
-        Bpm = bpmNow <= 0 ? 0 : Bpm <= 0 ? bpmNow : Bpm + (bpmNow - Bpm) * Rate(0.1, dt);
+        if (!holding) Bpm = bpmNow <= 0 ? 0 : Bpm <= 0 ? bpmNow : Bpm + (bpmNow - Bpm) * Rate(0.1, dt);
 
         if (bassNow > _bassAverage * 1.25 + 0.04 && bassNow > 0.25 && nowMs - _lastBeatMs > BeatSpacingMs)
         {
@@ -288,9 +304,9 @@ internal sealed class BandMapper
             Beat = (float)(Beat * Math.Exp(-dt * (Bpm > 0 ? Math.Clamp(Bpm / 60 * 3.5, 5, 12) : 7))); // a faster tempo: a quicker pulse
         }
 
-        _bassAverage += (bassNow - _bassAverage) * Math.Min(1, dt * 1.2);
+        if (!holding) _bassAverage += (bassNow - _bassAverage) * Math.Min(1, dt * 1.2);
 
-        for (int i = 0; i < Waveform.Length; i++)
+        for (int i = 0; i < Waveform.Length && !holding; i++)
         {
             float w = live ? frame!.Waveform[i] : 0;
             Waveform[i] += (w - Waveform[i]) * (live ? 0.85f : 0.2f);
