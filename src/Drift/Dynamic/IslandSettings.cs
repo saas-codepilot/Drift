@@ -107,6 +107,9 @@ internal sealed class IslandSettings
 
     public double DesktopY { get; set; } = 0.05;
 
+    /// <summary>The monitor the desktop Island floats on, as a <see cref="Widgets.MonitorKeys"/> name such as "DISPLAY2". Empty means the main monitor. A monitor that is not attached falls back to the main one.</summary>
+    public string DesktopMonitor { get; set; } = "";
+
     /// <summary>Keep the desktop Island out of the way of full-screen apps and games.</summary>
     public bool DesktopHideInFullscreen { get; set; } = true;
 
@@ -182,6 +185,7 @@ internal sealed class IslandSettings
         IslandPreset p = IslandPresets.Find(Preset);
         Preset = p.Key;
         PreferredSourceId ??= "";
+        DesktopMonitor = (DesktopMonitor ?? "").Trim();
         PositionX = Clamp(PositionX, 0, 1, 0.5);
         PositionY = Clamp(PositionY, 0, 1, 0.04);
         Scale = Clamp(Scale, MinScale, MaxScale, 1.0);
