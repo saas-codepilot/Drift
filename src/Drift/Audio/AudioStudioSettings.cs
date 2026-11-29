@@ -169,6 +169,12 @@ internal sealed class EdgeModeSettings
 
     public double Opacity { get; set; } = 0.85;
 
+    /// <summary>
+    /// Step aside while a full-screen app, game, video or presentation is in front (true, as before) or stay on top of it (false). Drift's own screen
+    /// saver always wins, because the glow would only cover it.
+    /// </summary>
+    public bool HideInFullscreen { get; set; } = true;
+
     public const double MinCoverage = 0.03, MaxCoverage = 0.5, DefaultCoverage = 0.12;
 
     /// <summary>How far the glow may reach into the screen from each edge, as a share of the screen's shorter side (3 % to 50 %).</summary>

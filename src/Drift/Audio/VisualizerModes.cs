@@ -45,17 +45,20 @@ internal sealed class VisualizerModes : IDisposable
     private Rect _floatingRect;
     private DispatcherTimer? _settle, _frontCheck;
     private bool _started;
-    private readonly Func<bool> _somethingInFront;
+    private readonly Func<bool> _fullScreenInFront, _screenSaverRunning;
 
-    /// <param name="somethingInFront">True while the edge visualizer must step aside: a full-screen app, game or presentation, or Drift's screen saver.</param>
+    /// <param name="somethingInFront">True while a full-screen app, game, video or presentation is in front. The edge visualizer steps aside for it unless the user turned that off.</param>
+    /// <param name="screenSaverRunning">True while Drift's screen saver is running; the edge visualizer always steps aside for it.</param>
     public VisualizerModes(AudioStudio studio, Func<IReadOnlyList<Widgets.MonitorInfo>> monitors, Func<Action<Rect>, Action, IModeSurface> floating, Func<IModeSurface> edge,
-        Func<bool>? somethingInFront = null)
+        Func<bool>? somethingInFront = null, Func<bool>? screenSaverRunning = null)
     {
         _studio = studio;
         _monitors = monitors;
         _floatingFactory = floating;
         _edgeFactory = edge;
-        _somethingInFront = somethingInFront ?? (() => Dynamic.DesktopContext.ScreensaverRunning() || Dynamic.DesktopContext.FullScreenAppInFront());
+        _fullScreenInFront = somethingInFront ?? Dynamic.DesktopContext.FullScreenAppInFront;
+        // A test that supplies its own full-screen check does not touch the real screen saver check unless it supplies that too.
+        _screenSaverRunning = screenSaverRunning ?? (somethingInFront is null ? Dynamic.DesktopContext.ScreensaverRunning : () => false);
     }
 
     /// <summary>How often the edge visualizer checks whether a full-screen app or the screen saver came to the front (the Island checks as often).</summary>
@@ -73,7 +76,7 @@ internal sealed class VisualizerModes : IDisposable
         bool aside;
         try
         {
-            aside = _edges.Count > 0 && _somethingInFront();
+            aside = _edges.Count > 0 && (_screenSaverRunning() || (_studio.Settings.Edge.HideInFullscreen && _fullScreenInFront()));
         }
         catch (Exception ex)
         {
