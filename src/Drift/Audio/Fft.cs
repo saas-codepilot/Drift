@@ -197,6 +197,16 @@ internal sealed class BandMapper
     private long _lastBeatMs;
     private double _minHz, _maxHz;
     private int _rate;
+    private double _sinceLive = 10; // seconds since a live frame; starts "long ago" so a mapper that never heard anything holds nothing
+
+    /// <summary>
+    /// When the frames stop for a moment (the capture restarting, a late packet, a busy moment), the bands fade at a tenth of the usual speed for this
+    /// long instead of dropping at once, so a short gap does not blank the picture. After that they fall as before, so a real pause or silence still
+    /// settles; nothing is invented, the numbers only fade from the last real ones.
+    /// </summary>
+    internal const double HoldSeconds = 0.5;
+
+    private const double HoldFadeFactor = 0.1;
 
     public BandMapper(int bands)
     {
@@ -235,6 +245,8 @@ internal sealed class BandMapper
     {
         dt = Math.Clamp(dt, 0.001, 0.25);
         bool live = frame is not null && nowMs - frame.TickMs < 400;
+        _sinceLive = live ? 0 : _sinceLive + dt;
+        bool holding = !live && _sinceLive < HoldSeconds;
         double sens = Math.Clamp(s.Sensitivity, 0.1, 6);
         double minHz = Math.Clamp(s.MinHz, 20, 4000), maxHz = Math.Clamp(s.MaxHz, minHz * 2, 22000);
         if (live && (frame!.SampleRate != _rate || minHz != _minHz || maxHz != _maxHz)) Layout(minHz, maxHz, frame.SampleRate);
@@ -256,7 +268,7 @@ internal sealed class BandMapper
             }
 
             double v = Bands[i];
-            v += (target - v) * (target > v ? attack : release);
+            v += (target - v) * (target > v ? attack : holding ? release * HoldFadeFactor : release);
             if (v < 0.0005) v = 0;
             Bands[i] = (float)v;
             Peaks[i] = (float)Math.Max(v, Peaks[i] - dt * 0.45);

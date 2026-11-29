@@ -63,7 +63,10 @@ internal sealed class EdgeEngine
     private readonly float[][] _peak = { new float[Cells], new float[Cells], new float[Cells], new float[Cells] };
     private readonly float[] _target = new float[Cells];
     private readonly float[] _tmp = new float[Cells];
-    private readonly double[] _floor = new double[3], _top = new double[3];
+    private readonly double[] _floor = new double[3], _top = new double[3], _gateOpen = new double[3];
+
+    /// <summary>The noise gate opens at once but closes over this many seconds, so a band that dips below the cutoff for a moment between beats does not switch its edge off and on.</summary>
+    private const double GateHoldSeconds = 0.5;
     private readonly float[] _groupLevel = new float[3];
     private readonly EdgeParticle[] _particles = new EdgeParticle[MaxParticles];
     private int _particleCount, _spawned;
@@ -96,6 +99,9 @@ internal sealed class EdgeEngine
 
     /// <summary>True when nothing is moving any more: every height and peak is zero and no particle is left.</summary>
     public bool IsResting => !HasMotion;
+
+    /// <summary>How open the noise gate of a group is, 0 (closed) to 1 (open); for tests of the hold.</summary>
+    internal double GateOpen(EdgeGroup g) => _gateOpen[(int)g];
 
     /// <summary>The group's raw (before normalising) loudest band, for tests of the frequency mapping.</summary>
     public float RawGroupMax(EdgeGroup g) => _raw[(int)g];
@@ -133,7 +139,9 @@ internal sealed class EdgeEngine
             _raw[g] = (float)max;
             // Each group is scaled against its own recent range, so a quiet bass line and a loud hi-hat are both plainly visible. The range adapts over a few
             // seconds; below a small absolute level nothing is shown at all (the gate), so a near-silent signal is never blown up into a picture.
-            double gate = Math.Clamp((max - GateLow) / GateSpan, 0, 1);
+            double gateNow = Math.Clamp((max - GateLow) / GateSpan, 0, 1);
+            _gateOpen[g] = gateNow >= _gateOpen[g] ? gateNow : Math.Max(gateNow, _gateOpen[g] - dt / GateHoldSeconds);
+            double gate = _gateOpen[g];
             if (max > 0.02)
             {
                 _top[g] = Math.Max(max, _top[g] - dt * 0.10);
