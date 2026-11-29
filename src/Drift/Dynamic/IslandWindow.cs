@@ -637,8 +637,8 @@ internal sealed class DesktopIslandController
     private readonly Func<Rect> _workArea;
     private Rect _area;
 
-    /// <param name="workArea">The main monitor's work area in pixels (without the taskbar); tests pass a stand-in.</param>
-    internal DesktopIslandController(Func<Rect>? workArea = null) => _workArea = workArea ?? WorkAreaPx;
+    /// <param name="workArea">The work area in pixels (without the taskbar) of the monitor the Island is set to; tests pass a stand-in.</param>
+    internal DesktopIslandController(Func<Rect>? workArea = null) => _workArea = workArea ?? (() => IslandMonitorChoice.WorkAreaFor(Settings.DesktopMonitor));
 
     public IslandSettings Settings => _settings ??= IslandStore.Load();
 
@@ -730,7 +730,7 @@ internal sealed class DesktopIslandController
             _subscribed = true;
         }
 
-        AppLog.Info($"Desktop Island: started on the main monitor ({area.Width:0}x{area.Height:0}).");
+        AppLog.Info($"Desktop Island: started on {(string.IsNullOrWhiteSpace(Settings.DesktopMonitor) ? "the main monitor" : "monitor " + Settings.DesktopMonitor)} ({area.Width:0}x{area.Height:0} at {area.X:0},{area.Y:0}).");
     }
 
     /// <summary>Stops the window only. Media keeps playing; nothing is sent to any app.</summary>
@@ -800,9 +800,32 @@ internal sealed class DesktopIslandController
         return true;
     }
 
-    private static Rect WorkAreaPx()
+}
+
+/// <summary>Which monitor the desktop Island floats on: the one the user chose, or the main one when none was chosen or it is not attached any more.</summary>
+internal static class IslandMonitorChoice
+{
+    /// <summary>The chosen monitor, else the main one, else the first. Null only when there are no monitors.</summary>
+    public static MonitorInfo? Pick(IReadOnlyList<MonitorInfo> monitors, string? key)
     {
-        System.Drawing.Rectangle r = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1280, 720);
+        if (monitors.Count == 0) return null;
+        string wanted = (key ?? "").Trim();
+        if (wanted.Length > 0)
+        {
+            MonitorInfo? chosen = monitors.FirstOrDefault(m => string.Equals(m.Key, wanted, StringComparison.OrdinalIgnoreCase));
+            if (chosen is not null) return chosen;
+        }
+
+        return monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
+    }
+
+    /// <summary>The work area (without the taskbar) in pixels of the chosen monitor, falling back to the main one.</summary>
+    public static Rect WorkAreaFor(string? key)
+    {
+        MonitorInfo? m = Pick(MonitorHelper.GetMonitors(), key);
+        System.Windows.Forms.Screen? screen = m is null ? null : System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => string.Equals(s.DeviceName, m.DeviceName, StringComparison.OrdinalIgnoreCase));
+        screen ??= System.Windows.Forms.Screen.PrimaryScreen;
+        System.Drawing.Rectangle r = screen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1280, 720);
         return new Rect(r.X, r.Y, r.Width, r.Height);
     }
 }

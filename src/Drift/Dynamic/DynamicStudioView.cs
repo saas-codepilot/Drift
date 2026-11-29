@@ -42,6 +42,8 @@ internal sealed partial class DynamicStudioView : Grid
     private Border _startSwatch = new(), _endSwatch = new();
     private WrapPanel _savedPanel = new();
     private TextBlock _desktopNote = new();
+    private ComboBox _desktopMonitor = new();
+    private List<MonitorInfo> _monitorChoices = new();
     private readonly Dictionary<string, Border> _swatches = new();
     private Slider _angle = new(), _dx = new(), _dy = new();
     private CheckBox _lyricsCheck = new(), _compactLyricsCheck = new(), _shortcutOn = new();
@@ -321,6 +323,17 @@ internal sealed partial class DynamicStudioView : Grid
         _fullscreen = Check("Step aside for full-screen apps and games", v => _s.DesktopHideInFullscreen = v);
         _fullscreen.Margin = new Thickness(18, 0, 0, 6);
         root.Children.Add(_fullscreen);
+        root.Children.Add(Muted("Desktop Mode: show the Island on this monitor"));
+        _desktopMonitor = new ComboBox { Margin = new Thickness(18, 0, 0, 6), ToolTip = "Which monitor the desktop Island floats on. If that monitor is unplugged, it moves to the main one." };
+        System.Windows.Automation.AutomationProperties.SetName(_desktopMonitor, "Monitor for the desktop Island");
+        _desktopMonitor.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _desktopMonitor.SelectedIndex < 0) return;
+            _s.DesktopMonitor = _desktopMonitor.SelectedIndex == 0 || _desktopMonitor.SelectedIndex > _monitorChoices.Count ? "" : _monitorChoices[_desktopMonitor.SelectedIndex - 1].Key;
+            Edited();
+            DesktopIslandController.Shared.WorkAreaMaybeChanged(); // moves the running Island at once
+        };
+        root.Children.Add(_desktopMonitor);
         _enabled = Check("Screensaver Mode: show the Island in the screen saver", v => _s.Enabled = v);
         root.Children.Add(_enabled);
         root.Children.Add(Muted("Both are off by default and work independently. Desktop Mode also has a tray menu item."));

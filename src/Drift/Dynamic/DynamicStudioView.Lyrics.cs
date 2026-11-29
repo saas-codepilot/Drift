@@ -218,6 +218,19 @@ internal sealed partial class DynamicStudioView
         return t;
     }
 
+    /// <summary>Fills the monitor list for the desktop Island (main monitor first) and selects the saved choice.</summary>
+    private void LoadMonitorChoices()
+    {
+        _monitorChoices = MonitorHelper.GetMonitors().ToList();
+        _desktopMonitor.Items.Clear();
+        _desktopMonitor.Items.Add("Main monitor");
+        foreach (MonitorInfo m in _monitorChoices) _desktopMonitor.Items.Add(m.Describe());
+        MonitorInfo? picked = string.IsNullOrWhiteSpace(_s.DesktopMonitor) ? null : _monitorChoices.FirstOrDefault(m => string.Equals(m.Key, _s.DesktopMonitor, StringComparison.OrdinalIgnoreCase));
+        _desktopMonitor.SelectedIndex = picked is null ? 0 : _monitorChoices.IndexOf(picked) + 1; // a monitor that is not attached shows as the main one, which is where the Island is
+    }
+
+    internal ComboBox DesktopMonitorBox => _desktopMonitor;
+
     private CheckBox Check(string text, Action<bool> set)
     {
         var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 3, 0, 3) }; // long labels wrap instead of running off the panel
@@ -365,6 +378,7 @@ internal sealed partial class DynamicStudioView
             _dy.Value = _s.DesktopY;
             _desktop.IsChecked = _s.DesktopEnabled;
             _fullscreen.IsChecked = _s.DesktopHideInFullscreen;
+            LoadMonitorChoices();
             _startup.IsChecked = StartupRegistration.IsEnabled();
             _angle.Value = _s.GradientAngle;
             _border.IsChecked = _s.ShowBorder;
