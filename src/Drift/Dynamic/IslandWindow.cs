@@ -179,8 +179,6 @@ internal sealed class IslandWindow : Window
         _forced = IslandForce.None;
     }
 
-    internal IslandView View => _view;
-
     /// <summary>Runs one visibility update now (tests; the timer does this every moment).</summary>
     internal void TickForTest() => Tick();
 
