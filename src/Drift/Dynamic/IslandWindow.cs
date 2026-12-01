@@ -101,7 +101,7 @@ internal sealed class IslandWindow : Window
         _view.Restyle();
         _view.Expanded = settings.StartExpanded;
         _view.Interacted += Touch;
-        _view.HideRequested += () => _hiddenByUser = true;
+        _view.HideRequested += HideByUser;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
         _view.FavouriteState = s => Favourites.FavouriteService.Shared.IsFavourite(s);
         _view.FavouriteToggle = s => Favourites.FavouriteService.Shared.Toggle(s, LyricsTextFor(s));
@@ -168,6 +168,19 @@ internal sealed class IslandWindow : Window
 
     /// <summary>True while the Island is on screen.</summary>
     public bool IsShown => _shown;
+
+    /// <summary>
+    /// The Island's X button: hides it until the next track (or the shortcut). It also drops a "shown by the shortcut" state, which would otherwise keep
+    /// the Island on screen and make the button look dead.
+    /// </summary>
+    internal void HideByUser()
+    {
+        _hiddenByUser = true;
+        _forced = IslandForce.None;
+    }
+
+    /// <summary>Runs one visibility update now (tests; the timer does this every moment).</summary>
+    internal void TickForTest() => Tick();
 
     /// <summary>The keyboard shortcut: shows the Island if it is hidden, hides it if it is shown, and keeps it that way until pressed again.</summary>
     public void ToggleForced()
@@ -604,21 +617,119 @@ internal static class DesktopContext
         }
     }
 
-    /// <summary>True when a full-screen app, game or presentation is in front (Windows' own "do not disturb" states).</summary>
-    public static bool FullScreenAppInFront()
+    /// <summary>
+    /// True when a full-screen app, game or presentation is in front. Windows' "busy" and "full-screen Direct3D" answers are only believed when the window
+    /// in front really is another program's window covering its whole monitor: Drift's own overlays, the desktop itself and a "busy" answer with nothing
+    /// full-screen behind it do not count (they made the edge visualizer hide and show again and again).
+    /// </summary>
+    public static bool FullScreenAppInFront() => InspectFront().IsFullScreen;
+
+    /// <summary>What Windows says is in front, for the decision and for the log.</summary>
+    internal readonly record struct FrontInfo(int State, bool IsFullScreen, string Description);
+
+    internal static FrontInfo InspectFront()
     {
         try
         {
-            return SHQueryUserNotificationState(out int state) == 0 && state is 2 or 3 or 4; // busy, full-screen Direct3D, presentation mode
+            if (SHQueryUserNotificationState(out int state) != 0) return new FrontInfo(0, false, "Windows gave no answer");
+            if (state == 4) return new FrontInfo(state, true, "state 4: presentation mode");
+            if (state is not (2 or 3)) return new FrontInfo(state, false, $"state {state}: nothing full-screen");
+
+            IntPtr hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return new FrontInfo(state, false, $"state {state}, but no window is in front");
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            string cls = ClassOf(hwnd);
+            string who = $"state {state}: {ProcessNameOf(pid)} (class {cls}) {TitleOf(hwnd)}";
+            if (pid == Environment.ProcessId) return new FrontInfo(state, false, who + " - this is Drift itself, ignored");
+            if (IsShellClass(cls)) return new FrontInfo(state, false, who + " - the desktop, ignored");
+            if (!GetWindowRect(hwnd, out RectPx w)) return new FrontInfo(state, false, who + " - its size is unknown, ignored");
+            IntPtr mon = MonitorFromWindow(hwnd, 2); // MONITOR_DEFAULTTONEAREST
+            var info = new MonitorInfoPx { Size = Marshal.SizeOf<MonitorInfoPx>() };
+            if (mon == IntPtr.Zero || !GetMonitorInfo(mon, ref info)) return new FrontInfo(state, false, who + " - its monitor is unknown, ignored");
+            bool full = CoversMonitor(new Rect(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top), new Rect(info.Monitor.Left, info.Monitor.Top, info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top));
+            return new FrontInfo(state, full, who + (full ? " - covers its monitor" : " - does not cover its monitor, ignored"));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or COMException)
         {
-            return false;
+            return new FrontInfo(0, false, "the check failed: " + ex.Message);
         }
+    }
+
+    /// <summary>True when a window fills its monitor (a pixel of slack for rounding).</summary>
+    internal static bool CoversMonitor(Rect window, Rect monitor) =>
+        window.Left <= monitor.Left + 1 && window.Top <= monitor.Top + 1 && window.Right >= monitor.Right - 1 && window.Bottom >= monitor.Bottom - 1;
+
+    /// <summary>The desktop and its wallpaper host are full-screen windows but not an app.</summary>
+    internal static bool IsShellClass(string cls) => cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd";
+
+    /// <summary>A one-line description of what is in front, for the log.</summary>
+    public static string DescribeFront() => InspectFront().Description;
+
+    private static string ClassOf(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(128);
+        return GetClassName(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : "?";
+    }
+
+    private static string TitleOf(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(80);
+        string t = GetWindowText(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+        return t.Length == 0 ? "" : "\"" + t + "\"";
+    }
+
+    private static string ProcessNameOf(uint pid)
+    {
+        try
+        {
+            using System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return "pid " + pid;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RectPx
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfoPx
+    {
+        public int Size;
+        public RectPx Monitor, Work;
+        public uint Flags;
     }
 
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int state);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RectPx rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoPx info);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
 }
 
 /// <summary>

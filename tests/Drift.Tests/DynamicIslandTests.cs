@@ -840,7 +840,7 @@ public sealed class DesktopModeTests : IDisposable
     public void ClosingTheDesktopIsland_NeverSendsAMediaCommand_AndHasNoKeyboardHandling()
     {
         string code = File.ReadAllText(Path.Combine(MediaSessionServiceTests.SourceRoot(), "Dynamic", "IslandWindow.cs"));
-        Assert.Contains("_view.HideRequested += () => _hiddenByUser = true;", code);
+        Assert.Contains("_view.HideRequested += HideByUser;", code); // what the X does is tested by behaviour in IslandHideAndFrontTests
         Assert.Contains("if (!desktopMode)", code);
         int stop = code.IndexOf("public void Stop()", StringComparison.Ordinal);
         string stopBody = code[stop..code.IndexOf("private void OnDisplayChanged", stop, StringComparison.Ordinal)];

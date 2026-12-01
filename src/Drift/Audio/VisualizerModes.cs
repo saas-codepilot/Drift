@@ -46,6 +46,7 @@ internal sealed class VisualizerModes : IDisposable
     private DispatcherTimer? _settle, _frontCheck;
     private bool _started;
     private readonly Func<bool> _fullScreenInFront, _screenSaverRunning;
+    private readonly Func<string> _describeFront;
 
     /// <param name="somethingInFront">True while a full-screen app, game, video or presentation is in front. The edge visualizer steps aside for it unless the user turned that off.</param>
     /// <param name="screenSaverRunning">True while Drift's screen saver is running; the edge visualizer always steps aside for it.</param>
@@ -57,8 +58,21 @@ internal sealed class VisualizerModes : IDisposable
         _floatingFactory = floating;
         _edgeFactory = edge;
         _fullScreenInFront = somethingInFront ?? Dynamic.DesktopContext.FullScreenAppInFront;
+        _describeFront = somethingInFront is null ? Dynamic.DesktopContext.DescribeFront : () => "(a test stand-in)";
         // A test that supplies its own full-screen check does not touch the real screen saver check unless it supplies that too.
         _screenSaverRunning = screenSaverRunning ?? (somethingInFront is null ? Dynamic.DesktopContext.ScreensaverRunning : () => false);
+    }
+
+    private string Describe()
+    {
+        try
+        {
+            return _screenSaverRunning() ? "the Drift screen saver is running" : _describeFront();
+        }
+        catch (Exception ex)
+        {
+            return "(could not describe: " + ex.Message + ")";
+        }
     }
 
     /// <summary>How many checks in a row must find nothing full-screen in front before the edge windows are shown again (2 checks, about 4 seconds).</summary>
@@ -121,7 +135,7 @@ internal sealed class VisualizerModes : IDisposable
         _clearChecks = 0;
         EdgeSteppedAside = aside;
         NoteChange();
-        AppLog.Info(aside ? "Edge visualizer: a full-screen app or the screen saver is in front; hiding until it is gone." : "Edge visualizer: shown again.");
+        AppLog.Info(aside ? $"Edge visualizer: a full-screen app or the screen saver is in front; hiding until it is gone. Windows says: {Describe()}" : "Edge visualizer: shown again.");
         foreach (IModeSurface s in _edges) StepAside(s, aside);
     }
 
