@@ -65,7 +65,7 @@ internal sealed class VisualizerControl : FrameworkElement
 
     public bool IsActive => _active;
 
-    private int BandCount(VisualizerSettings s) => _mini ? 28 : s.PowerSaver ? 32 : 64;
+    private int BandCount(VisualizerSettings s) => _mini ? 28 : BatteryState.LightModeFor(s) ? 32 : 64;
 
     private void Evaluate()
     {
@@ -103,7 +103,7 @@ internal sealed class VisualizerControl : FrameworkElement
     private void OnRendering(object? sender, EventArgs e)
     {
         double now = _clock.Elapsed.TotalSeconds;
-        int fps = Settings.PowerSaver ? Math.Min(Settings.Fps, 20) : _mini ? Math.Min(Settings.Fps, 30) : Settings.Fps;
+        int fps = BatteryState.LightModeFor(Settings) ? Math.Min(Settings.Fps, 20) : _mini ? Math.Min(Settings.Fps, 30) : Settings.Fps;
         if (FpsCap is { } cap) fps = Math.Min(fps, Math.Max(5, cap));
         if (now - _lastTick < 1.0 / fps - 0.002) return;
         if (Window.GetWindow(this) is { WindowState: WindowState.Minimized }) return;
@@ -157,7 +157,7 @@ internal sealed class VisualizerControl : FrameworkElement
     {
         var size = new Size(ActualWidth, ActualHeight);
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(size)); // keeps the area a stable size for layout
-        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
+        _renderer.Draw(dc, size, _mapper, Settings, Palette(), _time, 1.0 / Math.Max(1, Settings.Fps), BatteryState.LightModeFor(Settings) || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
     }
 
     /// <summary>For tests and previews: draws one frame to a bitmap without a window.</summary>
@@ -167,7 +167,7 @@ internal sealed class VisualizerControl : FrameworkElement
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0B, 0x0D, 0x14)), null, new Rect(0, 0, width, height));
-            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, Settings.PowerSaver || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
+            _renderer.Draw(dc, new Size(width, height), _mapper, Settings, Palette(), _time, dt, BatteryState.LightModeFor(Settings) || _mini, StyleOverride, EdgeCoverage(), DrawsEdge ? _edge : null);
         }
 
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
