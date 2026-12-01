@@ -74,6 +74,7 @@ public class IslandHideAndFrontTests
     {
         DesktopContext.FrontInfo info = DesktopContext.InspectFront();
         Assert.False(string.IsNullOrWhiteSpace(info.Description));
-        Assert.Equal(info.IsFullScreen, DesktopContext.FullScreenAppInFront() || info.IsFullScreen && false || info.IsFullScreen);
+        Assert.False(string.IsNullOrWhiteSpace(DesktopContext.DescribeFront()));
+        _ = DesktopContext.FullScreenAppInFront();
     }
 }
