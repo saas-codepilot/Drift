@@ -84,6 +84,7 @@ public class BatteryPowerSaverTests
             var view = new AudioStudioView(studio);
             Assert.True(view.BatteryBox.IsChecked);
             view.BatteryBox.IsChecked = false;
+            view.BatteryBox.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // as a click does
             Assert.False(studio.Settings.Visualizer.PowerSaverOnBattery);
         });
     }
