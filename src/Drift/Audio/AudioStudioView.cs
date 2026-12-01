@@ -125,7 +125,7 @@ internal sealed class AudioStudioView : Grid
     private readonly DriftPlayer _player;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly ComboBox _style = new(), _color = new(), _perf = new();
-    private readonly CheckBox _artwork = new(), _island = new();
+    private readonly CheckBox _artwork = new(), _island = new(), _battery = new();
     private readonly Appearance.ColorField _single = new("#4F7CFF", "#4F7CFF"), _custom1 = new("#FF4F8B", "#FF4F8B"), _custom2 = new("#FFD166", "#FFD166"), _custom3 = new("#4FD1FF", "#4FD1FF");
     private readonly StackPanel _singleRow = new() { Orientation = Orientation.Horizontal }, _customRow = new() { Orientation = Orientation.Horizontal };
     private readonly Slider _sens = new(), _smooth = new(), _speed = new(), _minHz = new(), _maxHz = new(), _beat = new();
@@ -663,6 +663,7 @@ internal sealed class AudioStudioView : Grid
         perf.Children.Add(_perf);
         root.Children.Add(perf);
 
+        root.Children.Add(Check(_battery, "Use power saver while on battery (laptops only; the Performance setting above applies when plugged in)", x => Vz(s => s.PowerSaverOnBattery = x)));
         root.Children.Add(Check(_island, "Show a mini visualizer in the expanded Dynamic Island", x => Vz(s => s.ShowInIsland = x)));
         root.Children.Add(Note("The mini visualizer sits above the Island's controls; everything else on the Island stays as it is.", 0));
         root.Children.Add(Title("On the desktop"));
@@ -861,6 +862,7 @@ internal sealed class AudioStudioView : Grid
             ShowColourRows();
             _artwork.IsChecked = v.ArtworkColors;
             _island.IsChecked = v.ShowInIsland;
+            _battery.IsChecked = v.PowerSaverOnBattery;
             _perf.SelectedIndex = v.PowerSaver ? 2 : v.Fps <= 30 ? 1 : 0;
             _vpreset.Items.Clear();
             foreach (string name in VisualizerPresets.Names(v)) _vpreset.Items.Add(name);
@@ -911,6 +913,8 @@ internal sealed class AudioStudioView : Grid
     internal CheckBox EdgeBox => _edgeOn;
 
     internal CheckBox EdgeHideBox => _edgeHide;
+
+    internal CheckBox BatteryBox => _battery;
 
     internal Slider EdgeCoverageSlider => _edgeCoverage;
 

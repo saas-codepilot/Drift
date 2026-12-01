@@ -42,6 +42,9 @@ internal sealed class VisualizerSettings
     /// <summary>Fewer bands and particles, for weak PCs and batteries.</summary>
     public bool PowerSaver { get; set; }
 
+    /// <summary>Draw in the lighter power-saver mode (20 fps, fewer details) while the PC runs on its battery, whatever the Performance setting says. Has no effect on a PC with no battery.</summary>
+    public bool PowerSaverOnBattery { get; set; } = true;
+
     /// <summary>Show a mini visualizer in the expanded Dynamic Island.</summary>
     public bool ShowInIsland { get; set; }
 
