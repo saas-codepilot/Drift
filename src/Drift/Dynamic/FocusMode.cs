@@ -190,7 +190,7 @@ internal sealed class FocusMode
         }
 
         layout.Widgets = widgets;
-        return new WidgetSettings { CleanMode = false, Layouts = { layout }, ActiveLayoutId = layout.Id };
+        return WidgetSettings.Showing(layout);
     }
 
     private static WidgetLayout DefaultLayout()

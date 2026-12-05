@@ -35,7 +35,7 @@ internal sealed class TrackPopupRow : StackPanel
 {
     private readonly Func<IslandSettings> _settings;
     private readonly CheckBox _on = RowKit.Check("Open the Island for a few seconds when a new song starts");
-    private readonly Slider _seconds = new() { Minimum = 2, Maximum = 20, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 200, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _seconds = new() { Minimum = 2, Maximum = 20, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 150, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _secondsText = RowKit.Label("");
     private bool _loading;
 
@@ -43,7 +43,7 @@ internal sealed class TrackPopupRow : StackPanel
     {
         _settings = settings;
         Children.Add(_on);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         row.Children.Add(RowKit.Label("Stays open"));
         row.Children.Add(_seconds);
         _secondsText.Margin = new Thickness(8, 0, 0, 0);
@@ -170,11 +170,20 @@ internal sealed class QuietHoursRow : StackPanel
     /// <summary>Test hook: types the times and switches, then takes the same path as leaving a box.</summary>
     internal bool ApplyForTest(bool on, string start, string end, bool mutePopups = true, bool muteEffects = true)
     {
-        _on.IsChecked = on;
-        _start.Text = start;
-        _end.Text = end;
-        _popups.IsChecked = mutePopups;
-        _effects.IsChecked = muteEffects;
+        _loading = true; // setting the controls must not save once per control
+        try
+        {
+            _on.IsChecked = on;
+            _start.Text = start;
+            _end.Text = end;
+            _popups.IsChecked = mutePopups;
+            _effects.IsChecked = muteEffects;
+        }
+        finally
+        {
+            _loading = false;
+        }
+
         return Commit();
     }
 
@@ -238,13 +247,13 @@ internal sealed class FocusModeRow : StackPanel
     private readonly Func<FocusMode> _focus;
     private readonly Func<IReadOnlyList<WidgetLayout>> _layouts;
     private readonly Button _toggle = new() { Padding = new Thickness(14, 5, 14, 5), MinWidth = 170, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 6) };
-    private readonly Slider _minutes = new() { Minimum = FocusModeSettings.MinMinutes, Maximum = 120, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _minutes = new() { Minimum = FocusModeSettings.MinMinutes, Maximum = 120, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 150, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _minutesText = RowKit.Label("");
-    private readonly ComboBox _layout = new() { MinWidth = 220 };
+    private readonly ComboBox _layout = new() { MinWidth = 180 };
     private readonly CheckBox _addTimer = RowKit.Check("Add a focus timer when this layout has none");
     private readonly CheckBox _hideIsland = RowKit.Check("Hide the Dynamic Island and its popups");
     private readonly CheckBox _ambient = RowKit.Check("Ambient visuals: keep the edge glow and floating visualizer on, dimmed");
-    private readonly Slider _ambientStrength = new() { Minimum = 10, Maximum = 80, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _ambientStrength = new() { Minimum = 10, Maximum = 80, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 150, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _endWhenDone = RowKit.Check("End Focus Mode by itself when the timer runs out");
     private readonly TextBlock _note = RowKit.Note();
     private readonly List<string> _layoutIds = new();
@@ -282,9 +291,9 @@ internal sealed class FocusModeRow : StackPanel
 
     private void AddRow(string label, params UIElement[] controls)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
         var l = RowKit.Label(label);
-        l.MinWidth = 120;
+        l.MinWidth = 110;
         row.Children.Add(l);
         foreach (UIElement c in controls) row.Children.Add(c);
         Children.Add(row);
