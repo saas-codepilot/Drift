@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Drift.Dynamic;
+using Drift.Widgets;
 using Xunit;
 
 namespace Drift.Tests;
