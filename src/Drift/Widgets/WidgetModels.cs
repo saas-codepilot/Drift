@@ -242,6 +242,9 @@ internal sealed class WidgetSettings
     /// <summary>Monitor key (see <see cref="MonitorKeys"/>) to layout id. Monitors that are not listed use the active layout.</summary>
     public Dictionary<string, string> MonitorLayouts { get; set; } = new();
 
+    /// <summary>Settings that show exactly one layout on every monitor, whatever the saved ones say. Focus Mode shows its widgets this way.</summary>
+    public static WidgetSettings Showing(WidgetLayout layout) => new() { CleanMode = false, Layouts = { layout }, ActiveLayoutId = layout.Id };
+
     public static WidgetSettings CreateDefault()
     {
         var s = new WidgetSettings { Layouts = { DefaultLayout("Default") } };

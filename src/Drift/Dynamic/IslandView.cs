@@ -271,6 +271,9 @@ internal sealed partial class IslandView : Border
     }
     public IReadOnlyList<Button> SourceChips => _chips.Children.OfType<Button>().ToList();
 
+    /// <summary>True during Quiet Hours or Focus Mode: the visualizer strip stays hidden. The window sets it; a view on its own never hides it.</summary>
+    internal Func<bool> EffectsOff { get; set; } = () => false;
+
     public bool Expanded
     {
         get => _expanded;
@@ -711,7 +714,7 @@ internal sealed partial class IslandView : Border
         if (_miniViz is not null)
         {
             // Only the real, expanded Island shows it, and only when switched on in Audio Studio; it listens to audio only while it is visible.
-            Visibility want = !_sample && Audio.AudioStudio.Shared.Settings.Visualizer.ShowInIsland ? Visibility.Visible : Visibility.Collapsed;
+            Visibility want = !_sample && Audio.AudioStudio.Shared.Settings.Visualizer.ShowInIsland && !EffectsOff() ? Visibility.Visible : Visibility.Collapsed;
             if (_miniViz.Visibility != want) _miniViz.Visibility = want;
         }
         _artist.Text = s is null ? "Start music or a video in an app that supports media controls" : s.Artist.Length > 0 ? s.Artist : s.Album;

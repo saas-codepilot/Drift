@@ -178,6 +178,18 @@ internal sealed class IslandSettings
 
     public bool PlayPauseShortcutEnabled { get; set; } = true;
 
+    /// <summary>The Island opens for a few seconds when a new song starts (artwork, title, artist), then goes back to compact.</summary>
+    public bool TrackPopupEnabled { get; set; } = true;
+
+    /// <summary>How long the popup stays open (2 to 20 seconds).</summary>
+    public int TrackPopupSeconds { get; set; } = 5;
+
+    /// <summary>A daily window with no popups and no extra visual effects.</summary>
+    public QuietHoursSettings QuietHours { get; set; } = new();
+
+    /// <summary>What Focus Mode shows and hides.</summary>
+    public FocusModeSettings Focus { get; set; } = new();
+
     public int AutoHideSeconds { get; set; } = 8;
 
     /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
@@ -213,6 +225,11 @@ internal sealed class IslandSettings
         ToggleShortcut = shortcut is not null && shortcut.Validate() is null ? shortcut.ToString() : ShortcutSpec.DefaultText;
         ShortcutSpec? playPause = ShortcutSpec.Parse(PlayPauseShortcut);
         PlayPauseShortcut = playPause is not null && playPause.Validate() is null ? playPause.ToString() : PlayPauseShortcuts.DefaultText;
+        TrackPopupSeconds = Math.Clamp(TrackPopupSeconds, 2, 20);
+        QuietHours ??= new QuietHoursSettings();
+        QuietHours.Normalize();
+        Focus ??= new FocusModeSettings();
+        Focus.Normalize();
         LyricsDisplay = LyricsDisplay is "urdu" or "roman" ? LyricsDisplay : "original";
         LyricsCustomServer = (LyricsCustomServer ?? "").Trim();
         GradientKey = (GradientKey ?? "").Trim();
