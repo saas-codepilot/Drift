@@ -581,6 +581,7 @@ public partial class App : Application
         // Desktop Mode comes back by itself when it was left on.
         Dynamic.DesktopIslandController.Shared.Apply();
         Audio.VisualizerModes.Shared.Start(); // the floating and edge visualizers come back when they were left on
+        Audio.ArtworkColorFeed.Shared.Start(); // they take the colours of the song's artwork even while the Island is hidden
         Dynamic.IslandShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global show / hide shortcut
         Dynamic.PlayPauseShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global play / pause shortcut
 
@@ -679,6 +680,7 @@ public partial class App : Application
             AppLog.Error("Saving the audio settings on exit failed", ex);
         }
 
+        Audio.ArtworkColorFeed.Shared.Stop();
         Dynamic.IslandShortcut.StopTray();
         Dynamic.PlayPauseShortcut.StopTray();
         try
