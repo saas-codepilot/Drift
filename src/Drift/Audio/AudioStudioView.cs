@@ -645,7 +645,7 @@ internal sealed class AudioStudioView : Grid
         _custom3.ValueChanged += hex => { if (!_loading && hex.Length > 0) Vz(s => s.CustomColor3 = hex); };
         colours.Children.Add(_customRow);
         root.Children.Add(colours);
-        root.Children.Add(Check(_artwork, "Match the colours of the playing song's artwork (when the Dynamic Island knows them)", x => Vz(s => s.ArtworkColors = x)));
+        root.Children.Add(Check(_artwork, "Match the colours of the playing song's artwork (with the default Drift colours; the Island does not have to be showing)", x => Vz(s => s.ArtworkColors = x)));
 
         var perf = Wrap();
         perf.Children.Add(new TextBlock { Text = "Performance", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
