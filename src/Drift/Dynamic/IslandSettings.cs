@@ -173,6 +173,11 @@ internal sealed class IslandSettings
 
     public bool ToggleShortcutEnabled { get; set; } = true;
 
+    /// <summary>The global play / pause shortcut for the music the Island shows, saved as text such as "Ctrl+Alt+P".</summary>
+    public string PlayPauseShortcut { get; set; } = PlayPauseShortcuts.DefaultText;
+
+    public bool PlayPauseShortcutEnabled { get; set; } = true;
+
     public int AutoHideSeconds { get; set; } = 8;
 
     /// <summary>Keep the Island out of the way while no source is playing or paused.</summary>
@@ -206,6 +211,8 @@ internal sealed class IslandSettings
         DesktopY = Clamp(DesktopY, 0, 1, 0.05);
         ShortcutSpec? shortcut = ShortcutSpec.Parse(ToggleShortcut);
         ToggleShortcut = shortcut is not null && shortcut.Validate() is null ? shortcut.ToString() : ShortcutSpec.DefaultText;
+        ShortcutSpec? playPause = ShortcutSpec.Parse(PlayPauseShortcut);
+        PlayPauseShortcut = playPause is not null && playPause.Validate() is null ? playPause.ToString() : PlayPauseShortcuts.DefaultText;
         LyricsDisplay = LyricsDisplay is "urdu" or "roman" ? LyricsDisplay : "original";
         LyricsCustomServer = (LyricsCustomServer ?? "").Trim();
         GradientKey = (GradientKey ?? "").Trim();

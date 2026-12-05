@@ -372,6 +372,7 @@ internal sealed partial class DynamicStudioView
             _customServer.Text = _s.LyricsCustomServer;
             _shortcutOn.IsChecked = _s.ToggleShortcutEnabled;
             _shortcutButton.Content = _s.ToggleShortcut;
+            _playPause?.Reload();
             _px.Value = _s.PositionX;
             _py.Value = _s.PositionY;
             _dx.Value = _s.DesktopX;

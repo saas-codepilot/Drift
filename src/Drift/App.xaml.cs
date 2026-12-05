@@ -582,6 +582,7 @@ public partial class App : Application
         Dynamic.DesktopIslandController.Shared.Apply();
         Audio.VisualizerModes.Shared.Start(); // the floating and edge visualizers come back when they were left on
         Dynamic.IslandShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global show / hide shortcut
+        Dynamic.PlayPauseShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global play / pause shortcut
 
         if (!startHidden || _tray is null)
         {
@@ -679,6 +680,7 @@ public partial class App : Application
         }
 
         Dynamic.IslandShortcut.StopTray();
+        Dynamic.PlayPauseShortcut.StopTray();
         try
         {
             _showSignal?.Set();
