@@ -54,6 +54,9 @@ internal sealed partial class DynamicStudioView : Grid
     private TextBlock _keyNote = new(), _fixNote = new(), _serverNote = new();
     private TextBox _customServer = new(), _fixTitle = new(), _fixArtist = new();
     private TextBlock _shortcutNote = new();
+    private PlayPauseShortcutRow? _playPause;
+
+    internal PlayPauseShortcutRow? PlayPauseRow => _playPause;
     private bool _recording;
     private CheckBox _enabled = new(), _expanded = new(), _autoHide = new(), _hideNoMedia = new(), _art = new(), _progress = new(), _src = new();
     private Slider _expW = new(), _lyrH = new(), _compW = new(), _compH = new();
@@ -419,6 +422,11 @@ internal sealed partial class DynamicStudioView : Grid
         _shortcutNote.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         root.Children.Add(_shortcutNote);
         root.Children.Add(Muted("Works while Drift runs in the tray (Desktop Mode on or off) and during the screen saver. It only shows or hides the Island; it never stops the saver or the music. It needs Ctrl, Alt or the Windows key in it."));
+
+        root.Children.Add(Section("Play / pause shortcut"));
+        _playPause = new PlayPauseShortcutRow(() => _s);
+        root.Children.Add(_playPause);
+        root.Children.Add(Muted("Plays or pauses the same song the Island shows (the source chosen above, else what is playing), from any program. It works while Drift runs in the tray. It needs Ctrl, Alt or the Windows key in it, and it must differ from the show / hide shortcut."));
 
         root.Children.Add(Section("Gradient"));
         _artTheme = Check("Automatic artwork theme: colours follow the artwork of the song playing", v => _s.AutoArtworkTheme = v);

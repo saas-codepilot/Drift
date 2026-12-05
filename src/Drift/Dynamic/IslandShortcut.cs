@@ -159,10 +159,14 @@ internal sealed class ShortcutManager : IDisposable
     public const int HotkeyId = 0xAE01;
     private const int ErrorHotkeyAlreadyRegistered = 1409;
     private readonly IHotkeyNative _native;
+    private readonly string _action;
 
-    public ShortcutManager(IHotkeyNative native)
+    /// <param name="native">The part that talks to Windows.</param>
+    /// <param name="action">What the shortcut does, for the message after it is registered ("shows and hides the Island").</param>
+    public ShortcutManager(IHotkeyNative native, string action = "shows and hides the Island")
     {
         _native = native;
+        _action = action;
         _native.Pressed += id =>
         {
             if (id == HotkeyId) Pressed?.Invoke();
@@ -190,7 +194,7 @@ internal sealed class ShortcutManager : IDisposable
         if (_native.Register(HotkeyId, spec.Mods, spec.VirtualKey, out int error))
         {
             Active = spec;
-            return new ShortcutResult(true, $"{spec} shows and hides the Island.");
+            return new ShortcutResult(true, $"{spec} {_action}.");
         }
 
         if (previous is not null && _native.Register(HotkeyId, previous.Mods, previous.VirtualKey, out _)) Active = previous;
@@ -317,6 +321,8 @@ internal static class IslandShortcut
     {
         string? invalid = spec.Validate();
         if (invalid is not null) return new ShortcutResult(false, invalid);
+        if (settings.PlayPauseShortcutEnabled && PlayPauseShortcut.SpecOf(settings) == spec)
+            return new ShortcutResult(false, $"{spec} is already the shortcut that plays and pauses the music. Pick a different one.");
         if (s_trayStarted && settings.ToggleShortcutEnabled)
         {
             ShortcutResult result = s_tray is not null ? s_tray.Register(spec) : new ShortcutResult(false, "The shortcut is not running.");
