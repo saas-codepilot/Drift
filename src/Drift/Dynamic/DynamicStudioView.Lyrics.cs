@@ -373,6 +373,9 @@ internal sealed partial class DynamicStudioView
             _shortcutOn.IsChecked = _s.ToggleShortcutEnabled;
             _shortcutButton.Content = _s.ToggleShortcut;
             _playPause?.Reload();
+            _popup?.Reload();
+            _quiet?.Reload();
+            _focus?.Reload();
             _px.Value = _s.PositionX;
             _py.Value = _s.PositionY;
             _dx.Value = _s.DesktopX;
