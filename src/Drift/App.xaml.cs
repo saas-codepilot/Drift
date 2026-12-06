@@ -570,6 +570,9 @@ public partial class App : Application
             _tray.PauseToggled += TogglePause;
             _tray.DesktopIslandToggled += () => Dynamic.DesktopIslandController.Shared.SetEnabled(!Dynamic.DesktopIslandController.Shared.Settings.DesktopEnabled);
             Dynamic.DesktopIslandController.Shared.Changed += SyncDesktopIslandTray;
+            _tray.FocusToggled += () => Dynamic.FocusMode.Shared.Toggle();
+            Dynamic.FocusMode.Shared.Changed += () => _tray?.SetFocus(Dynamic.FocusMode.Shared.Active);
+            Dynamic.FocusMode.Shared.Finished += () => _tray?.ShowBalloon("Focus session finished", "Your focus time is up. Everything is back as it was.");
             _tray.ExitRequested += ExitApp;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException)
@@ -581,6 +584,8 @@ public partial class App : Application
         // Desktop Mode comes back by itself when it was left on.
         Dynamic.DesktopIslandController.Shared.Apply();
         Audio.VisualizerModes.Shared.Start(); // the floating and edge visualizers come back when they were left on
+        Audio.ModeEffects.AmbientScale = () => Dynamic.FocusMode.Shared.AmbientScale; // Focus Mode's ambient strength
+        Dynamic.FocusMode.Shared.StartTimer(); // ends a focus session when its time is up
         Audio.ArtworkColorFeed.Shared.Start(); // they take the colours of the song's artwork even while the Island is hidden
         Dynamic.IslandShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global show / hide shortcut
         Dynamic.PlayPauseShortcut.StartInTray(Dynamic.DesktopIslandController.Shared.Settings); // the global play / pause shortcut
@@ -681,6 +686,7 @@ public partial class App : Application
         }
 
         Audio.ArtworkColorFeed.Shared.Stop();
+        Dynamic.FocusMode.Shared.StopTimer();
         Dynamic.IslandShortcut.StopTray();
         Dynamic.PlayPauseShortcut.StopTray();
         try

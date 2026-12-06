@@ -71,6 +71,18 @@ internal sealed class IslandWindow : Window
     private double _startFx, _startFy;
     private bool _shown = true;
     private IslandForce _forced;
+    private readonly TrackPopup _popup = new();
+
+    /// <summary>Focus Mode (the shared one in the app; the tests give their own).</summary>
+    internal FocusMode Focus { get; set; } = FocusMode.Shared;
+
+    /// <summary>The clocks the update reads (the tests move them instead of waiting).</summary>
+    internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
+    internal Func<DateTime> LocalClock { get; set; } = () => DateTime.Now;
+
+    /// <summary>Tests say whether the mouse is over the Island instead of reading the real cursor.</summary>
+    internal bool? HoverForTest { get; set; }
 
     public IslandWindow(Rect monitorBoundsInPixels, IslandSettings settings, MediaSessionService service, bool desktopMode = false)
     {
@@ -101,6 +113,7 @@ internal sealed class IslandWindow : Window
         _view.Restyle();
         _view.Expanded = settings.StartExpanded;
         _view.Interacted += Touch;
+        _view.EffectsOff = () => EffectsPolicy.EffectsOff(_settings, Focus, LocalClock());
         _view.HideRequested += HideByUser;
         _view.LyricsSource = s => LyricsService.Shared.Request(s, _settings.ShowLyrics, DateTime.UtcNow);
         _view.FavouriteState = s => Favourites.FavouriteService.Shared.IsFavourite(s);
@@ -340,13 +353,13 @@ internal sealed class IslandWindow : Window
         return state.Plain.Length > 0 ? state.Plain : string.Join("\n", state.Synced.Select(l => l.Text));
     }
 
-    private void Touch() => _lastActivityUtc = DateTime.UtcNow;
+    private void Touch() => _lastActivityUtc = Clock();
 
     private void Tick()
     {
         try
         {
-            DateTime now = DateTime.UtcNow;
+            DateTime now = Clock();
             IReadOnlyList<MediaSessionInfo> sessions = _service.Poll(now);
             MediaSessionInfo? selected = Selected(sessions);
 
@@ -361,9 +374,10 @@ internal sealed class IslandWindow : Window
             _lastTrackKey = key;
 
             // Mouse movement only wakes the Island; it never ends the saver. On the desktop only the cursor over the Island's own spot wakes it.
+            bool over = false;
             if (GetCursorPos(out POINT p))
             {
-                bool over = _lastRectPx.Contains(p.X, p.Y);
+                over = _lastRectPx.Contains(p.X, p.Y);
                 bool moved = p.X != _lastCursor.X || p.Y != _lastCursor.Y;
                 if (over || (moved && _lastCursor.X != int.MinValue && !_shown && !_hiddenByUser && !_desktop)) Touch();
                 _lastCursor = p;
@@ -376,8 +390,17 @@ internal sealed class IslandWindow : Window
                 _suppressed = DesktopContext.ScreensaverRunning() || (_settings.DesktopHideInFullscreen && _forced != IslandForce.Shown && DesktopContext.FullScreenAppInFront());
             }
 
+            if (HoverForTest is { } hover) over = hover;
+
+            // A new song opens the Island for a few seconds (artwork, title, artist), then it goes back to compact. Quiet Hours and Focus Mode keep it quiet.
+            bool popupAllowed = EffectsPolicy.PopupsAllowed(_settings, Focus, LocalClock());
+            PopupStep step = _popup.Next(key, selected?.Status == Drift.Widgets.MediaStatus.Playing, popupAllowed, _view.Expanded, over, now, _settings.TrackPopupSeconds);
+            if (step == PopupStep.Expand) _view.Expanded = true;
+            else if (step == PopupStep.Collapse) _view.Expanded = false;
+
             _view.Update(sessions, selected, now, sample: false, _service.CurrentNote(now));
             bool visible = IslandVisibility.Visible(_settings, selected is not null, _hiddenByUser, (now - _lastActivityUtc).TotalSeconds, _suppressed, now < _graceUntilUtc, _forced);
+            if (Focus.HidesIsland && _forced != IslandForce.Shown) visible = false; // Focus Mode: no Island, unless the user just asked for it with the shortcut
             if (visible && now >= _nextRaiseUtc)
             {
                 _nextRaiseUtc = now.AddSeconds(2); // other topmost windows (the saver window, other apps) can slip above it

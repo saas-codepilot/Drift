@@ -9,6 +9,13 @@ using static Drift.NativeWindowPos;
 
 namespace Drift.Audio;
 
+/// <summary>Hooks the visual effects share with Focus Mode.</summary>
+internal static class ModeEffects
+{
+    /// <summary>What the edge and floating windows' opacity is multiplied by (1 normally; Focus Mode's ambient strength while it is on). The app sets it at start-up.</summary>
+    public static Func<double> AmbientScale { get; set; } = () => 1.0;
+}
+
 /// <summary>A window the visualizer modes put on the desktop. The manager only talks to this, so it can be tested without real windows.</summary>
 internal interface IModeSurface : IDisposable
 {
@@ -33,7 +40,8 @@ internal interface IModeSurface : IDisposable
 /// </summary>
 internal sealed class VisualizerModes : IDisposable
 {
-    private static readonly Lazy<VisualizerModes> SharedLazy = new(() => new VisualizerModes(AudioStudio.Shared, () => MonitorHelper.GetMonitors(), CreateFloating, CreateEdge));
+    private static readonly Lazy<VisualizerModes> SharedLazy = new(() => new VisualizerModes(AudioStudio.Shared, () => MonitorHelper.GetMonitors(), CreateFloating, CreateEdge,
+        effectsOff: () => Dynamic.EffectsPolicy.EffectsOff(Dynamic.DesktopIslandController.Shared.Settings, Dynamic.FocusMode.Shared, DateTime.Now)));
 
     private readonly AudioStudio _studio;
     private readonly Func<IReadOnlyList<Widgets.MonitorInfo>> _monitors;
@@ -45,14 +53,16 @@ internal sealed class VisualizerModes : IDisposable
     private Rect _floatingRect;
     private DispatcherTimer? _settle, _frontCheck;
     private bool _started;
-    private readonly Func<bool> _fullScreenInFront, _screenSaverRunning;
+    private readonly Func<bool> _fullScreenInFront, _screenSaverRunning, _effectsOff;
+    private bool _floatingAside;
     private readonly Func<string> _describeFront;
 
     /// <param name="somethingInFront">True while a full-screen app, game, video or presentation is in front. The edge visualizer steps aside for it unless the user turned that off.</param>
     /// <param name="screenSaverRunning">True while Drift's screen saver is running; the edge visualizer always steps aside for it.</param>
     public VisualizerModes(AudioStudio studio, Func<IReadOnlyList<Widgets.MonitorInfo>> monitors, Func<Action<Rect>, Action, IModeSurface> floating, Func<IModeSurface> edge,
-        Func<bool>? somethingInFront = null, Func<bool>? screenSaverRunning = null)
+        Func<bool>? somethingInFront = null, Func<bool>? screenSaverRunning = null, Func<bool>? effectsOff = null)
     {
+        _effectsOff = effectsOff ?? (() => false);
         _studio = studio;
         _monitors = monitors;
         _floatingFactory = floating;
@@ -107,10 +117,28 @@ internal sealed class VisualizerModes : IDisposable
     /// <summary>Looks whether something full-screen is in front and hides or shows the edge windows to match. Called every <see cref="FrontCheckInterval"/>; <paramref name="showAtOnce"/> skips the wait before showing again (the user just changed the setting).</summary>
     public void CheckFront(bool showAtOnce = false)
     {
+        // Quiet Hours or Focus Mode: the extra visual effects (the edge glow and the floating visualizer) stay hidden.
+        bool effectsOff;
+        try
+        {
+            effectsOff = _effectsOff();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The visualizers could not check Quiet Hours", ex);
+            effectsOff = false;
+        }
+
+        if (_floating is not null && effectsOff != _floatingAside)
+        {
+            _floatingAside = effectsOff;
+            StepAside(_floating, effectsOff);
+        }
+
         bool front;
         try
         {
-            front = _edges.Count > 0 && (_screenSaverRunning() || (_studio.Settings.Edge.HideInFullscreen && _fullScreenInFront()));
+            front = _edges.Count > 0 && (effectsOff || _screenSaverRunning() || (_studio.Settings.Edge.HideInFullscreen && _fullScreenInFront()));
         }
         catch (Exception ex)
         {
@@ -137,6 +165,22 @@ internal sealed class VisualizerModes : IDisposable
         NoteChange();
         AppLog.Info(aside ? $"Edge visualizer: a full-screen app or the screen saver is in front; hiding until it is gone. Windows says: {Describe()}" : "Edge visualizer: shown again.");
         foreach (IModeSurface s in _edges) StepAside(s, aside);
+    }
+
+    /// <summary>Quiet Hours or Focus Mode changed what the visual effects may do: dims or restores their opacity and hides or shows them at once.</summary>
+    public void EffectsChanged()
+    {
+        try
+        {
+            foreach (IModeSurface s in _edges) s.Refresh();
+            _floating?.Refresh();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("The visualizers could not be refreshed", ex);
+        }
+
+        CheckFront(showAtOnce: true);
     }
 
     private static void StepAside(IModeSurface s, bool aside)
@@ -227,6 +271,9 @@ internal sealed class VisualizerModes : IDisposable
                 _floatingRect = fit;
                 _floating.Place(fit);
                 _floating.Show();
+                _floatingAside = false;
+                _frontCheck?.Start(); // Quiet Hours are looked at while the floating window is open too
+                CheckFront(showAtOnce: true);
             }
             else
             {
@@ -335,6 +382,8 @@ internal sealed class VisualizerModes : IDisposable
     {
         IModeSurface? f = _floating;
         _floating = null;
+        _floatingAside = false;
+        if (_edges.Count == 0) _frontCheck?.Stop();
         TryDispose(f);
     }
 
@@ -343,7 +392,7 @@ internal sealed class VisualizerModes : IDisposable
         foreach (IModeSurface s in _edges) TryDispose(s);
         _edges.Clear();
         _edgeAreas = Array.Empty<Rect>();
-        _frontCheck?.Stop();
+        if (_floating is null) _frontCheck?.Stop();
         EdgeSteppedAside = false;
     }
 
@@ -509,10 +558,17 @@ internal sealed class FloatingVisualizerWindow : Window, IModeSurface
 
     void IModeSurface.Show() => Show();
 
+    /// <summary>Hidden while Quiet Hours or Focus Mode keep the effects off.</summary>
+    public void StepAside(bool aside)
+    {
+        if (_disposing) return;
+        Visibility = aside ? Visibility.Hidden : Visibility.Visible;
+    }
+
     public void Refresh()
     {
         FloatingModeSettings f = _studio.Settings.Floating;
-        Opacity = f.Opacity;
+        Opacity = f.Opacity * ModeEffects.AmbientScale();
         Topmost = f.AlwaysOnTop;
     }
 
@@ -621,7 +677,7 @@ internal sealed class EdgeVisualizerWindow : Window, IModeSurface
 
     void IModeSurface.Show() => Show();
 
-    public void Refresh() => Opacity = _studio.Settings.Edge.Opacity;
+    public void Refresh() => Opacity = _studio.Settings.Edge.Opacity * ModeEffects.AmbientScale();
 
     /// <summary>Hidden, its visualizer stops drawing and gives up its audio listener (it follows IsVisible); shown again without taking the focus.</summary>
     public void StepAside(bool aside)

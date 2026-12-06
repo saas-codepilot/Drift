@@ -55,8 +55,14 @@ internal sealed partial class DynamicStudioView : Grid
     private TextBox _customServer = new(), _fixTitle = new(), _fixArtist = new();
     private TextBlock _shortcutNote = new();
     private PlayPauseShortcutRow? _playPause;
+    private TrackPopupRow? _popup;
+    private QuietHoursRow? _quiet;
+    private FocusModeRow? _focus;
 
     internal PlayPauseShortcutRow? PlayPauseRow => _playPause;
+    internal TrackPopupRow? PopupRow => _popup;
+    internal QuietHoursRow? QuietRow => _quiet;
+    internal FocusModeRow? FocusRow => _focus;
     private bool _recording;
     private CheckBox _enabled = new(), _expanded = new(), _autoHide = new(), _hideNoMedia = new(), _art = new(), _progress = new(), _src = new();
     private Slider _expW = new(), _lyrH = new(), _compW = new(), _compH = new();
@@ -427,6 +433,20 @@ internal sealed partial class DynamicStudioView : Grid
         _playPause = new PlayPauseShortcutRow(() => _s);
         root.Children.Add(_playPause);
         root.Children.Add(Muted("Plays or pauses the same song the Island shows (the source chosen above, else what is playing), from any program. It works while Drift runs in the tray. It needs Ctrl, Alt or the Windows key in it, and it must differ from the show / hide shortcut."));
+
+        root.Children.Add(Section("Track change popup"));
+        _popup = new TrackPopupRow(() => _s);
+        root.Children.Add(_popup);
+        root.Children.Add(Muted("When a different song starts, the Island opens with its artwork, title and artist, then goes back to compact by itself. It never closes an Island you opened yourself, and it stays quiet during quiet hours and Focus Mode."));
+
+        root.Children.Add(Section("Quiet hours"));
+        _quiet = new QuietHoursRow(() => _s);
+        root.Children.Add(_quiet);
+        root.Children.Add(Muted("Music, lyrics and the Island itself keep working; only the popups and the extra visual effects rest. The times can cross midnight, such as 22:00 to 07:00."));
+
+        root.Children.Add(Section("Focus Mode"));
+        _focus = new FocusModeRow(() => _s);
+        root.Children.Add(_focus);
 
         root.Children.Add(Section("Gradient"));
         _artTheme = Check("Automatic artwork theme: colours follow the artwork of the song playing", v => _s.AutoArtworkTheme = v);
