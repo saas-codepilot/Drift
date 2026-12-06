@@ -394,7 +394,6 @@ internal sealed class IslandWindow : Window
 
             // A new song opens the Island for a few seconds (artwork, title, artist), then it goes back to compact. Quiet Hours and Focus Mode keep it quiet.
             bool popupAllowed = EffectsPolicy.PopupsAllowed(_settings, Focus, LocalClock());
-            if (!_settings.TrackPopupEnabled) _popup.Cancel();
             PopupStep step = _popup.Next(key, selected?.Status == Drift.Widgets.MediaStatus.Playing, popupAllowed, _view.Expanded, over, now, _settings.TrackPopupSeconds);
             if (step == PopupStep.Expand) _view.Expanded = true;
             else if (step == PopupStep.Collapse) _view.Expanded = false;

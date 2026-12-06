@@ -6,6 +6,7 @@ using Xunit;
 namespace Drift.Tests;
 
 /// <summary>The global play / pause shortcut: settings, registration text, what a press does to the right song, conflicts and the Studio row.</summary>
+[Collection("IslandStore")]
 public sealed class PlayPauseShortcutTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();

@@ -106,6 +106,7 @@ public sealed class TrackPopupLogicTests
 }
 
 /// <summary>Quiet Hours and the one policy that Quiet Hours and Focus Mode share.</summary>
+[Collection("IslandStore")]
 public sealed class QuietHoursTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();
@@ -277,6 +278,7 @@ public sealed class QuietHoursTests : IDisposable
     }
 }
 
+[Collection("IslandStore")]
 public sealed class FocusModeTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();
@@ -617,6 +619,7 @@ public sealed class EffectsSteppingAsideTests
 }
 
 /// <summary>The popup, Quiet Hours and Focus Mode acting on a real Island window.</summary>
+[Collection("IslandStore")]
 public sealed class IslandPopupWindowTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();
@@ -702,6 +705,23 @@ public sealed class IslandPopupWindowTests : IDisposable
             r.StartUpWith("Song A");
             r.Play("Song B");
             r.Tick(1);
+            Assert.False(r.Expanded);
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "Windows")]
+    public void SwitchingThePopupOff_WhileItIsOpen_ClosesIt()
+    {
+        DynamicFixtures.Sta(() =>
+        {
+            var r = new Rig();
+            r.StartUpWith("Song A");
+            r.Play("Song B");
+            r.Tick(1);
+            Assert.True(r.Expanded);
+            r.Settings.TrackPopupEnabled = false; // switched off in Dynamic Studio meanwhile
+            r.Tick(0.5);
             Assert.False(r.Expanded);
         });
     }
@@ -826,6 +846,7 @@ public sealed class IslandPopupWindowTests : IDisposable
 }
 
 /// <summary>The three Dynamic Studio sections.</summary>
+[Collection("IslandStore")]
 public sealed class ComfortRowsTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();

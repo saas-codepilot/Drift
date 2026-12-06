@@ -8,6 +8,7 @@ using Xunit;
 namespace Drift.Tests;
 
 /// <summary>Choosing which monitor the desktop Island floats on: the pick rules, the saved setting, the live move and the Studio control.</summary>
+[Collection("IslandStore")]
 public sealed class IslandMonitorChoiceTests : IDisposable
 {
     private readonly string _folder = M1Folders.New();
