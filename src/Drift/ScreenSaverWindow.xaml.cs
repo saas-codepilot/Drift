@@ -690,7 +690,7 @@ public partial class ScreenSaverWindow : Window
             AppLog.Error($"[{_label}] Error while releasing the video player", ex);
         }
 
-        if (!Retiring) RequestExit();
+        if (!Retiring) RequestExit(endedByUser: false); // closed some other way, not by a key or a click
     }
 
     // ---- exit on input ----
@@ -737,16 +737,38 @@ public partial class ScreenSaverWindow : Window
         }
     }
 
-    /// <summary>Ends the whole application (all monitors). Safe to call repeatedly.</summary>
-    internal static void RequestExit()
+    /// <summary>What to do first when a person ends the screen saver (the app sets it to "lock the PC" when that option is on).</summary>
+    internal static Action? UserEndedSaver { get; set; }
+
+    /// <summary>Ends the whole application (all monitors). Safe to call repeatedly. A key, click, wheel, touch or mouse movement is "ended by the user".</summary>
+    internal static void RequestExit(bool endedByUser = true) =>
+        TryRequestExit(ref s_exitRequested, endedByUser, UserEndedSaver, () => Application.Current?.Shutdown());
+
+    /// <summary>
+    /// The decision behind RequestExit, with everything it touches passed in so the tests can run it. Only the first request counts. When a person ended
+    /// the saver, the hook runs first (while the saver still covers the screen); whatever it does, the saver always ends.
+    /// </summary>
+    internal static void TryRequestExit(ref bool requested, bool endedByUser, Action? onUserEnded, Action shutdown)
     {
-        if (s_exitRequested)
+        if (requested)
         {
             return;
         }
 
-        s_exitRequested = true;
-        Application.Current?.Shutdown();
+        requested = true;
+        if (endedByUser && onUserEnded is not null)
+        {
+            try
+            {
+                onUserEnded();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Something that should run when the screen saver is ended failed; ending it anyway", ex);
+            }
+        }
+
+        shutdown();
     }
 
 

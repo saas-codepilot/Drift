@@ -530,6 +530,10 @@
                                             <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyMuted}" Margin="22,6,0,0"
                                                        Text="Off: moving the mouse only shows the pointer, so you can use the Dynamic Island and the player controls in the screen saver. A key, a click, the wheel or a touch ends it. On: a small movement is ignored, a real one ends the screen saver like Windows' own, and the Island can then not be used with the mouse." />
 
+                                            <CheckBox x:Name="LockCheck" Margin="0,14,0,0" Content="Ask for my PIN or password when the screen saver ends (lock the PC)" />
+                                            <TextBlock TextWrapping="Wrap" Style="{StaticResource BodyMuted}" Margin="22,6,0,0"
+                                                       Text="When you end the screen saver with a key, a click, the wheel or a touch, Windows locks the PC, the same as Win+L, and asks for whatever you sign in with (PIN, password, fingerprint or face). The lock happens before the screen saver goes away, so your desktop is never shown. It does not happen for Save and test, or when the screen saver ends because the PC is locking, signing out or going to sleep. Off by default." />
+
                                             <TextBlock Text="Sleep the PC afterwards" FontWeight="SemiBold" Margin="0,20,0,0" />
                                             <CheckBox x:Name="SleepCheck" Margin="0,6,0,0" Content="Put the PC to sleep after the screen saver has been running without a break"
                                                       Checked="OnSleepOptionChanged" Unchecked="OnSleepOptionChanged" />

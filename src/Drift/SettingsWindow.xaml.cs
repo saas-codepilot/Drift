@@ -144,6 +144,7 @@ public partial class SettingsWindow : Window
         SleepBox.SelectedItem = SleepChoices.OrderBy(c => Math.Abs(c - _settings.SleepAfterMinutes)).First();
         SleepCheck.IsChecked = _settings.SleepAfterSaver;
         MouseEndsCheck.IsChecked = _settings.EndOnMouseMove;
+        LockCheck.IsChecked = _settings.LockWhenSaverEnds;
         SleepBox.IsEnabled = _settings.SleepAfterSaver;
         RefreshScrStatus();
 
@@ -486,6 +487,7 @@ public partial class SettingsWindow : Window
         _settings.IdleMinutes = SelectedIdleMinutes;
         _settings.SleepAfterSaver = SleepCheck.IsChecked == true;
         _settings.EndOnMouseMove = MouseEndsCheck.IsChecked == true;
+        _settings.LockWhenSaverEnds = LockCheck.IsChecked == true;
         _settings.SleepAfterMinutes = SelectedSleepMinutes;
         _settings.Normalize();
 
