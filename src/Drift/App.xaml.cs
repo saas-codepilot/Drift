@@ -320,6 +320,7 @@ public partial class App : Application
         session.ActivateOne();
 
         StartSleepTimer(settings);
+        ScreenSaverWindow.UserEndedSaver = SaverLock.HookFor(settings, manualTest); // "ask for my PIN" when a person ends the saver, if that is on
 
         // Locking the PC, signing out, switching user or going to sleep ends the saver instead of leaving it behind the lock screen.
         void StopBecauseOfSession() => Dispatcher.BeginInvoke(new Action(() =>
