@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-12-14",
+  "generatedUtc": "2026-12-21",
   "items": {
     "neowise-from-the-international-space-station": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8a/NEOWISE_from_the_International_space_station.webm",
@@ -161,7 +161,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 345430,
-      "thumbSeconds": 10
+      "thumbSeconds": 6
     },
     "galveston-beach-seawall-and-pleasure-pier-4k": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/90/Galveston_Beach_Seawall_and_Pleasure_Pier_4k_Drone_Video_Summer_2021.webm",
@@ -179,7 +179,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 3261317,
-      "thumbSeconds": 33
+      "thumbSeconds": 54
     },
     "doringbaai-lighthouse": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/71/Doringbaai_Lighthouse.webm",
@@ -211,10 +211,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance,_NSW,_Australia.webm",
       "sha1": "cc90b279b37ad15f46a77f230ccd3a79d2de77d8",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0d/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 3588134,
       "thumbSeconds": 28
     },
     "ocean-shores-wa-drone-footage-2024": {
@@ -233,7 +233,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 9116252,
-      "thumbSeconds": 73
+      "thumbSeconds": 121
     },
     "aerial-view-of-sand-beach-top-view-sea-waves": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Aerial_view_of_sand_beach._Top_view_sea_waves._Drone_footage.webm",
@@ -355,11 +355,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm",
       "sha1": "a11c0389821154e6dfba566cc0ec50b559bc20cd",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
-      "thumbSeconds": 92
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fd/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 15912484,
+      "thumbSeconds": 152
     },
     "aerial-views-of-green-sea-turtle-chelonia-my": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_views_of_green_sea_turtle_%28Chelonia_mydas%29_tracks_in_the_sand_at_Lady_Musgrave_Island%2C_Queensland%2C_Australia.webm",
@@ -589,10 +589,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Mohawk_Lake,_Breckenridge,_Colorado,_United_States_of_America.webm",
       "sha1": "9526a969e4828c5b66b2181b5c26e636db62e1ab",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/36/Aerial_views_of_Mohawk_Lake%2C_Breckenridge%2C_Colorado%2C_United_States_of_America.webm/Aerial_views_of_Mohawk_Lake%2C_Breckenridge%2C_Colorado%2C_United_States_of_America.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 1753975,
       "thumbSeconds": 16
     },
     "mount-bromo-hd-timelapse-movie-by-justin-ng": {
@@ -611,7 +611,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 7240458,
-      "thumbSeconds": 64
+      "thumbSeconds": 106
     },
     "snow-forest-drive": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Aerial_views_of_a_car_driving_in_snow_through_a_forest.webm",
@@ -665,7 +665,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 12837612,
-      "thumbSeconds": 264
+      "thumbSeconds": 158
     },
     "the-slufter-from-above": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/12/The_Slufter_from_above.webm",
@@ -679,10 +679,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Slufter_from_above.webm",
       "sha1": "1d0b3076b6dd32b10ae9dc8dee1d6efe6b044959",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/12/The_Slufter_from_above.webm/The_Slufter_from_above.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 5737056,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 67
     },
     "aurora-borealis-timelapse": {
@@ -715,10 +715,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Motta_Vallac,_aerial_video.webm",
       "sha1": "7b497cdff4cd99a9b4f78b1675a965674ddcf297",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/13/Motta_Vallac%2C_aerial_video.webm/Motta_Vallac%2C_aerial_video.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 4009929,
       "thumbSeconds": 30
     },
     "landwasserviadukt-aerial-video": {
@@ -751,10 +751,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8,_aerial_recording.webm",
       "sha1": "c4edeb7870841c55d59b3dfe39145fba739445f2",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/68/Monte_Br%C3%A8%2C_aerial_recording.webm/Monte_Br%C3%A8%2C_aerial_recording.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 6246336,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 46
     },
     "drone-footage-from-matka-canyon-skopje-maced": {
@@ -827,7 +827,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 641069,
-      "thumbSeconds": 7
+      "thumbSeconds": 11
     },
     "eglwys-a-phentref-llanarmon-yn-ial-church-an": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/89/Eglwys_a_phentref_Llanarmon_yn_Ial_-_Church_and_village%2C_Cymru_%28Wales%29.webm",
@@ -845,7 +845,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 5084123,
-      "thumbSeconds": 48
+      "thumbSeconds": 29
     },
     "pine-island-bay-antarctica": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Pine_Island_Bay%2C_Antarctica.webm",
@@ -895,10 +895,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Flight_Over_a_Rectangular_Iceberg_in_the_Antarctic.webm",
       "sha1": "096b52956c09652977c3c654ff81af9383f5b85c",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Flight_Over_a_Rectangular_Iceberg_in_the_Antarctic.webm/Flight_Over_a_Rectangular_Iceberg_in_the_Antarctic.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 3333502,
       "thumbSeconds": 26
     },
     "iss-4k-crew-earth-observations": {
@@ -913,10 +913,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:ISS_4K_Crew_Earth_Observations.webm",
       "sha1": "bee167796a5e93c1a5cbf21ade4aa230ffa340b7",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/04/ISS_4K_Crew_Earth_Observations.webm/ISS_4K_Crew_Earth_Observations.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1565633,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 18
     },
     "cape-neddick-nubble-lighthouse-maine": {
@@ -985,10 +985,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Chat_Mami_beach_in_Ras_Jebel,_Tunisia_2.webm",
       "sha1": "85a5f5f8fa5d19a7863130844712625480418ad6",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1c/Aerial_views_of_Chat_Mami_beach_in_Ras_Jebel%2C_Tunisia_2.webm/Aerial_views_of_Chat_Mami_beach_in_Ras_Jebel%2C_Tunisia_2.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 3422824,
       "thumbSeconds": 32
     },
     "barmouth-estuary-wales": {
@@ -1183,11 +1183,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Exploring_Maine_in_Autumn.webm",
       "sha1": "a2437d099a241b444999314084456e996c5dbd6d",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Exploring_Maine_in_Autumn.webm/Exploring_Maine_in_Autumn.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 4653232,
-      "thumbSeconds": 54
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 33
     },
     "rhaeadr-ewynnol-wales": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm",
