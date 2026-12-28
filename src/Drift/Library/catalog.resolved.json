@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-12-21",
+  "generatedUtc": "2026-12-28",
   "items": {
     "neowise-from-the-international-space-station": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/8a/NEOWISE_from_the_International_space_station.webm",
@@ -67,11 +67,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_at_night_of_Cork_Container_Terminal_(CCT)_in_Ringaskiddy,_County_Cork,_Ireland.webm",
       "sha1": "8cb0c535d4083ae7ef42ef0d44ddd9c356d093df",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
-      "thumbSeconds": 27
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0f/Aerial_views_at_night_of_Cork_Container_Terminal_%28CCT%29_in_Ringaskiddy%2C_County_Cork%2C_Ireland.webm/Aerial_views_at_night_of_Cork_Container_Terminal_%28CCT%29_in_Ringaskiddy%2C_County_Cork%2C_Ireland.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 2308988,
+      "thumbSeconds": 44
     },
     "lido-island-newport-beach-california-by-don": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f0/Lido_Island_Newport_Beach_California_by_Don_Ramey_Logan.webm",
@@ -143,7 +143,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 14626158,
-      "thumbSeconds": 111
+      "thumbSeconds": 184
     },
     "night-view-chicago": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/85/Night_view_of_Chicago.webm",
@@ -179,7 +179,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 3261317,
-      "thumbSeconds": 54
+      "thumbSeconds": 33
     },
     "doringbaai-lighthouse": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/7/71/Doringbaai_Lighthouse.webm",
@@ -197,7 +197,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 7164918,
-      "thumbSeconds": 44
+      "thumbSeconds": 74
     },
     "aerial-views-of-windang-island-and-lake-illa": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Aerial_views_of_Windang_Island_and_Lake_Illawarra_entrance%2C_NSW%2C_Australia.webm",
@@ -233,7 +233,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 9116252,
-      "thumbSeconds": 121
+      "thumbSeconds": 73
     },
     "aerial-view-of-sand-beach-top-view-sea-waves": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Aerial_view_of_sand_beach._Top_view_sea_waves._Drone_footage.webm",
@@ -287,7 +287,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 6665011,
-      "thumbSeconds": 90
+      "thumbSeconds": 54
     },
     "ynys-aberteifi-recently-translate-to-cardiga": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Ynys_Aberteifi_%28recently_translate_to_Cardigan_Island%29%2C_Y_Ferwig%2C_Ceredigion%2C_Cymru_-_Wales_-_01.webm",
@@ -355,11 +355,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm",
       "sha1": "a11c0389821154e6dfba566cc0ec50b559bc20cd",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fd/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm/WALLIS_ET_FUTUNA_-_16_ans_apr%C3%A8s.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 15912484,
-      "thumbSeconds": 152
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 92
     },
     "aerial-views-of-green-sea-turtle-chelonia-my": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Aerial_views_of_green_sea_turtle_%28Chelonia_mydas%29_tracks_in_the_sand_at_Lady_Musgrave_Island%2C_Queensland%2C_Australia.webm",
@@ -463,11 +463,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Piz_Campagnung,_aerial_video.webm",
       "sha1": "8b033e7f5faadd68f5ddf0a84503c1c919105060",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/30/Piz_Campagnung%2C_aerial_video.webm/Piz_Campagnung%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 5132739,
-      "thumbSeconds": 65
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
+      "thumbSeconds": 39
     },
     "piz-surgonda-aerial-video": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/82/Piz_Surgonda%2C_aerial_video.webm",
@@ -517,10 +517,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Muchetta,_aerial_video.webm",
       "sha1": "71e0522d28b9f84ae2940e5cc22886cfa7dd7cda",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c6/Muchetta%2C_aerial_video.webm/Muchetta%2C_aerial_video.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 1759757,
       "thumbSeconds": 15
     },
     "alplihorn-albula-range-aerial-video": {
@@ -535,10 +535,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:%C3%84lplihorn_(Albula_Range),_aerial_video.webm",
       "sha1": "6158f88acff4666e8672e8d18cf5700787e94220",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm/%C3%84lplihorn_%28Albula_Range%29%2C_aerial_video.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 3018033,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 22
     },
     "test-area-of-wsl-institute-for-snow-and-aval": {
@@ -665,7 +665,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 12837612,
-      "thumbSeconds": 158
+      "thumbSeconds": 264
     },
     "the-slufter-from-above": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/12/The_Slufter_from_above.webm",
@@ -679,10 +679,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Slufter_from_above.webm",
       "sha1": "1d0b3076b6dd32b10ae9dc8dee1d6efe6b044959",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/12/The_Slufter_from_above.webm/The_Slufter_from_above.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 5737056,
       "thumbSeconds": 67
     },
     "aurora-borealis-timelapse": {
@@ -737,7 +737,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 11697700,
-      "thumbSeconds": 50
+      "thumbSeconds": 84
     },
     "monte-bre-aerial-recording": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/68/Monte_Br%C3%A8%2C_aerial_recording.webm",
@@ -751,10 +751,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8,_aerial_recording.webm",
       "sha1": "c4edeb7870841c55d59b3dfe39145fba739445f2",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/68/Monte_Br%C3%A8%2C_aerial_recording.webm/Monte_Br%C3%A8%2C_aerial_recording.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 6246336,
       "thumbSeconds": 46
     },
     "drone-footage-from-matka-canyon-skopje-maced": {
@@ -787,10 +787,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Drone_video_above_Yakima_River_Canyon_(36963708885).webm",
       "sha1": "ed612d050414f103f18c0dc07f753d357ee4a289",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/91/Drone_video_above_Yakima_River_Canyon_%2836963708885%29.webm/Drone_video_above_Yakima_River_Canyon_%2836963708885%29.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1787304,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 10
     },
     "aerial-views-of-vineyards-in-autumn-in-the-a": {
@@ -827,7 +827,7 @@
       "previewWidth": 426,
       "previewHeight": 240,
       "previewSizeBytes": 641069,
-      "thumbSeconds": 11
+      "thumbSeconds": 7
     },
     "eglwys-a-phentref-llanarmon-yn-ial-church-an": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/8/89/Eglwys_a_phentref_Llanarmon_yn_Ial_-_Church_and_village%2C_Cymru_%28Wales%29.webm",
@@ -859,10 +859,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Pine_Island_Bay,_Antarctica.webm",
       "sha1": "df4f4fb0d3b5e7f2d8611ec1fc177aadf64faf48",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4d/Pine_Island_Bay%2C_Antarctica.webm/Pine_Island_Bay%2C_Antarctica.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 4042135,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 58
     },
     "007-volcano-eruption-of-litli-hrutur-in-icel": {
@@ -913,10 +913,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:ISS_4K_Crew_Earth_Observations.webm",
       "sha1": "bee167796a5e93c1a5cbf21ade4aa230ffa340b7",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/04/ISS_4K_Crew_Earth_Observations.webm/ISS_4K_Crew_Earth_Observations.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 1565633,
       "thumbSeconds": 18
     },
     "cape-neddick-nubble-lighthouse-maine": {
@@ -949,10 +949,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_views_of_Bells_Beach,_Victoria,_Australia.webm",
       "sha1": "906197beb8deb4d8ca04faf699d433ed0a13614e",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/21/Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm/Aerial_views_of_Bells_Beach%2C_Victoria%2C_Australia.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 7121206,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 56
     },
     "warilla-beach-new-south-wales": {
@@ -1057,10 +1057,10 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:053_Pod_of_Spinner_dolphins_swimming_in_the_Indian_ocean_Video_by_Giles_Laurent.webm",
       "sha1": "fc1eb813ee66403245e0db72d3f24de5e42f8071",
       "mime": "video/webm",
-      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/2d/053_Pod_of_Spinner_dolphins_swimming_in_the_Indian_ocean_Video_by_Giles_Laurent.webm/053_Pod_of_Spinner_dolphins_swimming_in_the_Indian_ocean_Video_by_Giles_Laurent.webm.240p.vp9.webm",
-      "previewWidth": 426,
-      "previewHeight": 240,
-      "previewSizeBytes": 1207141,
+      "previewUrl": "",
+      "previewWidth": 0,
+      "previewHeight": 0,
+      "previewSizeBytes": 0,
       "thumbSeconds": 9
     },
     "bottlenose-dolphins-sydney": {
@@ -1183,11 +1183,11 @@
       "pageUrl": "https://commons.wikimedia.org/wiki/File:Exploring_Maine_in_Autumn.webm",
       "sha1": "a2437d099a241b444999314084456e996c5dbd6d",
       "mime": "video/webm",
-      "previewUrl": "",
-      "previewWidth": 0,
-      "previewHeight": 0,
-      "previewSizeBytes": 0,
-      "thumbSeconds": 33
+      "previewUrl": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Exploring_Maine_in_Autumn.webm/Exploring_Maine_in_Autumn.webm.240p.vp9.webm",
+      "previewWidth": 426,
+      "previewHeight": 240,
+      "previewSizeBytes": 4653232,
+      "thumbSeconds": 54
     },
     "rhaeadr-ewynnol-wales": {
       "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rhaeadr_Ewynnol%2C_Betws-y-coed_-_waterfall_in_Wales.webm",
